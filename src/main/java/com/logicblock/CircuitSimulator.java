@@ -1,0 +1,244 @@
+package com.logicblock;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Fixed-point evaluator for a circuit graph, mirroring the HTML editor's simulation. */
+public final class CircuitSimulator {
+    private static final int MAX_ITERATIONS = 160;
+    private static final int MAX_CHIP_DEPTH = 16;
+
+    private CircuitSimulator() {
+    }
+
+    /**
+     * Evaluates the circuit. {@code inputsByNode} maps INPUT node ids to their bit values;
+     * nodes without an entry read zero.
+     */
+    public static Map<Integer, Map<String, int[]>> evaluate(CircuitDef circuit, Map<Integer, int[]> inputsByNode) {
+        Map<String, CircuitDef.End> wireMap = buildWireMap(circuit);
+        Map<Integer, Map<String, int[]>> values = new HashMap<>();
+        for (CircuitDef.Node node : circuit.nodes) {
+            values.put(node.id, new HashMap<>());
+        }
+
+        for (int iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+            String before = signature(values);
+            Map<Integer, Map<String, int[]>> next = new HashMap<>();
+            for (CircuitDef.Node node : circuit.nodes) {
+                next.put(node.id, computeNode(node, wireMap, values, inputsByNode, 0));
+            }
+            values = next;
+            if (signature(values).equals(before)) {
+                break;
+            }
+        }
+        return values;
+    }
+
+    /** Ports of a top-level OUTPUT node by label, taken from the evaluation result. */
+    public static Map<String, int[]> collectOutputs(CircuitDef circuit, Map<Integer, Map<String, int[]>> values) {
+        Map<String, int[]> result = new LinkedHashMap<>();
+        for (CircuitDef.Node node : circuit.nodes) {
+            if ("OUTPUT".equals(node.type)) {
+                int[] value = values.getOrDefault(node.id, Map.of()).getOrDefault("a", new int[node.bits]);
+                result.put(node.label, Arrays.copyOf(value, Math.max(1, node.bits)));
+            }
+        }
+        return result;
+    }
+
+    /** Evaluates a nested chip definition with inputs keyed by the chip's input names. */
+    public static Map<String, int[]> evaluateChip(CircuitDef chip, Map<String, int[]> inputsByPort) {
+        return computeNodeNested(chip, inputsByPort, 1);
+    }
+
+    private static Map<String, int[]> computeNodeNested(CircuitDef chip, Map<String, int[]> inputsByPort, int depth) {
+        Map<Integer, int[]> byNode = new HashMap<>();
+        for (CircuitDef.Node node : chip.nodes) {
+            if ("INPUT".equals(node.type)) {
+                byNode.put(node.id, pad(inputsByPort.get(node.label), node.bits));
+            }
+        }
+        Map<Integer, Map<String, int[]>> values = new HashMap<>();
+        for (CircuitDef.Node node : chip.nodes) {
+            values.put(node.id, new HashMap<>());
+        }
+        Map<String, CircuitDef.End> wireMap = buildWireMap(chip);
+        for (int iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+            String before = signature(values);
+            Map<Integer, Map<String, int[]>> next = new HashMap<>();
+            for (CircuitDef.Node node : chip.nodes) {
+                next.put(node.id, computeNode(node, wireMap, values, byNode, depth));
+            }
+            values = next;
+            if (signature(values).equals(before)) {
+                break;
+            }
+        }
+        return collectOutputs(chip, values);
+    }
+    private static Map<String, int[]> computeNode(CircuitDef.Node node, Map<String, CircuitDef.End> wireMap,
+            Map<Integer, Map<String, int[]>> values, Map<Integer, int[]> inputsByNode, int depth) {
+        CircuitDef.Ports ports = CircuitDef.ports(node);
+        Map<String, int[]> out = new HashMap<>();
+
+        switch (node.type) {
+            case "INPUT" -> out.put("y", pad(inputsByNode.get(node.id), Math.max(1, node.bits)));
+            case "OUTPUT" -> out.put("a", readIn(node, "a", ports, wireMap, values));
+            case "LATCH" -> {
+                int s = first(readIn(node, "S", ports, wireMap, values));
+                int r = first(readIn(node, "R", ports, wireMap, values));
+                int qPrev = previous(node, "Q", values);
+                int qnPrev = previous(node, "Qn", values);
+                out.put("Q", new int[] {!((r | qnPrev) != 0) ? 1 : 0});
+                out.put("Qn", new int[] {!((s | qPrev) != 0) ? 1 : 0});
+            }
+            case "CHIP" -> {
+                if (node.chip != null) {
+                    Map<String, int[]> chipIn = new HashMap<>();
+                    for (String port : ports.ins()) {
+                        chipIn.put(port, readIn(node, port, ports, wireMap, values));
+                    }
+                    Map<String, int[]> chipOut = depth + 1 > MAX_CHIP_DEPTH
+                            ? Map.of()
+                            : computeNodeNested(node.chip, chipIn, depth + 1);
+                    for (String port : ports.outs()) {
+                        out.put(port, pad(chipOut.get(port), ports.bits().getOrDefault(port, 1)));
+                    }
+                }
+            }
+            default -> {
+                int a = first(readIn(node, "a", ports, wireMap, values));
+                int b = ports.ins().contains("b") ? first(readIn(node, "b", ports, wireMap, values)) : 0;
+                int y = switch (node.type) {
+                    case "AND" -> a & b;
+                    case "OR" -> a | b;
+                    case "NOT" -> a != 0 ? 0 : 1;
+                    case "NAND" -> (a & b) != 0 ? 0 : 1;
+                    case "NOR" -> (a | b) != 0 ? 0 : 1;
+                    case "XOR" -> a ^ b;
+                    case "XNOR" -> (a ^ b) != 0 ? 0 : 1;
+                    default -> 0;
+                };
+                out.put("y", new int[] {y});
+            }
+        }
+        return out;
+    }
+
+    private static Map<String, int[]> evaluateNested(CircuitDef chip, Map<String, int[]> inputsByPort, int depth) {
+        return computeNodeNested(chip, inputsByPort, depth);
+    }
+
+    private static int[] readIn(CircuitDef.Node node, String port, CircuitDef.Ports ports,
+            Map<String, CircuitDef.End> wireMap, Map<Integer, Map<String, int[]>> values) {
+        int bits = Math.max(1, ports.bits().getOrDefault(port, 1));
+        int[] result = new int[bits];
+        for (int i = 0; i < bits; i++) {
+            CircuitDef.End source = wireMap.get(node.id + "|" + port + "|" + i);
+            if (source == null) {
+                continue;
+            }
+            Map<String, int[]> sourceValues = values.get(source.node);
+            if (sourceValues == null) {
+                continue;
+            }
+            int[] arr = sourceValues.get(source.port);
+            if (arr != null && source.idx >= 0 && source.idx < arr.length) {
+                result[i] = arr[source.idx] != 0 ? 1 : 0;
+            }
+        }
+        return result;
+    }
+
+    private static int previous(CircuitDef.Node node, String port, Map<Integer, Map<String, int[]>> values) {
+        int[] arr = values.getOrDefault(node.id, Map.of()).get(port);
+        return arr != null && arr.length > 0 ? arr[0] : 0;
+    }
+
+    private static Map<String, CircuitDef.End> buildWireMap(CircuitDef circuit) {
+        Map<String, CircuitDef.End> map = new HashMap<>();
+        for (CircuitDef.Wire wire : circuit.wires) {
+            map.put(wire.to.node + "|" + wire.to.port + "|" + wire.to.idx, wire.from);
+        }
+        return map;
+    }
+
+    private static String signature(Map<Integer, Map<String, int[]>> values) {
+        StringBuilder sb = new StringBuilder();
+        List<Integer> ids = new ArrayList<>(values.keySet());
+        ids.sort(Integer::compareTo);
+        for (int id : ids) {
+            sb.append(id).append(':');
+            Map<String, int[]> ports = values.get(id);
+            List<String> names = new ArrayList<>(ports.keySet());
+            names.sort(String::compareTo);
+            for (String name : names) {
+                sb.append(name).append('=').append(Arrays.toString(ports.get(name))).append(';');
+            }
+        }
+        return sb.toString();
+    }
+
+    private static int first(int[] arr) {
+        return arr.length > 0 ? arr[0] : 0;
+    }
+
+    public static int[] pad(int[] arr, int bits) {
+        int size = Math.max(1, bits);
+        int[] result = new int[size];
+        if (arr != null) {
+            System.arraycopy(arr, 0, result, 0, Math.min(arr.length, size));
+        }
+        return result;
+    }
+
+    public static int bitsToValue(int[] bits) {
+        int value = 0;
+        for (int i = 0; i < bits.length && i < 4; i++) {
+            if (bits[i] != 0) {
+                value |= 1 << i;
+            }
+        }
+        return value;
+    }
+
+    public static int[] rawToBits(int raw, int bits) {
+        int value = switch (bits) {
+            case 1 -> raw > 0 ? 1 : 0;
+            case 2 -> raw / 4;
+            default -> raw;
+        };
+        int[] result = new int[Math.max(1, bits)];
+        for (int i = 0; i < result.length; i++) {
+            result[i] = (value >> i) & 1;
+        }
+        return result;
+    }
+
+    public static int valueToRaw(int value, int bits) {
+        int mask = bits == 1 ? 1 : bits == 2 ? 3 : 15;
+        value &= mask;
+        return switch (bits) {
+            case 1 -> value == 0 ? 0 : 15;
+            case 2 -> value * 4;
+            default -> value;
+        };
+    }
+
+    /** Convenience used by the editor's debug panel. */
+    public static Map<String, int[]> simulateForDebug(CircuitDef circuit) {
+        Map<Integer, int[]> inputs = new HashMap<>();
+        for (CircuitDef.Node node : circuit.nodes) {
+            if ("INPUT".equals(node.type)) {
+                inputs.put(node.id, pad(node.debugValues(), node.bits));
+            }
+        }
+        return collectOutputs(circuit, evaluate(circuit, inputs));
+    }
+}

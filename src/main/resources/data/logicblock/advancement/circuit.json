@@ -1,0 +1,29 @@
+{
+  "parent": "logicblock:root",
+  "display": {
+    "icon": {
+      "id": "logicblock:logic_circuit"
+    },
+    "title": {
+      "translate": "advancement.logicblock.circuit.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.circuit.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "get_circuit": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "logicblock:logic_circuit"
+          }
+        ]
+      }
+    }
+  }
+}

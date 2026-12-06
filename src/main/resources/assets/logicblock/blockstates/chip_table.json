@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "logicblock:block/chip_table"
+    }
+  }
+}

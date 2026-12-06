@@ -1,0 +1,1036 @@
+package com.logicblock;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu> {
+    private static final int PALETTE_W = 96;
+    private static final int DEBUG_W = 124;
+    private static final int TOOLBAR_H = 26;
+    private static final int NODE_W = 64;
+    private static final int PIN_SPACING = 8;
+
+    private static final int BG = 0xF00B1220;
+    private static final int PANEL = 0xF0121A28;
+    private static final int LINE = 0xFF22304A;
+    private static final int BUTTON = 0xFF1B2637;
+    private static final int BUTTON_HOVER = 0xFF2A3D58;
+    private static final int TEXT = 0xFFD6E2F2;
+    private static final int TEXT_DIM = 0xFF7C90AD;
+    private static final int ACCENT = 0xFF3B82C4;
+    private static final int OK = 0xFF34D399;
+
+    private static final String[] GATE_TYPES = {
+            "AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR", "LATCH"
+    };
+
+    private final ChipTableMenu menu;
+    private final CircuitDef initialCircuit;
+    private final List<Hit> hits = new ArrayList<>();
+    private final List<Pin> pins = new ArrayList<>();
+
+    private CircuitDef circuit;
+    private EditBox nameBox;
+    private EditBox labelBox;
+    private CircuitDef.Node selectedNode;
+    private CircuitDef.Wire selectedWire;
+    private int selectedWireIndex = -1;
+    private Map<Integer, Map<String, int[]>> sim = Map.of();
+
+    private double panX;
+    private double panY;
+    private double zoom = 1.0;
+
+    private int canvasLeft;
+    private int canvasTop;
+    private int canvasRight;
+    private int canvasBottom;
+
+    private Mode mode = Mode.NONE;
+    private double dragOffX;
+    private double dragOffY;
+    private CircuitDef.End wireFrom;
+    private double wireX;
+    private double wireY;
+    private double panStartX;
+    private double panStartY;
+    private double panStartPanX;
+    private double panStartPanY;
+
+    private String status = "";
+    private int statusTicks;
+
+    private boolean fileOverlay;
+    private List<Path> files = List.of();
+    private String pendingChipName;
+
+    public ChipTableScreen(ChipTableMenu menu) {
+        this(menu, null);
+    }
+
+    /** Development-only entry point used to preview the editor without a block. */
+    public ChipTableScreen(ChipTableMenu menu, CircuitDef initialCircuit) {
+        super(Component.translatable("container.logicblock.chip_table"));
+        this.menu = menu;
+        this.initialCircuit = initialCircuit;
+    }
+
+    @Override
+    public ChipTableMenu getMenu() {
+        return menu;
+    }
+
+    private enum Mode {
+        NONE, PAN, NODE, WIRE
+    }
+
+    @Override
+    protected void init() {
+        canvasLeft = PALETTE_W;
+        canvasTop = TOOLBAR_H;
+        canvasRight = width - DEBUG_W;
+        canvasBottom = height;
+
+        ItemStack stack = heldStack();
+        if (initialCircuit != null) {
+            circuit = initialCircuit;
+        } else {
+            circuit = stack.getItem() instanceof CircuitItem ? CircuitItem.getCircuit(stack) : CircuitDef.blank("Circuit");
+        }
+        selectedNode = null;
+        selectedWire = null;
+        selectedWireIndex = -1;
+        panX = 30;
+        panY = 30;
+
+        nameBox = new EditBox(font, 6, height - 42, PALETTE_W - 12, 16, Component.empty());
+        nameBox.setValue(circuit.name);
+        nameBox.setMaxLength(48);
+        addRenderableWidget(nameBox);
+
+        labelBox = new EditBox(font, 0, 0, DEBUG_W - 16, 16, Component.empty());
+        labelBox.setMaxLength(24);
+        labelBox.setVisible(false);
+        labelBox.setResponder(value -> {
+            if (selectedNode != null) {
+                selectedNode.label = value.isBlank() ? selectedNode.type : value;
+            }
+        });
+        addRenderableWidget(labelBox);
+
+        recompute();
+        if (!circuit.nodes.isEmpty()) {
+            fitView();
+        }
+    }
+
+    private ItemStack heldStack() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            return ItemStack.EMPTY;
+        }
+        int slot = menu.getSlot();
+        if (slot < 0 || slot >= player.getInventory().getContainerSize()) {
+            return ItemStack.EMPTY;
+        }
+        return player.getInventory().getItem(slot);
+    }
+
+    private void recompute() {
+        for (CircuitDef.Node node : circuit.nodes) {
+            node.debugValues();
+        }
+        // INPUT nodes use the debug toggles as their sources.
+        Map<Integer, int[]> inputs = new HashMap<>();
+        for (CircuitDef.Node node : circuit.nodes) {
+            if ("INPUT".equals(node.type)) {
+                inputs.put(node.id, CircuitSimulator.pad(node.debugValues(), node.bits));
+            }
+        }
+        sim = CircuitSimulator.evaluate(circuit, inputs);
+    }
+
+    private int[] sourceValue(CircuitDef.End end) {
+        Map<String, int[]> ports = sim.get(end.node);
+        if (ports == null) {
+            return null;
+        }
+        return ports.get(end.port);
+    }
+
+    private int bitAt(CircuitDef.End end) {
+        int[] arr = sourceValue(end);
+        if (arr == null || end.idx < 0 || end.idx >= arr.length) {
+            return 0;
+        }
+        return arr[end.idx] != 0 ? 1 : 0;
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics, mouseX, mouseY, partialTick);
+        hits.clear();
+        pins.clear();
+
+        graphics.fill(0, 0, PALETTE_W, height, PANEL);
+        graphics.fill(canvasRight, 0, width, height, PANEL);
+        graphics.fill(PALETTE_W, 0, canvasRight, TOOLBAR_H, 0xF0142032);
+        graphics.fill(PALETTE_W, TOOLBAR_H - 1, canvasRight, TOOLBAR_H, LINE);
+
+        graphics.enableScissor(canvasLeft, canvasTop, canvasRight, canvasBottom);
+        drawCanvas(graphics);
+        graphics.disableScissor();
+        drawToolbar(graphics, mouseX, mouseY);
+        drawPalette(graphics, mouseX, mouseY);
+        drawDebug(graphics, mouseX, mouseY);
+
+        graphics.drawString(font, Component.translatable("gui.logicblock.editor_hint"),
+                PALETTE_W + 6, height - 12, 0xFF516A8A, false);
+
+        if (statusTicks > 0 && !status.isEmpty()) {
+            int tw = font.width(status);
+            int sx = (canvasLeft + canvasRight) / 2 - tw / 2;
+            graphics.fill(sx - 4, canvasBottom - 34, sx + tw + 4, canvasBottom - 20, 0xE0202A38);
+            graphics.drawString(font, status, sx, canvasBottom - 30, 0xFFFFD166, false);
+        }
+
+        if (fileOverlay) {
+            drawFileOverlay(graphics, mouseX, mouseY);
+        } else {
+            for (var renderable : renderables) {
+                renderable.render(graphics, mouseX, mouseY, partialTick);
+            }
+        }
+    }
+
+    private void drawCanvas(GuiGraphics graphics) {
+        graphics.fill(canvasLeft, canvasTop, canvasRight, canvasBottom, BG);
+
+        int step = (int) Math.max(10, 32 * zoom);
+        for (int x = canvasLeft + (int) (panX % step); x < canvasRight; x += step) {
+            graphics.fill(x, canvasTop, x + 1, canvasBottom, 0xFF101B2C);
+        }
+        for (int y = canvasTop + (int) (panY % step); y < canvasBottom; y += step) {
+            graphics.fill(canvasLeft, y, canvasRight, y + 1, 0xFF101B2C);
+        }
+
+        for (int i = 0; i < circuit.wires.size(); i++) {
+            CircuitDef.Wire wire = circuit.wires.get(i);
+            if (wire == null || wire.from == null || wire.to == null) {
+                continue;
+            }
+            double[] from = pinPosition(wire.from);
+            double[] to = pinPosition(wire.to);
+            if (from == null || to == null) {
+                continue;
+            }
+            int color = i == selectedWireIndex ? 0xFFF59E0B : (bitAt(wire.from) != 0 ? OK : 0xFF40536E);
+            drawWire(graphics, from[0], from[1], to[0], to[1], color);
+        }
+        if (mode == Mode.WIRE && wireFrom != null) {
+            double[] from = pinPosition(wireFrom);
+            if (from != null) {
+                drawDashedWire(graphics, from[0], from[1], wireX, wireY, 0xFFF59E0B);
+            }
+        }
+
+        for (CircuitDef.Node node : circuit.nodes) {
+            drawNode(graphics, node);
+        }
+    }
+
+    private void drawWire(GuiGraphics graphics, double x1, double y1, double x2, double y2, int color) {
+        int mid = (int) ((x1 + x2) / 2);
+        graphics.fill(Math.min((int) x1, mid), (int) y1, Math.max((int) x1, mid) + 1, (int) y1 + 2, color);
+        graphics.fill(mid, (int) Math.min(y1, y2), mid + 2, (int) Math.max(y1, y2) + 2, color);
+        graphics.fill(Math.min(mid, (int) x2), (int) y2, Math.max(mid, (int) x2) + 1, (int) y2 + 2, color);
+    }
+
+    private void drawDashedWire(GuiGraphics graphics, double x1, double y1, double x2, double y2, int color) {
+        int mid = (int) ((x1 + x2) / 2);
+        dashedLine(graphics, (int) x1, (int) y1, mid, (int) y1, color);
+        dashedLine(graphics, mid, (int) y1, mid, (int) y2, color);
+        dashedLine(graphics, mid, (int) y2, (int) x2, (int) y2, color);
+    }
+
+    private void dashedLine(GuiGraphics graphics, int x1, int y1, int x2, int y2, int color) {
+        int dx = Integer.signum(x2 - x1);
+        int dy = Integer.signum(y2 - y1);
+        int x = x1;
+        int y = y1;
+        int steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+        for (int i = 0; i < steps; i++) {
+            if ((i / 3) % 2 == 0) {
+                graphics.fill(x, y, x + 2, y + 2, color);
+            }
+            x += dx;
+            y += dy;
+        }
+    }
+
+    private void drawNode(GuiGraphics graphics, CircuitDef.Node node) {
+        double sx = canvasLeft + panX + node.x * zoom;
+        double sy = canvasTop + panY + node.y * zoom;
+        Layout layout = layout(node);
+        int nodeWidth = nodeWidth(node);
+
+        graphics.pose().pushPose();
+        graphics.pose().translate((float) sx, (float) sy, 0);
+        graphics.pose().scale((float) zoom, (float) zoom, 1);
+
+        int colorIndex = CircuitColors.indexOf(node.color);
+        int fill = 0xFF000000 | CircuitColors.scaleRgb(colorIndex, 0.55f);
+        graphics.fill(0, 0, nodeWidth, layout.height(), fill);
+        int border = node == selectedNode ? 0xFFFBBF24 : 0x66FFFFFF;
+        graphics.fill(0, 0, nodeWidth, 1, border);
+        graphics.fill(0, layout.height() - 1, nodeWidth, layout.height(), border);
+        graphics.fill(0, 0, 1, layout.height(), border);
+        graphics.fill(nodeWidth - 1, 0, nodeWidth, layout.height(), border);
+
+        String clipped = font.plainSubstrByWidth(node.label, nodeWidth - 8);
+        graphics.drawString(font, clipped, (nodeWidth - font.width(clipped)) / 2,
+                (layout.height() - 8) / 2, TEXT, false);
+
+        for (Pin pin : pinList(node, sx, sy, layout)) {
+            float localX = (float) ((pin.x - sx) / zoom);
+            float localY = (float) ((pin.y - sy) / zoom);
+            graphics.fill((int) localX - 2, (int) localY - 2, (int) localX + 2, (int) localY + 2,
+                    "in".equals(pin.dir) ? 0xFF60A5FA : 0xFF34D399);
+            if (pin.idx == 0 && !"INPUT".equals(node.type) && !"OUTPUT".equals(node.type)) {
+                String port = font.plainSubstrByWidth(pin.port, nodeWidth / 2 - 8);
+                int color = 0xB0DCE6F2;
+                if ("in".equals(pin.dir)) {
+                    graphics.drawString(font, port, (int) localX + 5, (int) localY - 3, color, false);
+                } else {
+                    graphics.drawString(font, port, (int) localX - 5 - font.width(port), (int) localY - 3, color, false);
+                }
+            }
+            pins.add(pin);
+        }
+
+        graphics.pose().popPose();
+    }
+
+    /** Chips need a wider body so the name and the port labels do not collide. */
+    private int nodeWidth(CircuitDef.Node node) {
+        CircuitDef.Ports ports = CircuitDef.ports(node);
+        int left = 0;
+        int right = 0;
+        for (String port : ports.ins()) {
+            left = Math.max(left, font.width(port));
+        }
+        for (String port : ports.outs()) {
+            right = Math.max(right, font.width(port));
+        }
+        return Math.max(NODE_W, left + right + font.width(node.label) + 30);
+    }
+
+    private record Layout(int height, int insTotal, int outsTotal) {
+    }
+
+    private record Pin(int nodeId, String port, int idx, String dir, double x, double y) {
+    }
+
+    private Layout layout(CircuitDef.Node node) {
+        CircuitDef.Ports ports = CircuitDef.ports(node);
+        int ins = 0;
+        int outs = 0;
+        for (String port : ports.ins()) {
+            ins += Math.max(1, ports.bits().getOrDefault(port, 1));
+        }
+        for (String port : ports.outs()) {
+            outs += Math.max(1, ports.bits().getOrDefault(port, 1));
+        }
+        int height = Math.max(26, Math.max(ins, outs) * PIN_SPACING + 10);
+        return new Layout(height, ins, outs);
+    }
+
+    private List<Pin> pinList(CircuitDef.Node node, double sx, double sy, Layout layout) {
+        List<Pin> result = new ArrayList<>();
+        CircuitDef.Ports ports = CircuitDef.ports(node);
+        double w = nodeWidth(node) * zoom;
+        double h = layout.height() * zoom;
+
+        double y = sy + (h - layout.insTotal() * PIN_SPACING * zoom) / 2 + PIN_SPACING * zoom / 2;
+        for (String port : ports.ins()) {
+            int bits = Math.max(1, ports.bits().getOrDefault(port, 1));
+            for (int i = 0; i < bits; i++) {
+                result.add(new Pin(node.id, port, i, "in", sx, y));
+                y += PIN_SPACING * zoom;
+            }
+        }
+        y = sy + (h - layout.outsTotal() * PIN_SPACING * zoom) / 2 + PIN_SPACING * zoom / 2;
+        for (String port : ports.outs()) {
+            int bits = Math.max(1, ports.bits().getOrDefault(port, 1));
+            for (int i = 0; i < bits; i++) {
+                result.add(new Pin(node.id, port, i, "out", sx + w, y));
+                y += PIN_SPACING * zoom;
+            }
+        }
+        return result;
+    }
+
+    private double[] pinPosition(CircuitDef.End end) {
+        CircuitDef.Node node = circuit.findNode(end.node);
+        if (node == null) {
+            return null;
+        }
+        double sx = canvasLeft + panX + node.x * zoom;
+        double sy = canvasTop + panY + node.y * zoom;
+        for (Pin pin : pinList(node, sx, sy, layout(node))) {
+            if (pin.port.equals(end.port) && pin.idx == end.idx) {
+                return new double[] {pin.x, pin.y};
+            }
+        }
+        return null;
+    }
+
+    private void drawToolbar(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = canvasLeft + 4;
+        int y = 4;
+        x = button(graphics, x, y, 34, 16, "+", mouseX, mouseY, () -> setZoom(zoom * 1.15));
+        x = button(graphics, x + 3, y, 34, 16, "-", mouseX, mouseY, () -> setZoom(zoom / 1.15));
+        x = button(graphics, x + 3, y, 30, 16, "Fit", mouseX, mouseY, this::fitView);
+        x = button(graphics, x + 3, y, 34, 16, Component.translatable("gui.logicblock.save").getString(), mouseX, mouseY, this::saveToItem);
+        x = button(graphics, x + 3, y, 34, 16, Component.translatable("gui.logicblock.package").getString(), mouseX, mouseY, this::packageChip);
+        x = button(graphics, x + 3, y, 34, 16, Component.translatable("gui.logicblock.files").getString(), mouseX, mouseY, this::refreshFiles);
+        x = button(graphics, x + 3, y, 34, 16, Component.translatable("gui.logicblock.clear").getString(), mouseX, mouseY, this::clearCircuit);
+        button(graphics, x + 3, y, 16, 16, "x", mouseX, mouseY, this::onClose);
+    }
+
+    private int button(GuiGraphics graphics, int x, int y, int w, int h, String label, int mouseX, int mouseY, Runnable action) {
+        boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        graphics.fill(x, y, x + w, y + h, hovered ? BUTTON_HOVER : BUTTON);
+        graphics.fill(x, y, x + w, y + 1, hovered ? ACCENT : LINE);
+        String clipped = font.plainSubstrByWidth(label, w - 2);
+        graphics.drawString(font, clipped, x + (w - font.width(clipped)) / 2, y + (h - 8) / 2, TEXT, false);
+        hits.add(new Hit(x, y, w, h, action));
+        return x + w;
+    }
+
+    private void drawPalette(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = 4;
+        int y = 8;
+        graphics.drawString(font, Component.translatable("gui.logicblock.palette"), x, y, TEXT, false);
+        y += 14;
+
+        int col = 0;
+        for (String type : GATE_TYPES) {
+            int bx = x + col * 45;
+            button(graphics, bx, y, 42, 14, shortGateName(type), mouseX, mouseY, () -> addNode(type));
+            col++;
+            if (col == 2) {
+                col = 0;
+                y += 17;
+            }
+        }
+        if (col != 0) {
+            y += 17;
+        }
+
+        graphics.drawString(font, Component.translatable("gui.logicblock.io"), x, y, TEXT_DIM, false);
+        y += 12;
+        int bx = button(graphics, x, y, 42, 14, "IN", mouseX, mouseY, () -> addNode("INPUT"));
+        button(graphics, bx + 3, y, 42, 14, "OUT", mouseX, mouseY, () -> addNode("OUTPUT"));
+        y += 20;
+
+        graphics.drawString(font, Component.translatable("gui.logicblock.chips"), x, y, TEXT_DIM, false);
+        y += 12;
+        for (var entry : CircuitPresets.all().entrySet()) {
+            button(graphics, x, y, 88, 14, entry.getKey(), mouseX, mouseY, () -> addChipNode(entry.getValue()));
+            y += 17;
+        }
+        for (int i = 0; i < 8; i++) {
+            ItemStack stack = inventoryCircuit(i);
+            if (stack == null) {
+                continue;
+            }
+            CircuitDef chip = CircuitItem.getCircuit(stack);
+            button(graphics, x, y, 88, 14, chip.name, mouseX, mouseY, () -> addChipNode(chip));
+            y += 17;
+        }
+
+        graphics.drawString(font, Component.translatable("gui.logicblock.circuit_name"), x, height - 58, TEXT_DIM, false);
+        String held = heldStack().getItem() instanceof CircuitItem
+                ? Component.translatable("gui.logicblock.held_yes").getString()
+                : Component.translatable("gui.logicblock.held_no").getString();
+        graphics.drawString(font, held, x, height - 22, 0xFF6B7F9C, false);
+    }
+
+    private ItemStack inventoryCircuit(int skip) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            return null;
+        }
+        int seen = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.getItem() instanceof CircuitItem && i != menu.getSlot()) {
+                if (seen == skip) {
+                    return stack;
+                }
+                seen++;
+            }
+        }
+        return null;
+    }
+
+    private void drawDebug(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = width - DEBUG_W + 6;
+        int y = 8;
+        graphics.drawString(font, Component.translatable("gui.logicblock.debug"), x, y, TEXT, false);
+        y += 14;
+
+        for (CircuitDef.Node node : circuit.nodes) {
+            if (!"INPUT".equals(node.type)) {
+                continue;
+            }
+            graphics.fill(x, y, width - 4, y + 22, 0xFF17202F);
+            graphics.drawString(font, node.label, x + 3, y + 4, TEXT, false);
+            int[] values = node.debugValues();
+            for (int bit = 0; bit < values.length; bit++) {
+                int bx = x + 34 + bit * 18;
+                int on = values[bit];
+                boolean hovered = mouseX >= bx && mouseX < bx + 15 && mouseY >= y + 3 && mouseY < y + 18;
+                graphics.fill(bx, y + 3, bx + 15, y + 18, on != 0 ? 0xFF14532D : (hovered ? BUTTON_HOVER : BUTTON));
+                graphics.drawString(font, String.valueOf(on), bx + 5, y + 7, on != 0 ? 0xFF86EFAC : TEXT_DIM, false);
+                int index = bit;
+                hits.add(new Hit(bx, y + 3, 15, 15, () -> {
+                    values[index] = values[index] != 0 ? 0 : 1;
+                    recompute();
+                }));
+            }
+            y += 25;
+        }
+
+        y += 4;
+        for (CircuitDef.Node node : circuit.nodes) {
+            if (!"OUTPUT".equals(node.type)) {
+                continue;
+            }
+            int[] arr = sim.getOrDefault(node.id, Map.of()).getOrDefault("a", new int[node.bits]);
+            StringBuilder value = new StringBuilder();
+            for (int i = arr.length - 1; i >= 0; i--) {
+                value.append(arr[i] != 0 ? '1' : '0');
+            }
+            graphics.drawString(font, node.label + ": " + value, x, y, 0xFF7DD3FC, false);
+            y += 11;
+        }
+
+        y += 6;
+        if (selectedNode != null) {
+            graphics.drawString(font, Component.translatable("gui.logicblock.selected", selectedNode.type),
+                    x, y, TEXT_DIM, false);
+            y += 12;
+            labelBox.setX(x);
+            labelBox.setY(y);
+            labelBox.setVisible(true);
+            if (!labelBox.getValue().equals(selectedNode.label) && !labelBox.isFocused()) {
+                labelBox.setValue(selectedNode.label);
+            }
+            y += 20;
+
+            // Color swatches
+            for (int i = 0; i < CircuitColors.HEX.length; i++) {
+                int swx = x + i * 19;
+                int color = 0xFF000000 | CircuitColors.rgb(i);
+                graphics.fill(swx, y, swx + 15, y + 15, color);
+                if (selectedNode.color.equalsIgnoreCase(CircuitColors.HEX[i])) {
+                    graphics.fill(swx, y, swx + 15, y + 1, 0xFFFFFFFF);
+                    graphics.fill(swx, y + 14, swx + 15, y + 15, 0xFFFFFFFF);
+                }
+                int index = i;
+                hits.add(new Hit(swx, y, 15, 15, () -> {
+                    selectedNode.color = CircuitColors.HEX[index];
+                    recompute();
+                }));
+            }
+            y += 20;
+
+            if ("INPUT".equals(selectedNode.type) || "OUTPUT".equals(selectedNode.type)) {
+                int next = selectedNode.bits == 1 ? 2 : selectedNode.bits == 2 ? 4 : 1;
+                button(graphics, x, y, 48, 14, "bits: " + selectedNode.bits, mouseX, mouseY, () -> {
+                    selectedNode.bits = next;
+                    selectedNode.debugValues = null;
+                    circuit.removeWiresBeyondBits(selectedNode.id);
+                    recompute();
+                });
+                y += 18;
+            } else if (!"CHIP".equals(selectedNode.type)) {
+                CircuitDef.Node node = selectedNode;
+                button(graphics, x, y, 66, 14, Component.translatable("gui.logicblock.cycle_type").getString(),
+                        mouseX, mouseY, () -> {
+                            node.type = nextGateType(node.type);
+                            node.label = node.type;
+                            recompute();
+                        });
+                y += 18;
+            }
+        } else {
+            labelBox.setVisible(false);
+        }
+    }
+
+    private static String nextGateType(String type) {
+        for (int i = 0; i < GATE_TYPES.length; i++) {
+            if (GATE_TYPES[i].equals(type)) {
+                return GATE_TYPES[(i + 1) % GATE_TYPES.length];
+            }
+        }
+        return GATE_TYPES[0];
+    }
+
+    private static String shortGateName(String type) {
+        return switch (type) {
+            case "LATCH" -> "SR";
+            default -> type;
+        };
+    }
+
+    private void drawFileOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
+        hits.clear();
+        graphics.fill(0, 0, width, height, 0xB0000000);
+        int x = canvasLeft + 20;
+        int y = 30;
+        int w = canvasRight - canvasLeft - 40;
+        graphics.fill(x - 6, y - 6, x + w + 6, height - 30, 0xF0182233);
+        graphics.drawString(font, Component.translatable("gui.logicblock.files_title"), x, y, TEXT, false);
+        y += 16;
+        int saveW = 60;
+        button(graphics, x, y, saveW, 16, Component.translatable("gui.logicblock.save_file").getString(), mouseX, mouseY, this::saveFile);
+        button(graphics, x + saveW + 4, y, 60, 16, Component.translatable("gui.logicblock.close").getString(), mouseX, mouseY, () -> fileOverlay = false);
+        y += 22;
+        for (Path file : files) {
+            String fileName = file.getFileName().toString();
+            button(graphics, x, y, w, 14, fileName, mouseX, mouseY, () -> loadFile(file));
+            y += 17;
+        }
+        if (files.isEmpty()) {
+            graphics.drawString(font, Component.translatable("gui.logicblock.no_files"), x, y, TEXT_DIM, false);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (fileOverlay) {
+            if (button == 0) {
+                for (Hit hit : List.copyOf(hits)) {
+                    if (hit.contains(mouseX, mouseY)) {
+                        hit.action().run();
+                        return true;
+                    }
+                }
+            }
+            return true;
+        }
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (button == 0) {
+            for (Hit hit : List.copyOf(hits)) {
+                if (hit.contains(mouseX, mouseY)) {
+                    hit.action().run();
+                    return true;
+                }
+            }
+        }
+        if (fileOverlay || mouseX < canvasLeft || mouseX >= canvasRight || mouseY < canvasTop) {
+            return false;
+        }
+
+        Pin pin = pinAt(mouseX, mouseY);
+        if (pin != null) {
+            mode = Mode.WIRE;
+            wireFrom = CircuitDef.End.of(pin.nodeId, pin.port, pin.idx);
+            wireX = mouseX;
+            wireY = mouseY;
+            return true;
+        }
+
+        CircuitDef.Node node = nodeAt(mouseX, mouseY);
+        if (node != null) {
+            selectedNode = node;
+            selectedWire = null;
+            selectedWireIndex = -1;
+            mode = Mode.NODE;
+            dragOffX = toCircuitX(mouseX) - node.x;
+            dragOffY = toCircuitY(mouseY) - node.y;
+            return true;
+        }
+
+        int wireIndex = wireAt(mouseX, mouseY);
+        if (wireIndex >= 0) {
+            selectedWireIndex = wireIndex;
+            selectedWire = circuit.wires.get(wireIndex);
+            selectedNode = null;
+            labelBox.setVisible(false);
+            return true;
+        }
+
+        selectedNode = null;
+        selectedWire = null;
+        selectedWireIndex = -1;
+        labelBox.setVisible(false);
+        mode = Mode.PAN;
+        panStartX = mouseX;
+        panStartY = mouseY;
+        panStartPanX = panX;
+        panStartPanY = panY;
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        switch (mode) {
+            case PAN -> {
+                panX = panStartPanX + (mouseX - panStartX);
+                panY = panStartPanY + (mouseY - panStartY);
+            }
+            case NODE -> {
+                if (selectedNode != null) {
+                    selectedNode.x = (int) Math.round(toCircuitX(mouseX) - dragOffX);
+                    selectedNode.y = (int) Math.round(toCircuitY(mouseY) - dragOffY);
+                }
+            }
+            case WIRE -> {
+                wireX = mouseX;
+                wireY = mouseY;
+            }
+            default -> {
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (mode == Mode.WIRE && wireFrom != null) {
+            Pin pin = pinAt(mouseX, mouseY);
+            if (pin != null && pin.nodeId != wireFrom.node) {
+                String dir = pin.dir;
+                boolean fromOut = pinIsOutput(wireFrom);
+                if (fromOut && "in".equals(dir)) {
+                    CircuitDef.End to = CircuitDef.End.of(pin.nodeId, pin.port, pin.idx);
+                    circuit.connect(wireFrom, to);
+                    recompute();
+                } else if (!fromOut && "out".equals(dir)) {
+                    CircuitDef.End to = CircuitDef.End.of(pin.nodeId, pin.port, pin.idx);
+                    circuit.connect(to, wireFrom);
+                    recompute();
+                }
+            }
+        }
+        mode = Mode.NONE;
+        wireFrom = null;
+        return true;
+    }
+
+    private boolean pinIsOutput(CircuitDef.End end) {
+        CircuitDef.Node node = circuit.findNode(end.node);
+        return node != null && CircuitDef.ports(node).outs().contains(end.port);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX >= canvasLeft && mouseX < canvasRight) {
+            setZoom(zoom * (scrollY > 0 ? 1.1 : 1 / 1.1));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    private void setZoom(double value) {
+        zoom = Math.max(0.3, Math.min(2.2, value));
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_DELETE || keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+            if (getFocused() != null) {
+                return false;
+            }
+            if (selectedNode != null) {
+                circuit.removeNode(selectedNode.id);
+                selectedNode = null;
+                labelBox.setVisible(false);
+                recompute();
+                return true;
+            }
+            if (selectedWireIndex >= 0 && selectedWireIndex < circuit.wires.size()) {
+                circuit.wires.remove(selectedWireIndex);
+                selectedWireIndex = -1;
+                recompute();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void onClose() {
+        saveToItem();
+        super.onClose();
+    }
+
+    private void saveToItem() {
+        circuit.name = nameBox.getValue().isBlank() ? "Circuit" : nameBox.getValue();
+        ItemStack stack = heldStack();
+        if (stack.getItem() instanceof CircuitItem) {
+            CircuitItem.set(stack, circuit, CircuitItem.getFaces(stack));
+            PacketDistributor.sendToServer(new ModNetwork.SaveCircuitPayload(menu.getSlot(), circuit.toJson()));
+            status("saved");
+        } else {
+            status("no_circuit_item");
+        }
+    }
+
+    private void packageChip() {
+        circuit.name = nameBox.getValue().isBlank() ? "Chip" : nameBox.getValue();
+        PacketDistributor.sendToServer(new ModNetwork.GiveCircuitPayload(circuit.toJson()));
+        status("packaged");
+    }
+
+    private void status(String key) {
+        status = Component.translatable("gui.logicblock.status." + key).getString();
+        statusTicks = 100;
+    }
+
+    private void addNode(String type) {
+        CircuitDef.Node node;
+        switch (type) {
+            case "INPUT" -> {
+                node = circuit.addNode("INPUT", uniqueLabel("IN"), (int) centerX(), (int) centerY(), 3, 1);
+            }
+            case "OUTPUT" -> {
+                node = circuit.addNode("OUTPUT", uniqueLabel("OUT"), (int) centerX(), (int) centerY(), 2, 1);
+            }
+            case "LATCH" -> {
+                node = circuit.addNode("LATCH", "LATCH", (int) centerX(), (int) centerY(), 5, 1);
+            }
+            default -> {
+                node = circuit.addNode(type, type, (int) centerX(), (int) centerY(), 5, 1);
+            }
+        }
+        selectedNode = node;
+        selectedWire = null;
+        selectedWireIndex = -1;
+        recompute();
+    }
+
+    private void addChipNode(CircuitDef chip) {
+        CircuitDef.Node node = circuit.addNode("CHIP", chip.name, (int) centerX(), (int) centerY(), 2, 1);
+        node.chip = chip.copy();
+        selectedNode = node;
+        recompute();
+    }
+
+    private String uniqueLabel(String base) {
+        int i = 1;
+        outer:
+        while (true) {
+            String candidate = base + i;
+            for (CircuitDef.Node node : circuit.nodes) {
+                if (candidate.equals(node.label)) {
+                    i++;
+                    continue outer;
+                }
+            }
+            return candidate;
+        }
+    }
+
+    private double centerX() {
+        return (canvasRight - canvasLeft) / 2.0 / zoom - panX / zoom;
+    }
+
+    private double centerY() {
+        return (canvasBottom - canvasTop) / 2.0 / zoom - panY / zoom;
+    }
+
+    private void clearCircuit() {
+        String name = nameBox.getValue();
+        circuit = CircuitDef.blank(name.isBlank() ? "Circuit" : name);
+        selectedNode = null;
+        selectedWire = null;
+        selectedWireIndex = -1;
+        recompute();
+    }
+
+    private void fitView() {
+        if (circuit.nodes.isEmpty()) {
+            panX = 30;
+            panY = 30;
+            zoom = 1;
+            return;
+        }
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (CircuitDef.Node node : circuit.nodes) {
+            Layout layout = layout(node);
+            minX = Math.min(minX, node.x);
+            minY = Math.min(minY, node.y);
+            maxX = Math.max(maxX, node.x + nodeWidth(node));
+            maxY = Math.max(maxY, node.y + layout.height());
+        }
+        double cw = canvasRight - canvasLeft;
+        double ch = canvasBottom - canvasTop;
+        zoom = Math.max(0.3, Math.min(1.6, Math.min(cw / (maxX - minX + 80.0), ch / (maxY - minY + 80.0))));
+        panX = cw / 2 - (minX + maxX) / 2.0 * zoom;
+        panY = ch / 2 - (minY + maxY) / 2.0 * zoom;
+    }
+
+    private double toCircuitX(double screenX) {
+        return (screenX - canvasLeft - panX) / zoom;
+    }
+
+    private double toCircuitY(double screenY) {
+        return (screenY - canvasTop - panY) / zoom;
+    }
+
+    private Pin pinAt(double mouseX, double mouseY) {
+        Pin best = null;
+        double bestDist = 36;
+        for (Pin pin : pins) {
+            double dx = pin.x - mouseX;
+            double dy = pin.y - mouseY;
+            double dist = dx * dx + dy * dy;
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = pin;
+            }
+        }
+        return best;
+    }
+
+    private CircuitDef.Node nodeAt(double mouseX, double mouseY) {
+        for (int i = circuit.nodes.size() - 1; i >= 0; i--) {
+            CircuitDef.Node node = circuit.nodes.get(i);
+            double sx = canvasLeft + panX + node.x * zoom;
+            double sy = canvasTop + panY + node.y * zoom;
+            Layout layout = layout(node);
+            if (mouseX >= sx && mouseX < sx + nodeWidth(node) * zoom && mouseY >= sy && mouseY < sy + layout.height() * zoom) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    private int wireAt(double mouseX, double mouseY) {
+        for (int i = circuit.wires.size() - 1; i >= 0; i--) {
+            CircuitDef.Wire wire = circuit.wires.get(i);
+            if (wire == null || wire.from == null || wire.to == null) {
+                continue;
+            }
+            double[] a = pinPosition(wire.from);
+            double[] b = pinPosition(wire.to);
+            if (a == null || b == null) {
+                continue;
+            }
+            int mid = (int) ((a[0] + b[0]) / 2);
+            if (nearSegment(mouseX, mouseY, a[0], a[1], mid, a[1])
+                    || nearSegment(mouseX, mouseY, mid, a[1], mid, b[1])
+                    || nearSegment(mouseX, mouseY, mid, b[1], b[0], b[1])) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean nearSegment(double px, double py, double x1, double y1, double x2, double y2) {
+        if (Math.abs(x1 - x2) < 0.5) {
+            return Math.abs(px - x1) <= 3 && py >= Math.min(y1, y2) - 2 && py <= Math.max(y1, y2) + 2;
+        }
+        if (Math.abs(y1 - y2) < 0.5) {
+            return Math.abs(py - y1) <= 3 && px >= Math.min(x1, x2) - 2 && px <= Math.max(x1, x2) + 2;
+        }
+        return false;
+    }
+
+    private Path circuitDir() {
+        return FMLPaths.GAMEDIR.get().resolve("config").resolve("logicblock").resolve("circuits");
+    }
+
+    private void refreshFiles() {
+        fileOverlay = true;
+        try {
+            Files.createDirectories(circuitDir());
+            try (Stream<Path> stream = Files.list(circuitDir())) {
+                files = stream.filter(p -> p.getFileName().toString().endsWith(".logicblock"))
+                        .sorted()
+                        .toList();
+            }
+        } catch (IOException e) {
+            files = List.of();
+            status("io_error");
+        }
+    }
+
+    private void saveFile() {
+        circuit.name = nameBox.getValue().isBlank() ? "Circuit" : nameBox.getValue();
+        String safe = circuit.name.replaceAll("[\\\\/:*?\"<>|]", "_");
+        try {
+            Files.createDirectories(circuitDir());
+            Files.writeString(circuitDir().resolve(safe + ".logicblock"), circuit.toJson());
+            status("file_saved");
+            refreshFiles();
+        } catch (IOException e) {
+            status("io_error");
+        }
+    }
+
+    private void loadFile(Path file) {
+        try {
+            CircuitDef loaded = CircuitDef.fromJson(Files.readString(file));
+            circuit = loaded;
+            nameBox.setValue(loaded.name);
+            selectedNode = null;
+            selectedWire = null;
+            selectedWireIndex = -1;
+            fileOverlay = false;
+            recompute();
+            status("file_loaded");
+        } catch (IOException | RuntimeException e) {
+            status("file_error");
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (statusTicks > 0) {
+            statusTicks--;
+        }
+        if (labelBox.isVisible() && selectedNode != null && !labelBox.isFocused()) {
+            // keep the box in sync when the selection changes
+        }
+    }
+
+    private record Hit(int x, int y, int w, int h, Runnable action) {
+        boolean contains(double mouseX, double mouseY) {
+            return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        }
+    }
+}

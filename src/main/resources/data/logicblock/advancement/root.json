@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "logicblock:chip_table"
+    },
+    "title": {
+      "translate": "advancement.logicblock.root.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.root.description"
+    },
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "get_chip_table": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "logicblock:chip_table"
+          }
+        ]
+      }
+    }
+  }
+}

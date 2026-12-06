@@ -1,0 +1,96 @@
+package com.logicblock;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+public final class ModNetwork {
+    private static final int MAX_JSON = 1_000_000;
+
+    private ModNetwork() {
+    }
+
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1");
+        registrar.playToServer(SaveCircuitPayload.TYPE, SaveCircuitPayload.STREAM_CODEC, SaveCircuitPayload::handle);
+        registrar.playToServer(GiveCircuitPayload.TYPE, GiveCircuitPayload.STREAM_CODEC, GiveCircuitPayload::handle);
+    }
+
+    private static CircuitDef parse(String json) {
+        if (json == null || json.length() > MAX_JSON) {
+            return null;
+        }
+        try {
+            return CircuitDef.fromJson(json);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    public record SaveCircuitPayload(int slot, String json) implements CustomPacketPayload {
+        public static final Type<SaveCircuitPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "save_circuit"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SaveCircuitPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, SaveCircuitPayload::slot,
+                        ByteBufCodecs.STRING_UTF8, SaveCircuitPayload::json,
+                        SaveCircuitPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(SaveCircuitPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                CircuitDef circuit = parse(payload.json());
+                Player player = context.player();
+                if (circuit == null || player == null) {
+                    return;
+                }
+                int slot = payload.slot();
+                if (slot < 0 || slot >= player.getInventory().getContainerSize()) {
+                    return;
+                }
+                ItemStack stack = player.getInventory().getItem(slot);
+                if (!(stack.getItem() instanceof CircuitItem)) {
+                    return;
+                }
+                CircuitItem.set(stack, circuit, CircuitItem.getFaces(stack));
+                player.getInventory().setChanged();
+            });
+        }
+    }
+
+    public record GiveCircuitPayload(String json) implements CustomPacketPayload {
+        public static final Type<GiveCircuitPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "give_circuit"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, GiveCircuitPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.STRING_UTF8, GiveCircuitPayload::json, GiveCircuitPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(GiveCircuitPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                CircuitDef circuit = parse(payload.json());
+                Player player = context.player();
+                if (circuit == null || player == null) {
+                    return;
+                }
+                ItemStack stack = CircuitItem.create(circuit, new int[] {-1, -1, -1, -1, -1, -1});
+                if (!player.getInventory().add(stack)) {
+                    player.drop(stack, false);
+                }
+            });
+        }
+    }
+}
