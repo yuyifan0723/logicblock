@@ -5,31 +5,26 @@
   "item.logicblock.logic_circuit": "Logic Circuit (%s)",
   "item.logicblock.logic_wrench": "Logic Wrench",
   "container.logicblock.chip_table": "Chip Packaging Table",
-
   "message.logicblock.circuit_info": "Circuit: %s (wrench: paint faces, sneak to pick up)",
   "message.logicblock.circuit_picked": "Picked up circuit: %s",
   "message.logicblock.face_painted": "%s face painted %s",
   "message.logicblock.wrench_color": "Wrench color: %s",
-
   "tooltip.logicblock.circuit_ports": "%s inputs / %s outputs",
   "tooltip.logicblock.circuit_place": "Place to use as a block, or use it as a chip",
   "tooltip.logicblock.wrench_color": "Current color: %s",
   "tooltip.logicblock.wrench_usage": "Sneak + right-click to cycle color; right-click a circuit face to paint; sneak + right-click a circuit to pick it up",
-
   "color.logicblock.red": "Red",
   "color.logicblock.orange": "Orange",
   "color.logicblock.green": "Green",
   "color.logicblock.blue": "Blue",
   "color.logicblock.purple": "Purple",
   "color.logicblock.gray": "Gray",
-
   "gui.logicblock.face.down": "Bottom",
   "gui.logicblock.face.up": "Top",
   "gui.logicblock.face.north": "North",
   "gui.logicblock.face.south": "South",
   "gui.logicblock.face.west": "West",
   "gui.logicblock.face.east": "East",
-
   "gui.logicblock.palette": "Components",
   "gui.logicblock.io": "Input / Output",
   "gui.logicblock.chips": "Chips",
@@ -48,7 +43,6 @@
   "gui.logicblock.editor_hint": "Drag empty space to pan, scroll to zoom, drag pins to wire, Delete removes selection",
   "gui.logicblock.held_yes": "Holding circuit: edits save to it",
   "gui.logicblock.held_no": "Hold a logic circuit to save the result",
-
   "gui.logicblock.status.saved": "Saved to the held circuit",
   "gui.logicblock.status.no_circuit_item": "Hold a logic circuit to save",
   "gui.logicblock.status.packaged": "Chip added to your inventory",
@@ -56,11 +50,11 @@
   "gui.logicblock.status.file_saved": "Circuit file saved",
   "gui.logicblock.status.file_loaded": "Circuit file loaded",
   "gui.logicblock.status.file_error": "Could not read circuit file",
-
   "advancement.logicblock.root.title": "Chip Packaging",
   "advancement.logicblock.root.description": "Craft a Chip Packaging Table",
   "advancement.logicblock.circuit.title": "Blank Canvas",
   "advancement.logicblock.circuit.description": "Craft a logic circuit",
   "advancement.logicblock.place_circuit.title": "Wired In",
-  "advancement.logicblock.place_circuit.description": "Place a logic circuit as a block"
+  "advancement.logicblock.place_circuit.description": "Place a logic circuit as a block",
+  "gui.logicblock.legend": "MSB left · =value ->strength"
 }

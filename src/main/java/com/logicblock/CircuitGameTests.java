@@ -112,4 +112,43 @@ public class CircuitGameTests {
                 "logic wrench should be in c:tools/wrench");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void bitOrderAndStrengthMapping(GameTestHelper helper) {
+        int[] bits = CircuitSimulator.rawToBits(10, 4);
+        helper.assertTrue(bits[0] == 0 && bits[1] == 1 && bits[2] == 0 && bits[3] == 1,
+                "bit array must be stored least significant first, got " + java.util.Arrays.toString(bits));
+        helper.assertTrue(CircuitSimulator.bitsToValue(bits) == 10, "1010 must read as 10");
+        helper.assertTrue(CircuitSimulator.valueToRaw(3, 2) == 15, "two-bit value 3 must be full strength");
+        helper.assertTrue(CircuitSimulator.valueToRaw(1, 2) == 7, "two-bit value 1 must land in segment 4-7");
+        int[] twoBit = CircuitSimulator.rawToBits(15, 2);
+        helper.assertTrue(twoBit[0] == 1 && twoBit[1] == 1, "strength 15 decodes to two-bit 3");
+        helper.assertTrue(CircuitSimulator.valueToRaw(CircuitSimulator.bitsToValue(twoBit), 2) == 15,
+                "two-bit strength must round-trip");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 120)
+    public static void twoBitPortsRoundTripThroughFaces(GameTestHelper helper) {
+        helper.setBlock(POS, LogicBlockMod.CIRCUIT_BLOCK.get());
+        CircuitBlockEntity blockEntity = helper.getBlockEntity(POS);
+        CircuitDef def = CircuitDef.blank("Passthrough");
+        CircuitDef.Node in = def.addNode("INPUT", "A", 0, 0, 3, 2);
+        CircuitDef.Node out = def.addNode("OUTPUT", "Y", 160, 0, 2, 2);
+        for (int bit = 0; bit < 2; bit++) {
+            def.connect(CircuitDef.End.of(in.id, "y", bit), CircuitDef.End.of(out.id, "a", bit));
+        }
+        blockEntity.setCircuit(def);
+        blockEntity.setFaceColor(Direction.UP.ordinal(), 3);
+        blockEntity.setFaceColor(Direction.SOUTH.ordinal(), 2);
+        helper.setBlock(POS.above(), Blocks.REDSTONE_BLOCK);
+
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> helper.assertTrue(blockEntity.getOutput(Direction.SOUTH) == 15,
+                        "strength 15 in should emit 15 out, got " + blockEntity.getOutput(Direction.SOUTH)))
+                .thenExecute(() -> helper.setBlock(POS.above(), Blocks.AIR))
+                .thenExecuteAfter(3, () -> helper.assertTrue(blockEntity.getOutput(Direction.SOUTH) == 0,
+                        "no input should emit 0, got " + blockEntity.getOutput(Direction.SOUTH)))
+                .thenSucceed();
+    }
 }

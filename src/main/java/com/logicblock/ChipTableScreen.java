@@ -309,18 +309,29 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         graphics.drawString(font, clipped, (nodeWidth - font.width(clipped)) / 2,
                 (layout.height() - 8) / 2, TEXT, false);
 
+        CircuitDef.Ports ports = CircuitDef.ports(node);
+        boolean ioNode = "INPUT".equals(node.type) || "OUTPUT".equals(node.type);
         for (Pin pin : pinList(node, sx, sy, layout)) {
             float localX = (float) ((pin.x - sx) / zoom);
             float localY = (float) ((pin.y - sy) / zoom);
             graphics.fill((int) localX - 2, (int) localY - 2, (int) localX + 2, (int) localY + 2,
                     "in".equals(pin.dir) ? 0xFF60A5FA : 0xFF34D399);
-            if (pin.idx == 0 && !"INPUT".equals(node.type) && !"OUTPUT".equals(node.type)) {
-                String port = font.plainSubstrByWidth(pin.port, nodeWidth / 2 - 8);
-                int color = 0xB0DCE6F2;
+
+            int portBits = Math.max(1, ports.bits().getOrDefault(pin.port, 1));
+            String text;
+            if (portBits == 1) {
+                text = ioNode ? "" : pin.port;
+            } else if (pin.idx == portBits - 1) {
+                text = (ioNode ? node.label : pin.port) + " " + pin.idx;
+            } else {
+                text = String.valueOf(pin.idx);
+            }
+            if (!text.isEmpty()) {
+                String label = font.plainSubstrByWidth(text, nodeWidth / 2 - 6);
                 if ("in".equals(pin.dir)) {
-                    graphics.drawString(font, port, (int) localX + 5, (int) localY - 3, color, false);
+                    graphics.drawString(font, label, (int) localX + 5, (int) localY - 3, 0xB0DCE6F2, false);
                 } else {
-                    graphics.drawString(font, port, (int) localX - 5 - font.width(port), (int) localY - 3, color, false);
+                    graphics.drawString(font, label, (int) localX - 5 - font.width(label), (int) localY - 3, 0xB0DCE6F2, false);
                 }
             }
             pins.add(pin);
@@ -372,7 +383,8 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         double y = sy + (h - layout.insTotal() * PIN_SPACING * zoom) / 2 + PIN_SPACING * zoom / 2;
         for (String port : ports.ins()) {
             int bits = Math.max(1, ports.bits().getOrDefault(port, 1));
-            for (int i = 0; i < bits; i++) {
+            // Highest bit on top so the canvas reads like the debug panel (left/top = MSB).
+            for (int i = bits - 1; i >= 0; i--) {
                 result.add(new Pin(node.id, port, i, "in", sx, y));
                 y += PIN_SPACING * zoom;
             }
@@ -380,7 +392,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         y = sy + (h - layout.outsTotal() * PIN_SPACING * zoom) / 2 + PIN_SPACING * zoom / 2;
         for (String port : ports.outs()) {
             int bits = Math.max(1, ports.bits().getOrDefault(port, 1));
-            for (int i = 0; i < bits; i++) {
+            for (int i = bits - 1; i >= 0; i--) {
                 result.add(new Pin(node.id, port, i, "out", sx + w, y));
                 y += PIN_SPACING * zoom;
             }
@@ -499,26 +511,33 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         graphics.drawString(font, Component.translatable("gui.logicblock.debug"), x, y, TEXT, false);
         y += 14;
 
+        graphics.drawString(font, Component.translatable("gui.logicblock.legend"), x, y, TEXT_DIM, false);
+        y += 12;
+
         for (CircuitDef.Node node : circuit.nodes) {
             if (!"INPUT".equals(node.type)) {
                 continue;
             }
-            graphics.fill(x, y, width - 4, y + 22, 0xFF17202F);
-            graphics.drawString(font, node.label, x + 3, y + 4, TEXT, false);
             int[] values = node.debugValues();
-            for (int bit = 0; bit < values.length; bit++) {
-                int bx = x + 34 + bit * 18;
+            int bits = values.length;
+            graphics.fill(x, y, width - 4, y + 30, 0xFF17202F);
+            graphics.drawString(font, bits > 1 ? node.label + " " + (bits - 1) + "→0" : node.label,
+                    x + 3, y + 4, TEXT, false);
+            for (int col = 0; col < bits; col++) {
+                final int bit = bits - 1 - col;
+                int bx = x + 3 + col * 18;
                 int on = values[bit];
-                boolean hovered = mouseX >= bx && mouseX < bx + 15 && mouseY >= y + 3 && mouseY < y + 18;
-                graphics.fill(bx, y + 3, bx + 15, y + 18, on != 0 ? 0xFF14532D : (hovered ? BUTTON_HOVER : BUTTON));
-                graphics.drawString(font, String.valueOf(on), bx + 5, y + 7, on != 0 ? 0xFF86EFAC : TEXT_DIM, false);
-                int index = bit;
-                hits.add(new Hit(bx, y + 3, 15, 15, () -> {
-                    values[index] = values[index] != 0 ? 0 : 1;
+                boolean hovered = mouseX >= bx && mouseX < bx + 15 && mouseY >= y + 14 && mouseY < y + 28;
+                graphics.fill(bx, y + 14, bx + 15, y + 28, on != 0 ? 0xFF14532D : (hovered ? BUTTON_HOVER : BUTTON));
+                graphics.drawString(font, String.valueOf(on), bx + 5, y + 18, on != 0 ? 0xFF86EFAC : TEXT_DIM, false);
+                hits.add(new Hit(bx, y + 14, 15, 14, () -> {
+                    values[bit] = values[bit] != 0 ? 0 : 1;
                     recompute();
                 }));
             }
-            y += 25;
+            graphics.drawString(font, "= " + CircuitSimulator.bitsToValue(values),
+                    x + 6 + bits * 18, y + 18, TEXT_DIM, false);
+            y += 33;
         }
 
         y += 4;
@@ -526,12 +545,16 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             if (!"OUTPUT".equals(node.type)) {
                 continue;
             }
-            int[] arr = sim.getOrDefault(node.id, Map.of()).getOrDefault("a", new int[node.bits]);
-            StringBuilder value = new StringBuilder();
+            int bits = Math.max(1, node.bits);
+            int[] arr = sim.getOrDefault(node.id, Map.of()).getOrDefault("a", new int[bits]);
+            StringBuilder binary = new StringBuilder();
             for (int i = arr.length - 1; i >= 0; i--) {
-                value.append(arr[i] != 0 ? '1' : '0');
+                binary.append(arr[i] != 0 ? '1' : '0');
             }
-            graphics.drawString(font, node.label + ": " + value, x, y, 0xFF7DD3FC, false);
+            int value = CircuitSimulator.bitsToValue(arr);
+            int strength = CircuitSimulator.valueToRaw(value, bits);
+            graphics.drawString(font, (bits > 1 ? node.label + " " + (bits - 1) + "→0 " : node.label + ": ")
+                    + binary + " =" + value + " →" + strength, x, y, 0xFF7DD3FC, false);
             y += 11;
         }
 
@@ -644,6 +667,9 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         if (super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
+        // Clicking anywhere outside a text field releases the keyboard, so Delete works
+        // on nodes again after typing a name.
+        setFocused(null);
         if (button == 0) {
             for (Hit hit : List.copyOf(hits)) {
                 if (hit.contains(mouseX, mouseY)) {
@@ -763,6 +789,12 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)
+                && getFocused() instanceof EditBox) {
+            // Enter commits the text and gives the keyboard back to the editor.
+            setFocused(null);
+            return true;
+        }
         if (super.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
         }

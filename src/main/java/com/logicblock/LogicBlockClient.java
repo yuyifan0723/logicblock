@@ -38,12 +38,14 @@ public final class LogicBlockClient {
         if (minecraft.player != null && minecraft.level != null && minecraft.screen == null) {
             devGuiOpened = true;
             CircuitDef demo = CircuitDef.blank("Chip Demo");
-            CircuitDef.Node a = demo.addNode("INPUT", "A", 10, 30, 3, 1);
-            CircuitDef.Node chip = demo.addNode("CHIP", "Half Adder", 140, 20, 5, 1);
+            CircuitDef.Node a = demo.addNode("INPUT", "A", 10, 20, 3, 4);
+            CircuitDef.Node chip = demo.addNode("CHIP", "Half Adder", 150, 120, 5, 1);
             chip.chip = CircuitPresets.create("Half Adder");
-            CircuitDef.Node out = demo.addNode("OUTPUT", "Sum", 330, 30, 2, 1);
-            demo.connect(CircuitDef.End.of(a.id, "y", 0), CircuitDef.End.of(chip.id, "A", 0));
-            demo.connect(CircuitDef.End.of(chip.id, "S", 0), CircuitDef.End.of(out.id, "a", 0));
+            CircuitDef.Node out = demo.addNode("OUTPUT", "Sum", 340, 20, 2, 4);
+            for (int bit = 0; bit < 4; bit++) {
+                demo.connect(CircuitDef.End.of(a.id, "y", bit), CircuitDef.End.of(out.id, "a", bit));
+            }
+            demo.connect(CircuitDef.End.of(a.id, "y", 3), CircuitDef.End.of(chip.id, "A", 0));
             demo.refreshPorts();
             minecraft.setScreen(new ChipTableScreen(
                     new ChipTableMenu(-1, minecraft.player.getInventory(),

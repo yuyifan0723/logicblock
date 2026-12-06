@@ -5,31 +5,26 @@
   "item.logicblock.logic_circuit": "逻辑电路（%s）",
   "item.logicblock.logic_wrench": "逻辑扳手",
   "container.logicblock.chip_table": "芯片封装台",
-
   "message.logicblock.circuit_info": "电路：%s（扳手：给面上色；潜行右键拾取）",
   "message.logicblock.circuit_picked": "已拾取电路：%s",
   "message.logicblock.face_painted": "%s 面涂为%s",
   "message.logicblock.wrench_color": "扳手颜色：%s",
-
   "tooltip.logicblock.circuit_ports": "%s 个输入 / %s 个输出",
   "tooltip.logicblock.circuit_place": "放置为方块，或作为芯片在其它电路中使用",
   "tooltip.logicblock.wrench_color": "当前颜色：%s",
   "tooltip.logicblock.wrench_usage": "潜行右键循环颜色；右键电路给该面上色；潜行右键电路拾取",
-
   "color.logicblock.red": "红色",
   "color.logicblock.orange": "橙色",
   "color.logicblock.green": "绿色",
   "color.logicblock.blue": "蓝色",
   "color.logicblock.purple": "紫色",
   "color.logicblock.gray": "灰色",
-
   "gui.logicblock.face.down": "下",
   "gui.logicblock.face.up": "上",
   "gui.logicblock.face.north": "北",
   "gui.logicblock.face.south": "南",
   "gui.logicblock.face.west": "西",
   "gui.logicblock.face.east": "东",
-
   "gui.logicblock.palette": "元件库",
   "gui.logicblock.io": "输入 / 输出",
   "gui.logicblock.chips": "芯片",
@@ -48,7 +43,6 @@
   "gui.logicblock.editor_hint": "拖动空白平移 · 滚轮缩放 · 从引脚拖出连线 · Delete 删除选中",
   "gui.logicblock.held_yes": "手持电路：编辑结果会保存到它",
   "gui.logicblock.held_no": "手持逻辑电路才能保存编辑结果",
-
   "gui.logicblock.status.saved": "已保存到手持电路",
   "gui.logicblock.status.no_circuit_item": "请手持逻辑电路再保存",
   "gui.logicblock.status.packaged": "芯片已放入背包",
@@ -56,11 +50,11 @@
   "gui.logicblock.status.file_saved": "电路文件已保存",
   "gui.logicblock.status.file_loaded": "电路文件已载入",
   "gui.logicblock.status.file_error": "无法读取电路文件",
-
   "advancement.logicblock.root.title": "芯片封装",
   "advancement.logicblock.root.description": "合成一个芯片封装台",
   "advancement.logicblock.circuit.title": "空白画布",
   "advancement.logicblock.circuit.description": "合成一块逻辑电路",
   "advancement.logicblock.place_circuit.title": "接入电路",
-  "advancement.logicblock.place_circuit.description": "把逻辑电路放置为方块"
+  "advancement.logicblock.place_circuit.description": "把逻辑电路放置为方块",
+  "gui.logicblock.legend": "高位在左 · =数值 →强度"
 }

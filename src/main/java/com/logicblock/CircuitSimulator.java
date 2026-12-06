@@ -226,7 +226,9 @@ public final class CircuitSimulator {
         value &= mask;
         return switch (bits) {
             case 1 -> value == 0 ? 0 : 15;
-            case 2 -> value * 4;
+            // Two-bit values map onto the four strength segments, using the top of each
+            // segment so that value 3 is full strength and every value round-trips.
+            case 2 -> value == 0 ? 0 : value * 4 + 3;
             default -> value;
         };
     }
