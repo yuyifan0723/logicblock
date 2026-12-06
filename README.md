@@ -39,4 +39,4 @@ gradlew runClient
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The Modrinth project page text lives in [MODRINTH.md](MODRINTH.md).
