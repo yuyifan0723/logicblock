@@ -86,6 +86,10 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   静默丢字）。
 - 屏幕可以拼接：一台输出控制器给整面墙当「显卡」，每块面板按自己在墙上的位置切走属于它的那 16×16。
 - 多台计算集群可以并行算同一帧的不同部分，结果都写进共享存储，最后由一个输出控制器收敛上屏。
+- 输入方向是反过来的：输入控制器上每按一下「写入」就换一台它在高通量线缆上看得见的存储设备
+  （绕完一圈即关闭写入）。之后每个进来的总线字按 8 字节顺序写进那段区域，游标往前走而不是
+  反复盖同一处，写满即停而不去覆盖已有内容；旁边的内存集会被告知丢掉旧缓存，所以面板显示的
+  是真正写进去的东西。
 
 ### 编辑器
 
@@ -313,6 +317,11 @@ pixels writes them into shared storage, and each screen reads its own slice on i
 - Screens tile: one output controller is the graphics card for a whole wall, and each panel cuts the
   16 by 16 slice that is its own. Several compute clusters can produce parts of one frame in parallel
   and converge on that controller.
+- Input runs the same idea backwards: the capture button on an input controller steps through the storage
+  devices the wide bus shows it, and a full turn switches capturing off. Each incoming bus word is then
+  logged eight bytes at a time with the cursor walking forward rather than stamping one place, and a full
+  region stops instead of overwriting what is stored. A nearby bank is told to drop the pages it had
+  cached, so the panel shows what was actually written.
 
 ### Editor
 
