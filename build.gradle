@@ -83,7 +83,15 @@ def createCompatAvailable = project.hasProperty('withCreate') && createJarFile.e
         && sha1Of(createJarFile) == createExpectedSha1
 if (createCompatAvailable) {
     sourceSets.main.java.srcDir('src/compat/java')
-    dependencies { compileOnly files(createJarFile) }
+    // Create's own compile-time types reach into registrate and ponder, which it ships nested inside its jar,
+    // so those nested jars have to be unpacked before javac can read the signatures we call through.
+    def nestedDir = new File(layout.buildDirectory.asFile.get(), 'create-nested')
+    copy {
+        from zipTree(createJarFile)
+        include 'META-INF/jarjar/**'
+        into nestedDir
+    }
+    dependencies { compileOnly files(createJarFile, fileTree(nestedDir).matching { include '**/*.jar' }) }
     logger.lifecycle("Logic Block: building the Create compat variant against ${createJarName}")
 } else {
     logger.lifecycle("Logic Block: building without the Create compat layer (use -PwithCreate to add it)")

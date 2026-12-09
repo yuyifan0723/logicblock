@@ -61,6 +61,48 @@ public class CreatePresentGameTests {
         helper.succeed();
     }
 
+    /**
+     * The path a turning millstone takes, driven from the outside: Create looks the recipe up by its own
+     * milling type, casts what it finds to MillingRecipe, checks the match, reads the processing time and
+     * rolls the results. A machine in a game test would additionally need a kinetic network, which is
+     * Create's own tested code, so this stops exactly where Create's machinery begins.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 500)
+    public static void createLooksUpAndRollsTheGrindingTable(GameTestHelper helper) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
+            helper.assertTrue(!helper.getLevel().getRecipeManager().byKey(
+                            ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "crystal_milling")).isPresent(),
+                    "without Create there is no table to look up");
+            helper.succeed();
+            return;
+        }
+        ItemStack fed = CrystalItem.withPeriod(256);
+        var found = com.simibubi.create.AllRecipeTypes.MILLING
+                .find(new SingleRecipeInput(fed), helper.getLevel());
+        helper.assertTrue(found.isPresent(), "Create's milling lookup has to find our table");
+        if (found.isEmpty()) {
+            return;
+        }
+        // The millstone casts whatever it matched to MillingRecipe, so the recipe has to survive that cast;
+        // a foreign implementation would throw here exactly as it does inside Create.
+        Object value = found.get().value();
+        helper.assertTrue(value instanceof com.simibubi.create.content.kinetics.millstone.MillingRecipe,
+                "Create casts the matched recipe to MillingRecipe; ours has to be one, got "
+                        + value.getClass().getName());
+        com.simibubi.create.content.kinetics.millstone.MillingRecipe recipe =
+                (com.simibubi.create.content.kinetics.millstone.MillingRecipe) value;
+        helper.assertTrue(recipe.matches(new SingleRecipeInput(fed), helper.getLevel()),
+                "and the millstone's own match must accept a blank");
+        helper.assertTrue(recipe.getProcessingDuration() == 100,
+                "with the processing time the table declares, got " + recipe.getProcessingDuration());
+        List<ItemStack> ground = recipe.rollResults(RandomSource.create());
+        helper.assertTrue(ground.size() == 1 && !ground.get(0).isEmpty()
+                        && CrystalItem.getPeriod(ground.get(0)) == 252,
+                "and rolling must take four ticks off, got "
+                        + (ground.isEmpty() ? "nothing" : CrystalItem.getPeriod(ground.get(0))));
+        helper.succeed();
+    }
+
     /** The linker side: our source has to be the one Create finds for an output manager. */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
     public static void theOutputManagerOffersCreateATextSource(GameTestHelper helper) {
