@@ -36,7 +36,7 @@ public final class ModCommands {
                                 .then(Commands.argument("blocksPerPoint", IntegerArgumentType.integer(1, 64))
                                         .executes(context -> set(context,
                                                 IntegerArgumentType.getInteger(context, "blocksPerPoint"),
-                                                (value) -> {
+                                                value -> {
                                                     CableSettings.setBlocksPerLossPoint(value);
                                                     return "message.logicblock.set_cable_loss";
                                                 })))))
@@ -83,29 +83,40 @@ public final class ModCommands {
                                                     StorageSettings.setTerminalUploadMb(value);
                                                     return "message.logicblock.set_terminal_limit";
                                                 })))))
-                .then(Commands.literal("chip")
-                        .then(Commands.literal("list").executes(ModCommands::listChips))
-                        .then(Commands.literal("info")
-                                .then(Commands.argument("uuid", StringArgumentType.word())
-                                        .suggests(ModCommands::suggestChips)
-                                        .executes(ModCommands::chipInfo)))
-                        .then(Commands.literal("delete")
-                                .then(Commands.argument("uuid", StringArgumentType.word())
-                                        .suggests(ModCommands::suggestChips)
-                                        .executes(ModCommands::deleteChip)))
-                        .then(Commands.literal("unused")
-                                .then(Commands.argument("days", IntegerArgumentType.integer(1, 3650))
-                                        .executes(ModCommands::unusedChips))))
                 .then(Commands.literal("disk")
                         .then(Commands.literal("list").executes(ModCommands::listDisks))
                         .then(Commands.literal("info")
                                 .then(Commands.argument("uuid", StringArgumentType.word())
                                         .suggests(ModCommands::suggestDisks)
                                         .executes(ModCommands::diskInfo)))
+                        .then(Commands.literal("view")
+                                .then(Commands.argument("uuid", StringArgumentType.word())
+                                        .suggests(ModCommands::suggestDisks)
+                                        .executes(ModCommands::viewDisk)))
+                        .then(Commands.literal("unused")
+                                .then(Commands.argument("days", IntegerArgumentType.integer(1, 3650))
+                                        .executes(ModCommands::unusedDisks)))
                         .then(Commands.literal("delete")
                                 .then(Commands.argument("uuid", StringArgumentType.word())
                                         .suggests(ModCommands::suggestDisks)
-                                        .executes(ModCommands::deleteDisk)))));
+                                        .executes(ModCommands::deleteDisk))))
+                .then(Commands.literal("chip")
+                        .then(Commands.literal("list").executes(ModCommands::listChips))
+                        .then(Commands.literal("info")
+                                .then(Commands.argument("uuid", StringArgumentType.string())
+                                        .suggests(ModCommands::suggestChips)
+                                        .executes(ModCommands::chipInfo)))
+                        .then(Commands.literal("view")
+                                .then(Commands.argument("name", StringArgumentType.string())
+                                        .suggests(ModCommands::suggestChips)
+                                        .executes(ModCommands::viewChip)))
+                        .then(Commands.literal("unused")
+                                .then(Commands.argument("days", IntegerArgumentType.integer(1, 3650))
+                                        .executes(ModCommands::unusedChips)))
+                        .then(Commands.literal("delete")
+                                .then(Commands.argument("uuid", StringArgumentType.string())
+                                        .suggests(ModCommands::suggestChips)
+                                        .executes(ModCommands::deleteChip)))));
     }
 
     /** Every disk image on the drive, one clickable line each. */
@@ -266,6 +277,87 @@ public final class ModCommands {
         return builder.buildFuture();
     }
 
+
+    /** Images nobody has opened for a while, oldest first. */
+    private static int unusedDisks(CommandContext<CommandSourceStack> context) {
+        int days = IntegerArgumentType.getInteger(context, "days");
+        long cutoff = System.currentTimeMillis() - (long) days * 86400000L;
+        try {
+            java.util.List<String> stale = new java.util.ArrayList<>();
+            for (String id : DiskStore.installedIds()) {
+                if (DiskStore.lastAccessed(id) <= cutoff) {
+                    stale.add(id);
+                }
+            }
+            stale.sort(java.util.Comparator.comparingLong(DiskStore::lastAccessed));
+            context.getSource().sendSuccess(
+                    () -> Component.translatable("message.logicblock.disk_unused", stale.size(), days), false);
+            for (String id : stale) {
+                context.getSource().sendSystemMessage(Component.translatable("message.logicblock.disk_row",
+                        clickable(id, "disk info"), DiskStore.sizeOf(id), DiskStore.PAGE_SIZE));
+            }
+            return stale.size();
+        } catch (IOException e) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.disk_io",
+                    String.valueOf(e.getMessage())));
+            return 0;
+        }
+    }
+
+    /** Opens the hex panel on an image the operator holds no item for. */
+    private static int viewDisk(CommandContext<CommandSourceStack> context) {
+        String id = StringArgumentType.getString(context, "uuid");
+        try {
+            long size = DiskStore.sizeOf(id);
+            if (size < 0L) {
+                context.getSource().sendFailure(Component.translatable("message.logicblock.disk_missing", id));
+                return 0;
+            }
+            net.minecraft.server.level.ServerPlayer player = context.getSource().getPlayer();
+            if (player == null) {
+                context.getSource().sendFailure(Component.translatable("message.logicblock.needs_player"));
+                return 0;
+            }
+            // The image may only be read by the player who asked, until they close the panel.
+            ModNetwork.DiskAccess.grant(player.getUUID(), id);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                    new ModNetwork.OpenDiskViewPayload(id, size));
+            context.getSource().sendSuccess(
+                    () -> Component.translatable("message.logicblock.disk_opened", id), false);
+            return 1;
+        } catch (IOException e) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.disk_io",
+                    String.valueOf(e.getMessage())));
+            return 0;
+        }
+    }
+
+    /** Opens a design as a picture of its circuit, with nothing in it to edit. */
+    private static int viewChip(CommandContext<CommandSourceStack> context) {
+        String token = StringArgumentType.getString(context, "name");
+        ChipRegistry.Entry entry = ChipRegistry.resolve(token);
+        if (entry == null) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.chip_ambiguous", token));
+            return 0;
+        }
+        net.minecraft.server.level.ServerPlayer player = context.getSource().getPlayer();
+        if (player == null) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.needs_player"));
+            return 0;
+        }
+        // The diagram comes from the saved design, since the placed block may sit in a dead chunk.
+        String json = CircuitFiles.readDesign(entry.uuid(), entry.name());
+        if (json == null) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.chip_no_file",
+                    entry.uuid()));
+            return 0;
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new ModNetwork.OpenCircuitViewPayload(entry.uuid(), json));
+        context.getSource().sendSuccess(() -> Component.translatable("message.logicblock.chip_opened",
+                entry.uuid(), entry.name()), false);
+        return 1;
+    }
     private static long ageSeconds(long timestamp) {
         return Math.max(0L, (System.currentTimeMillis() - timestamp) / 1000L);
     }

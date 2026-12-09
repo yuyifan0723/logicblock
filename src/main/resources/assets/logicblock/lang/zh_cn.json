@@ -294,5 +294,22 @@
   "item.logicblock.mouse": "输入鼠标",
   "container.logicblock.mouse": "鼠标采集",
   "item.logicblock.microscope_goggles": "带显微镜的工程师护目镜",
-  "item.logicblock.microscope_aviation_goggles": "带显微镜的飞行员护目镜"
+  "item.logicblock.microscope_aviation_goggles": "带显微镜的飞行员护目镜",
+  "container.logicblock.disk_viewer": "磁盘镜像",
+  "gui.logicblock.disk_viewer_id": "镜像 %s（%s 字节）",
+  "gui.logicblock.disk_viewer_waiting": "正在读取页……",
+  "gui.logicblock.disk_viewer_prev": "上一页",
+  "gui.logicblock.disk_viewer_next": "下一页",
+  "gui.logicblock.disk_viewer_reload": "重新读取",
+  "gui.logicblock.disk_viewer_page": "第 %s / %s 页",
+  "gui.logicblock.disk_viewer_hint": "只读：关闭面板即交还读取权限",
+  "container.logicblock.circuit_view": "电路图（只读）",
+  "gui.logicblock.circuit_view_title": "%s　[%s]　%s 个控件　%s 根线",
+  "gui.logicblock.circuit_view_hint": "拖动平移，滚轮缩放（%s）　识别为：%s",
+  "message.logicblock.disk_unused": "有 %s 个镜像超过 %s 天没被动过",
+  "message.logicblock.disk_opened": "正在打开镜像 %s",
+  "message.logicblock.chip_opened": "正在打开 %s（%s）",
+  "message.logicblock.chip_ambiguous": "找不到 %s，或该名称不唯一",
+  "message.logicblock.chip_no_file": "没有 %s 的存档设计文件",
+  "message.logicblock.needs_player": "该指令需要一个玩家来打开面板"
 }

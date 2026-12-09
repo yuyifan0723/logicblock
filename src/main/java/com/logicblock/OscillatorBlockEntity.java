@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class OscillatorBlockEntity extends BlockEntity {
     private int period = CrystalItem.DEFAULT_PERIOD;
-    private int counter;
+    private long lockedAt;
     private boolean running;
     private boolean wasPowered;
     private int outputStrength;
@@ -41,19 +41,28 @@ public class OscillatorBlockEntity extends BlockEntity {
 
         if (powered) {
             if (!running || !wasPowered) {
-                // Rising edge: restart the count so parallel oscillators stay in phase.
-                counter = 0;
+                // Rising edge: anchor to the absolute game time rather than a private counter, so
+                // two oscillators fed in the same tick agree forever regardless of which one the
+                // chunk happens to tick first.
+                lockedAt = level.getGameTime();
                 running = true;
-            } else {
-                counter = (counter + 1) % Math.max(CrystalItem.MIN_PERIOD, period);
             }
-            int strength = counter < Math.max(1, period / 2) ? 15 : 0;
-            setOutput(strength);
+            long span = Math.max(CrystalItem.MIN_PERIOD, period);
+            long phase = Math.floorMod(level.getGameTime() - lockedAt, span);
+            setOutput(phase < Math.max(1, period / 2) ? 15 : 0);
         } else if (running) {
             running = false;
             setOutput(0);
         }
         wasPowered = powered;
+    }
+
+    /** Where in the cycle this oscillator currently is, which is what the panel reports. */
+    public long phase() {
+        if (level == null || !running) {
+            return 0L;
+        }
+        return Math.floorMod(level.getGameTime() - lockedAt, Math.max(CrystalItem.MIN_PERIOD, period));
     }
 
     private void setOutput(int strength) {
@@ -74,6 +83,11 @@ public class OscillatorBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** The game tick this oscillator anchored its phase to, for diagnostics. */
+    public long lockedAt() {
+        return lockedAt;
+    }
+
     public boolean isRunning() {
         return running;
     }
@@ -86,7 +100,7 @@ public class OscillatorBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("Period", period);
-        tag.putInt("Counter", counter);
+        tag.putLong("LockedAt", lockedAt);
         tag.putBoolean("Running", running);
         tag.putBoolean("WasPowered", wasPowered);
         tag.putInt("Output", outputStrength);
@@ -96,7 +110,7 @@ public class OscillatorBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         period = tag.contains("Period") ? CrystalItem.clamp(tag.getInt("Period")) : CrystalItem.DEFAULT_PERIOD;
-        counter = tag.getInt("Counter");
+        lockedAt = tag.getLong("LockedAt");
         running = tag.getBoolean("Running");
         wasPowered = tag.getBoolean("WasPowered");
         outputStrength = tag.getInt("Output");

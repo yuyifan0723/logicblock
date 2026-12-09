@@ -31,10 +31,64 @@ public final class DiskStore implements AutoCloseable {
 
     private final Path file;
     private final int pageCount;
+    private long lastAccessStamped;
 
     private DiskStore(Path file, int pageCount) {
         this.file = file;
         this.pageCount = pageCount;
+    }
+
+    /**
+     * Records that this image was used, which is what the cleanup commands read. The design allows
+     * this to be maintained by the mod rather than trusting the filesystem, because most Windows
+     * mounts do not update access times at all.
+     */
+    private void recordAccess() {
+        long now = System.currentTimeMillis();
+        if (now - lastAccessStamped < 60_000L) {
+            return;
+        }
+        lastAccessStamped = now;
+        try {
+            Files.writeString(accessFile(), Long.toString(now));
+        } catch (IOException e) {
+            LogicBlockMod.LOGGER.debug("Could not stamp the access time of {}", file, e);
+        }
+    }
+
+    private Path accessFile() {
+        return file.resolveSibling(file.getFileName() + ".access");
+    }
+
+    /** Last time this image was read or written, or zero if it never was. */
+    public static long lastAccessed(String id) {
+        Path image = directory().resolve(id + ".bin");
+        Path stamp = image.resolveSibling(image.getFileName() + ".access");
+        long best = 0L;
+        try {
+            if (Files.exists(stamp)) {
+                best = Long.parseLong(Files.readString(stamp).trim());
+            }
+        } catch (NumberFormatException | IOException e) {
+            // A missing or broken stamp just means the modification time decides.
+        }
+        try {
+            if (Files.exists(image)) {
+                best = Math.max(best, Files.getLastModifiedTime(image).toMillis());
+            }
+        } catch (IOException e) {
+            // Same: unreadable metadata is not a failure of the listing.
+        }
+        return best;
+    }
+
+    public static void forgetAccessStamp(String id) {
+        Path image = directory().resolve(id + ".bin");
+        try {
+            Files.deleteIfExists(image.resolveSibling(image.getFileName() + ".access"));
+        } catch (IOException e) {
+            LogicBlockMod.LOGGER.debug("Could not clear the access stamp for {}", image, e);
+        }
     }
 
     public static Path directory() {
@@ -62,6 +116,7 @@ public final class DiskStore implements AutoCloseable {
     }
 
     public static boolean deleteImage(String id) throws IOException {
+        forgetAccessStamp(id);
         return Files.deleteIfExists(directory().resolve(id + ".bin"));
     }
 
@@ -105,7 +160,8 @@ public final class DiskStore implements AutoCloseable {
         }
     }
 
-    public byte[] readPage(int page) throws IOException {
+        public byte[] readPage(int page) throws IOException {
+        recordAccess();
         byte[] data = new byte[PAGE_SIZE];
         if (!Files.exists(file)) {
             return data;
@@ -131,6 +187,7 @@ public final class DiskStore implements AutoCloseable {
         if (page < 0 || page >= pageCount) {
             throw new IOException("page " + page + " is outside the disk");
         }
+        recordAccess();
         try (FileChannel channel = FileChannel.open(file,
                 java.nio.file.StandardOpenOption.WRITE, java.nio.file.StandardOpenOption.CREATE)) {
             ByteBuffer buffer = ByteBuffer.wrap(data, 0, Math.min(PAGE_SIZE, data.length));

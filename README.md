@@ -77,11 +77,16 @@ them loads without a parse error.
 - `cable loss <1-64>` – blocks per level lost on a lossy run.
 - `storage registerCapacity|stickSize|diskSize|heapMemory|virtualMemory|terminalUpload`.
 - `disk list` – every image on the drive with its real size; each id is clickable.
-- `chip list`, `chip info <uuid>`, `chip delete <uuid>` and `chip unused <days>` – the ledger of
+- `disk view <uuid>` and `disk unused <days>` – the first opens a read only hex panel on an image the
+  operator holds no item for; the page grant is taken back when the panel closes. The second lists
+  images by when they were last used, which the mod records itself because most Windows mounts never
+  update filesystem access times.
+- `chip list`, `chip info`, `chip view <uuid or name>`, `chip delete` and `chip unused <days>` – the ledger of
   programmed designs. A placed chip records its UUID, dimension, position, size and the last moment
   it evaluated, in `config/logicblock/chips.json`, so a design in a chunk nobody visits any more can
-  still be found, described and forgotten. `unused` lists the ones nobody has touched in a while,
-  oldest first, and every UUID in the output is clickable.
+  still be found, described and forgotten. `chip view` accepts a UUID or a design name and opens the
+  saved file as a picture of the circuit with nothing editable in it, and every identifier in the
+  output is clickable.
 - `disk info <uuid>` and `disk delete <uuid>` – both tab complete against the installed images.
 
 ## Editor
@@ -181,7 +186,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 103 headless game tests, exits on its own
+gradlew runGameTestServer      # 108 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

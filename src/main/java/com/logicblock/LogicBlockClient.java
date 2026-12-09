@@ -19,11 +19,31 @@ public final class LogicBlockClient {
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            bindPayloadHandlers();
             Minecraft.getInstance().getBlockColors().register(LogicBlockClient::tintFace,
                     LogicBlockMod.CIRCUIT_BLOCK.get());
             Minecraft.getInstance().getBlockColors().register(LogicBlockClient::tintCable,
                     LogicBlockMod.CABLE_BLOCK.get());
         });
+    }
+
+    /**
+     * Client side payload handlers, registered here so the classes they touch are never loaded by a
+     * dedicated server, which would abort mod loading outright.
+     */
+    private static void bindPayloadHandlers() {
+        ClientPayloadRouter.bind(ModNetwork.OpenDiskViewPayload.class,
+                (payload, context) -> Minecraft.getInstance()
+                        .setScreen(new DiskViewerScreen(payload.imageId(), payload.sizeBytes())));
+        ClientPayloadRouter.bind(ModNetwork.DiskPagePayload.class,
+                (payload, context) -> {
+                    if (Minecraft.getInstance().screen instanceof DiskViewerScreen viewer) {
+                        viewer.showPage(payload.page(), payload.data());
+                    }
+                });
+        ClientPayloadRouter.bind(ModNetwork.OpenCircuitViewPayload.class,
+                (payload, context) -> Minecraft.getInstance()
+                        .setScreen(new CircuitViewScreen(payload.uuid(), payload.json())));
     }
 
     private static int tintCable(BlockState state, BlockAndTintGetter level, BlockPos pos, int tintIndex) {

@@ -91,6 +91,37 @@ public final class ChipRegistry {
         return ENTRIES.get(uuid);
     }
 
+    /**
+     * Resolves a full or partial UUID, or a design name, because an operator remembers what they
+     * called a circuit far better than the identifier it was given. An exact UUID wins; anything
+     * else has to be unique to resolve at all.
+     */
+    public static synchronized Entry resolve(String token) {
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        Entry exact = ENTRIES.get(token);
+        if (exact != null) {
+            return exact;
+        }
+        Entry byPrefix = null;
+        int prefixHits = 0;
+        List<Entry> byName = new ArrayList<>();
+        for (Entry entry : ENTRIES.values()) {
+            if (entry.uuid().startsWith(token)) {
+                prefixHits++;
+                byPrefix = entry;
+            }
+            if (token.equalsIgnoreCase(entry.name())) {
+                byName.add(entry);
+            }
+        }
+        if (prefixHits == 1) {
+            return byPrefix;
+        }
+        return byName.size() == 1 ? byName.get(0) : null;
+    }
+
     public static synchronized List<Entry> all() {
         return new ArrayList<>(ENTRIES.values());
     }

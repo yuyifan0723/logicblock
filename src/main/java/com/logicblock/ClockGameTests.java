@@ -71,6 +71,17 @@ public class ClockGameTests {
         return entity;
     }
 
+    private static String describe(GameTestHelper helper, BlockPos pos) {
+        var blockEntity = helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+        if (!(blockEntity instanceof OscillatorBlockEntity oscillator)) {
+            return "no entity, state=" + helper.getLevel().getBlockState(helper.absolutePos(pos))
+                    + " class=" + (blockEntity == null ? "null" : blockEntity.getClass().getSimpleName())
+                    + " abs=" + helper.absolutePos(pos);
+        }
+        return "running=" + oscillator.isRunning() + " lock=" + oscillator.lockedAt()
+                + " phase=" + oscillator.phase();
+    }
+
     private static int emitted(GameTestHelper helper, BlockPos pos) {
         BlockPos absolute = helper.absolutePos(pos);
         BlockState state = helper.getLevel().getBlockState(absolute);
@@ -95,8 +106,9 @@ public class ClockGameTests {
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
     public static void oscillatorsFedTogetherStayInPhase(GameTestHelper helper) {
-        BlockPos first = new BlockPos(2, 1, 1);
-        BlockPos second = new BlockPos(2, 1, 3);
+        // Stacked so each has its own west cell to feed, both inside the template interior.
+        BlockPos first = new BlockPos(2, 1, 2);
+        BlockPos second = new BlockPos(2, 2, 2);
         oscillator(helper, first, Direction.EAST, 8);
         oscillator(helper, second, Direction.EAST, 8);
         // Both start signals are applied in the same tick, which is what locks their phase.
@@ -105,7 +117,9 @@ public class ClockGameTests {
 
         helper.startSequence()
                 .thenExecuteAfter(3, () -> helper.assertTrue(emitted(helper, first) == emitted(helper, second),
-                        "oscillators started together must agree"))
+                        "oscillators started together must agree: a=" + emitted(helper, first)
+                                + "/" + describe(helper, first) + " b=" + emitted(helper, second)
+                                + "/" + describe(helper, second)))
                 .thenExecuteAfter(2, () -> helper.assertTrue(emitted(helper, first) == emitted(helper, second),
                         "they must stay in phase"))
                 .thenExecuteAfter(3, () -> helper.assertTrue(emitted(helper, first) == emitted(helper, second),

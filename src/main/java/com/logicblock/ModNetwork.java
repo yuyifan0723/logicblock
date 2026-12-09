@@ -1,5 +1,8 @@
 package com.logicblock;
 
+import java.io.IOException;
+import java.util.Map;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -27,6 +30,15 @@ public final class ModNetwork {
         registrar.playToServer(UploadChunkPayload.TYPE, UploadChunkPayload.STREAM_CODEC, UploadChunkPayload::handle);
         registrar.playToServer(UploadFinishPayload.TYPE, UploadFinishPayload.STREAM_CODEC,
                 UploadFinishPayload::handle);
+        registrar.playToClient(OpenDiskViewPayload.TYPE, OpenDiskViewPayload.STREAM_CODEC,
+                OpenDiskViewPayload::handle);
+        registrar.playToServer(DiskPageRequestPayload.TYPE, DiskPageRequestPayload.STREAM_CODEC,
+                DiskPageRequestPayload::handle);
+        registrar.playToClient(DiskPagePayload.TYPE, DiskPagePayload.STREAM_CODEC, DiskPagePayload::handle);
+        registrar.playToClient(OpenCircuitViewPayload.TYPE, OpenCircuitViewPayload.STREAM_CODEC,
+                OpenCircuitViewPayload::handle);
+        registrar.playToServer(ViewClosedPayload.TYPE, ViewClosedPayload.STREAM_CODEC,
+                ViewClosedPayload::handle);
     }
 
     private static CircuitDef parse(String json) {
@@ -277,6 +289,166 @@ public final class ModNetwork {
                     } else {
                         terminal.finish(payload.session());
                     }
+                }
+            });
+        }
+    }
+
+    /**
+     * Which disk images a player was allowed to read, and only until they close the panel. A
+     * command opens the viewer, and the page handler will serve a request for any image the sender
+     * was not granted nothing about.
+     */
+    public static final class DiskAccess {
+        private static final Map<java.util.UUID, java.util.Set<String>> GRANTS =
+                new java.util.concurrent.ConcurrentHashMap<>();
+
+        private DiskAccess() {
+        }
+
+        public static void grant(java.util.UUID player, String imageId) {
+            GRANTS.computeIfAbsent(player, key ->
+                    java.util.concurrent.ConcurrentHashMap.newKeySet()).add(imageId);
+        }
+
+        public static boolean allowed(java.util.UUID player, String imageId) {
+            java.util.Set<String> owned = GRANTS.get(player);
+            return owned != null && owned.contains(imageId);
+        }
+
+        public static void revoke(java.util.UUID player, String imageId) {
+            java.util.Set<String> owned = GRANTS.get(player);
+            if (owned != null) {
+                owned.remove(imageId);
+            }
+        }
+
+        static void clear(java.util.UUID player) {
+            GRANTS.remove(player);
+        }
+
+        public static int grantCount() {
+            int total = 0;
+            for (java.util.Set<String> owned : GRANTS.values()) {
+                total += owned.size();
+            }
+            return total;
+        }
+    }
+
+    /** Tells the client to open the hex viewer for an image it has been granted. */
+    public record OpenDiskViewPayload(String imageId, long sizeBytes) implements CustomPacketPayload {
+        public static final Type<OpenDiskViewPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "open_disk_view"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenDiskViewPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.STRING_UTF8, OpenDiskViewPayload::imageId,
+                        ByteBufCodecs.VAR_LONG, OpenDiskViewPayload::sizeBytes,
+                        OpenDiskViewPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(OpenDiskViewPayload payload, IPayloadContext context) {
+            ClientPayloadRouter.route(payload, context);
+        }
+    }
+
+    /** A page of a granted image. */
+    public record DiskPageRequestPayload(String imageId, int page) implements CustomPacketPayload {
+        public static final Type<DiskPageRequestPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "disk_page_request"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, DiskPageRequestPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.STRING_UTF8, DiskPageRequestPayload::imageId,
+                        ByteBufCodecs.VAR_INT, DiskPageRequestPayload::page,
+                        DiskPageRequestPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(DiskPageRequestPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                if (player == null || !DiskAccess.allowed(player.getUUID(), payload.imageId())) {
+                    return;
+                }
+                try {
+                    java.util.UUID uuid = java.util.UUID.fromString(payload.imageId());
+                    int pages = (int) Math.max(1L, DiskStore.sizeOf(uuid.toString()) / DiskStore.PAGE_SIZE);
+                    int page = Math.max(0, Math.min(pages, payload.page()));
+                    try (DiskStore store = DiskStore.open(uuid, (page + 1) * DiskStore.PAGE_SIZE)) {
+                        byte[] data = store.readPage(page);
+                        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                                (net.minecraft.server.level.ServerPlayer) player,
+                                new DiskPagePayload(payload.imageId(), page, data));
+                    }
+                } catch (IllegalArgumentException | IOException e) {
+                    // A bad identifier is simply not answered; the panel keeps what it had.
+                }
+            });
+        }
+    }
+
+    /** One page heading back to the viewer. */
+    public record DiskPagePayload(String imageId, int page, byte[] data) implements CustomPacketPayload {
+        public static final Type<DiskPagePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "disk_page"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, DiskPagePayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.STRING_UTF8, DiskPagePayload::imageId,
+                        ByteBufCodecs.VAR_INT, DiskPagePayload::page,
+                        ByteBufCodecs.byteArray(DiskStore.PAGE_SIZE), DiskPagePayload::data,
+                        DiskPagePayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(DiskPagePayload payload, IPayloadContext context) {
+            ClientPayloadRouter.route(payload, context);
+        }
+    }
+
+    /** Opens a design as a picture, with nothing editable in it. */
+    public record OpenCircuitViewPayload(String uuid, String json) implements CustomPacketPayload {
+        public static final Type<OpenCircuitViewPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "open_circuit_view"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenCircuitViewPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.STRING_UTF8, OpenCircuitViewPayload::uuid,
+                        ByteBufCodecs.STRING_UTF8, OpenCircuitViewPayload::json,
+                        OpenCircuitViewPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(OpenCircuitViewPayload payload, IPayloadContext context) {
+            ClientPayloadRouter.route(payload, context);
+        }
+    }
+
+    /** Closing a viewer takes the read grant back, so it cannot be reused after the fact. */
+    public record ViewClosedPayload(String imageId) implements CustomPacketPayload {
+        public static final Type<ViewClosedPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "view_closed"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, ViewClosedPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.STRING_UTF8, ViewClosedPayload::imageId,
+                        ViewClosedPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(ViewClosedPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                if (player != null) {
+                    DiskAccess.revoke(player.getUUID(), payload.imageId());
                 }
             });
         }

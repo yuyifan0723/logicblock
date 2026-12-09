@@ -294,5 +294,22 @@
   "item.logicblock.mouse": "Input Mouse",
   "container.logicblock.mouse": "Mouse Capture",
   "item.logicblock.microscope_goggles": "Engineer Goggles with Microscope",
-  "item.logicblock.microscope_aviation_goggles": "Aviation Goggles with Microscope"
+  "item.logicblock.microscope_aviation_goggles": "Aviation Goggles with Microscope",
+  "container.logicblock.disk_viewer": "Disk Image",
+  "gui.logicblock.disk_viewer_id": "Image %s  (%s bytes)",
+  "gui.logicblock.disk_viewer_waiting": "reading page...",
+  "gui.logicblock.disk_viewer_prev": "Page -",
+  "gui.logicblock.disk_viewer_next": "Page +",
+  "gui.logicblock.disk_viewer_reload": "Reload",
+  "gui.logicblock.disk_viewer_page": "page %s of %s",
+  "gui.logicblock.disk_viewer_hint": "Read only: close the panel to give the read grant back",
+  "container.logicblock.circuit_view": "Circuit (read only)",
+  "gui.logicblock.circuit_view_title": "%s  [%s]  %s nodes  %s wires",
+  "gui.logicblock.circuit_view_hint": "drag to pan, scroll to zoom (%s)  recognised: %s",
+  "message.logicblock.disk_unused": "%s image(s) untouched for %s days",
+  "message.logicblock.disk_opened": "Opening image %s",
+  "message.logicblock.chip_opened": "Opening %s (%s)",
+  "message.logicblock.chip_ambiguous": "No circuit matches %s, or the name is not unique",
+  "message.logicblock.chip_no_file": "No saved design file for %s",
+  "message.logicblock.needs_player": "That command needs a player to open a panel for"
 }
