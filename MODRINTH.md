@@ -95,9 +95,9 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   （绕完一圈即关闭写入）。之后每个进来的总线字按 8 字节顺序写进那段区域，游标往前走而不是
   反复盖同一处，写满即停而不去覆盖已有内容；旁边的内存集会被告知丢掉旧缓存，所以面板显示的
   是真正写进去的东西。
-- 输入控制器的来源按钮三档轮转：总线 → 数 → 文字。数与文字读的都是 10 格内最近的那个原版掉落物，
-  被捡走就自动换下一个，没有东西可读时数为 0；机械动力那半边（链接机械动力的显示物品）要等能引用
-  Create 才能做。
+- 输入控制器的来源按钮三档轮转：总线 → 数 → 文字。数与文字读的是 10 格欧式半径内最近的掉落物，
+  被捡走就自动换下一个，没有东西可读时数为 0。读取过程不问物品出自哪个模组（判据用我们自己命名空间的
+  方块物品验过），所以说明里「也可以是机械动力内的某些物品」这一条现在就成立，不必依赖 Create。
 
 ### 编辑器
 
@@ -453,6 +453,9 @@ the network, so reading them costs nothing extra.
 - **Create polishing for crystal blanks (-4 ticks) is not implemented**: Create recipes cannot derive an
   output from an input's NBT, so wiring it to the millstone needs a Create dependency and a custom
   recipe type.
+- Reading a dropped item as a number or a label already covers items from other mods, Create included:
+  the input controller's item source never checks which mod an item belongs to, and a test counts a block
+  item from our own namespace to say so.
 - **Acting as a data source for Create's display linker is not implemented**: text renders on our own
   screens today, and the same dependency applies.
 - The optional *general purpose computer* trophy (running a test assembly program) needs that

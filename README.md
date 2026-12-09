@@ -260,7 +260,9 @@ only a wire. It cycles bus, count, text: count turns the nearest vanilla item dr
 into a number, which is what a machine reports when it wants to know how much it just made, and text writes
 that item's identifier into the capture region so a screen can spell it out. A drop that is picked up is
 replaced by the next one in reach, so a line that dumps its output where the controller can see it keeps
-reporting, and empty air reads as zero rather than holding the last value.
+reporting, and empty air reads as zero rather than holding the last value. The reader never asks which mod an
+item came from, and one test says so by counting a block item of our own namespace - which is what makes the
+design's "or certain items from Create" half of that sentence true today, without this mod depending on Create.
 
 ### Tiled screens
 

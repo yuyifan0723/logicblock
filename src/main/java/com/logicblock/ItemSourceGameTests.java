@@ -150,6 +150,31 @@ public class ItemSourceGameTests {
         return drop;
     }
 
+    /**
+     * The design names Create items as an input source as well. Nothing in the reader asks which mod an
+     * item came from, so this is the proof: a block item from our own namespace reads identically to what
+     * an added mod's item will, which is why that half of the requirement costs no dependency.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void theSourceIsNotFussyAboutWhoseItemItIs(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.INPUT_CONTROLLER.get());
+        InputControllerBlockEntity controller = helper.getBlockEntity(HERE);
+        BlockPos sinkPos = HERE.east(2);
+        helper.setBlock(sinkPos, LogicBlockMod.SHIFT_REGISTER.get());
+        bind(helper, controller, sinkPos);
+        drop(helper, HERE.east(1), new ItemStack(LogicBlockMod.CABLE_BOX_ITEM.get(), 3));
+        controller.cycleSource(helper.getLevel());
+
+        helper.startSequence().thenExecuteAfter(3, () -> {
+            helper.assertTrue(controller.lastWord().intValue() == 3,
+                    "a non vanilla item counts like any other, got " + controller.lastWord());
+            helper.assertTrue(controller.sourceLabel(helper.getLevel()).equals("count cable_box x3"),
+                    "and its own namespace is what gets named, got "
+                            + controller.sourceLabel(helper.getLevel()));
+            helper.succeed();
+        });
+    }
+
     private static String firstLabel(GameTestHelper helper, MemoryBankBlockEntity bank) {
         bank.invalidateCache();
         StringBuilder text = new StringBuilder();
