@@ -206,5 +206,9 @@
   "message.logicblock.disk_info": "Disk %s: %s bytes, %s pages on disk",
   "message.logicblock.disk_deleted": "Disk image %s deleted",
   "message.logicblock.disk_missing": "No disk image called %s",
-  "message.logicblock.disk_io": "Could not read the disk folder: %s"
+  "message.logicblock.disk_io": "Could not read the disk folder: %s",
+  "block.logicblock.screen": "Logic Screen",
+  "item.logicblock.screen": "Logic Screen",
+  "message.logicblock.screen_input": "Screen bus face: %s",
+  "message.logicblock.screen_display": "Screen display face: %s"
 }

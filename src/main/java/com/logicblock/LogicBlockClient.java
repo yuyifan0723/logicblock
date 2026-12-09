@@ -56,6 +56,12 @@ public final class LogicBlockClient {
     }
 
     @SubscribeEvent
+    static void onRegisterRenderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(LogicBlockMod.SCREEN_ENTITY.get(),
+                context -> new ScreenBlockEntityRenderer());
+    }
+
+    @SubscribeEvent
     static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         String mode = System.getProperty("logicblock.devgui", "");
         if (mode.isEmpty() || devGuiOpened) {

@@ -82,6 +82,21 @@ public class WrenchItem extends Item {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
+        if (level.getBlockEntity(pos) instanceof ScreenBlockEntity screen) {
+            if (!level.isClientSide && player != null) {
+                if (player.isShiftKeyDown()) {
+                    screen.cycleInputFace();
+                    player.displayClientMessage(Component.translatable("message.logicblock.screen_input",
+                            Component.translatable("gui.logicblock.face." + screen.inputFace().getName())), true);
+                } else {
+                    screen.cycleDisplayFace();
+                    player.displayClientMessage(Component.translatable("message.logicblock.screen_display",
+                            Component.translatable("gui.logicblock.face." + screen.displayFace().getName())), true);
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         if (level.getBlockEntity(pos) instanceof ShiftRegisterBlockEntity register) {
             if (!level.isClientSide && player != null) {
                 if (player.isShiftKeyDown()) {

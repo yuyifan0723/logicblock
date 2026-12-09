@@ -232,6 +232,21 @@ public class LogicBlockMod {
     public static final DeferredHolder<MenuType<?>, MenuType<DiskRackMenu>> DISK_RACK_MENU =
             MENUS.register("disk_rack", () -> IMenuTypeExtension.create(DiskRackMenu::new));
 
+    public static final DeferredBlock<ScreenBlock> SCREEN = BLOCKS.register("screen",
+            () -> new ScreenBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0F, 9.0F)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
+
+    public static final DeferredItem<BlockItem> SCREEN_ITEM = ITEMS.register("screen",
+            () -> new BlockItem(SCREEN.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ScreenBlockEntity>> SCREEN_ENTITY =
+            BLOCK_ENTITIES.register("screen", () -> BlockEntityType.Builder
+                    .of(ScreenBlockEntity::new, SCREEN.get())
+                    .build(null));
+
     public static final DeferredItem<CrystalItem> CRYSTAL_BLANK = ITEMS.register("crystal_blank",
             () -> new CrystalItem(new Item.Properties().stacksTo(16)));
 
@@ -278,6 +293,7 @@ public class LogicBlockMod {
                         }
                         output.accept(SolidStateDiskItem.create(FlashGrade.MLC, 64 * 1024));
                         output.accept(DISK_RACK.get());
+                        output.accept(SCREEN.get());
                         for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
                             output.accept(item.get());
                         }

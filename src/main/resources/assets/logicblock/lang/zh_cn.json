@@ -206,5 +206,9 @@
   "message.logicblock.disk_info": "磁盘 %s：%s 字节，实际占 %s 页",
   "message.logicblock.disk_deleted": "已删除磁盘镜像 %s",
   "message.logicblock.disk_missing": "找不到名为 %s 的磁盘镜像",
-  "message.logicblock.disk_io": "无法读取磁盘目录：%s"
+  "message.logicblock.disk_io": "无法读取磁盘目录：%s",
+  "block.logicblock.screen": "逻辑屏幕",
+  "item.logicblock.screen": "逻辑屏幕",
+  "message.logicblock.screen_input": "屏幕进线面：%s",
+  "message.logicblock.screen_display": "屏幕显示面：%s"
 }
