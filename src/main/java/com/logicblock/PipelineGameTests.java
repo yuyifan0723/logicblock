@@ -168,6 +168,62 @@ public class PipelineGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The keyboard story from the design, end to end: a key is pressed on a keyboard across the room, the
+     * input controller carries it the ten blocks, and it is logged into shared storage rather than only
+     * appearing on a cable. This is the path a player would actually build, so it is driven by world ticks.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void aKeystrokeIsLoggedIntoStorage(GameTestHelper helper) {
+        BlockPos here = new BlockPos(2, 1, 2);
+        BlockPos keyboardPos = here.west();
+        helper.setBlock(keyboardPos, LogicBlockMod.KEYBOARD.get());
+        KeyboardBlockEntity keyboard = helper.getBlockEntity(keyboardPos);
+        while (keyboard.outputFace() != Direction.EAST) {
+            keyboard.cycleOutputFace();
+        }
+        helper.setBlock(here, LogicBlockMod.INPUT_CONTROLLER.get());
+        InputControllerBlockEntity controller = helper.getBlockEntity(here);
+        helper.setBlock(here.north(), LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(here.north());
+        bank.installStick(MemoryStickItem.withSize(16 * 1024));
+        StorageBus.invalidate();
+
+        // The controller listens on its west face by default, which is where the keyboard is.
+        helper.assertTrue(controller.inputFace() == Direction.WEST,
+                "the controller should face the keyboard, got " + controller.inputFace());
+        var server = (net.minecraft.server.level.ServerLevel) helper.getLevel();
+        helper.assertTrue(controller.cycleCaptureTarget(server) == 0, "capture the bank");
+
+        keyboard.press(KeyboardBlockEntity.codeFor(0, 'A'));
+        helper.startSequence()
+                .thenExecuteAfter(4, () -> {
+                    try {
+                        helper.assertTrue(bank.debugReadInt(0) == 'A',
+                                "the keystroke must be logged, got " + bank.debugReadInt(0));
+                    } catch (IOException e) {
+                        helper.fail("io problem: " + e);
+                    }
+                })
+                .thenExecute(() -> keyboard.press(KeyboardBlockEntity.codeFor(0, 'B')))
+                .thenExecuteAfter(8, () -> {
+                    try {
+                        boolean found = false;
+                        for (int record = 0; record < 8; record++) {
+                            if (bank.debugReadInt(record * 4) == 'B') {
+                                found = true;
+                            }
+                        }
+                        helper.assertTrue(found, "a second keystroke must be logged as well");
+                        helper.assertTrue(controller.capturedBytes() >= 16L,
+                                "and each word costs eight bytes, got " + controller.capturedBytes());
+                    } catch (IOException e) {
+                        helper.fail("io problem: " + e);
+                    }
+                })
+                .thenSucceed();
+    }
+
     /** Negative leg: with no capture target an input must not touch storage at all. */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
     public static void anInputWithoutATargetWritesNothing(GameTestHelper helper) {
