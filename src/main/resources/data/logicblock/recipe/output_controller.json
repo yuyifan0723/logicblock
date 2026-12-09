@@ -8,14 +8,23 @@
     "R": {
       "item": "minecraft:redstone"
     },
-    "P": {
-      "item": "minecraft:comparator"
+    "M": {
+      "item": "logicblock:memory_stick"
+    },
+    "C": {
+      "item": "logicblock:logic_circuit"
+    },
+    "S": {
+      "item": "logicblock:screen"
+    },
+    "H": {
+      "item": "logicblock:cable_high_throughput"
     }
   },
   "pattern": [
     "IRI",
-    " P ",
-    "IRI"
+    "MCS",
+    "IHI"
   ],
   "result": {
     "count": 1,

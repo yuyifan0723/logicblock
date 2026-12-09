@@ -5,20 +5,26 @@
     "I": {
       "item": "minecraft:iron_ingot"
     },
-    "G": {
-      "item": "minecraft:glass"
+    "H": {
+      "item": "logicblock:cable_high_throughput"
+    },
+    "M": {
+      "item": "logicblock:memory_stick"
     },
     "C": {
-      "item": "minecraft:comparator"
+      "item": "logicblock:logic_circuit"
     },
-    "R": {
-      "item": "minecraft:redstone"
+    "S": {
+      "item": "logicblock:screen"
+    },
+    "E": {
+      "item": "minecraft:ender_eye"
     }
   },
   "pattern": [
-    "GIG",
-    "CRC",
-    "I I"
+    "IHI",
+    "MCS",
+    "IEI"
   ],
   "result": {
     "count": 1,

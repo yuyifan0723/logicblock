@@ -2,20 +2,26 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
+    "S": {
+      "item": "minecraft:calibrated_sculk_sensor"
+    },
     "I": {
       "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "logicblock:logic_circuit"
     },
     "R": {
       "item": "minecraft:redstone"
     },
     "H": {
-      "item": "minecraft:hopper"
+      "item": "logicblock:cable_high_throughput"
     }
   },
   "pattern": [
-    "IHI",
-    " R ",
-    "I I"
+    " S ",
+    "ICI",
+    "RHR"
   ],
   "result": {
     "count": 1,

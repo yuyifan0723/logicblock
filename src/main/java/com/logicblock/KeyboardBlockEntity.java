@@ -22,7 +22,7 @@ import org.jetbrains.annotations.NotNull;
  * Word layout: {@code 63} enable while a key is held, {@code 62} is the release edge, {@code 7-0}
  * the code. Nothing is held, nothing is sent.
  */
-public class KeyboardBlockEntity extends BlockEntity {
+public class KeyboardBlockEntity extends BlockEntity implements InputDeviceBE {
     public static final int CODE_BITS = 8;
     public static final int NO_KEY = -1;
 
@@ -39,6 +39,7 @@ public class KeyboardBlockEntity extends BlockEntity {
      * Records a key. A repeat of the same held key does not count again, so the machine reading
      * the bus sees one edge per press rather than one per tick.
      */
+    @Override
     public boolean press(int scancode) {
         if (held && scancode == code) {
             return false;
@@ -51,6 +52,7 @@ public class KeyboardBlockEntity extends BlockEntity {
     }
 
     /** Releases the keyboard: one more word with the enable bit clear, then silence. */
+    @Override
     public void release() {
         if (!held) {
             return;
@@ -59,28 +61,34 @@ public class KeyboardBlockEntity extends BlockEntity {
         publish();
     }
 
+    @Override
     public boolean isHeld() {
         return held;
     }
 
+    @Override
     public int lastCode() {
         return code;
     }
 
+    @Override
     public int keysSent() {
         return keysSent;
     }
 
+    @Override
     public Direction outputFace() {
         return outputFace;
     }
 
+    @Override
     public void cycleOutputFace() {
         outputFace = Direction.values()[(outputFace.ordinal() + 1) % Direction.values().length];
         publish();
     }
 
     /** Word driven onto the bus: enable plus the eight bit code. */
+    @Override
     public BigInteger word() {
         if (!held || code < 0) {
             return BigInteger.ZERO;
@@ -91,6 +99,7 @@ public class KeyboardBlockEntity extends BlockEntity {
 
     private static final BigInteger MASK64 = BigInteger.ONE.shiftLeft(64).subtract(BigInteger.ONE);
 
+    @Override
     @Nullable
     public BigInteger emittedValueForFace(int face, int cableBits) {
         if (Direction.values()[face] != outputFace) {
@@ -100,6 +109,7 @@ public class KeyboardBlockEntity extends BlockEntity {
         return word().and(BigInteger.ONE.shiftLeft(bits).subtract(BigInteger.ONE));
     }
 
+    @Override
     public int getFaceStrength(int face) {
         return face == outputFace.ordinal() ? (held ? (code & 15) : 0) : 0;
     }

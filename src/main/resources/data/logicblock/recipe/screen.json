@@ -2,23 +2,26 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
+    "R": {
+      "item": "minecraft:red_dye"
+    },
     "G": {
-      "item": "minecraft:glass"
+      "item": "minecraft:green_dye"
+    },
+    "B": {
+      "item": "minecraft:blue_dye"
     },
     "L": {
       "item": "logicblock:liquid_crystal_bottle"
     },
-    "R": {
-      "item": "minecraft:redstone"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "T": {
+      "item": "minecraft:redstone_lamp"
     }
   },
   "pattern": [
-    "GGG",
-    "LRL",
-    "III"
+    "RGB",
+    " L ",
+    " T "
   ],
   "result": {
     "count": 1,

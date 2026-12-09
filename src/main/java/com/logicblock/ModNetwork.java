@@ -130,13 +130,13 @@ public final class ModNetwork {
                     // The panel only belongs to a keyboard the player is still standing at.
                     return;
                 }
-                if (!(player.level().getBlockEntity(payload.pos()) instanceof KeyboardBlockEntity keyboard)) {
+                if (!(player.level().getBlockEntity(payload.pos()) instanceof InputDeviceBE device)) {
                     return;
                 }
                 if (payload.release()) {
-                    keyboard.release();
+                    device.release();
                 } else {
-                    keyboard.press(payload.code());
+                    device.press(payload.code());
                 }
             });
         }

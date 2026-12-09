@@ -254,6 +254,29 @@ public class LogicBlockMod {
                     .stacksTo(1)
                     .rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
 
+    public static final DeferredBlock<MouseBlock> MOUSE = BLOCKS.register("mouse",
+            () -> new MouseBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(2.5F, 7.0F)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredItem<BlockItem> MOUSE_ITEM = ITEMS.register("mouse",
+            () -> new BlockItem(MOUSE.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MouseBlockEntity>> MOUSE_ENTITY =
+            BLOCK_ENTITIES.register("mouse", () -> BlockEntityType.Builder
+                    .of(MouseBlockEntity::new, MOUSE.get())
+                    .build(null));
+
+    public static final DeferredItem<GoggleMicroscopeItem> MICROSCOPE_GOGGLES = ITEMS.register("microscope_goggles",
+            () -> new GoggleMicroscopeItem(MicroscopeMaterials.MATERIAL, "engineer",
+                    new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+
+    public static final DeferredItem<GoggleMicroscopeItem> MICROSCOPE_AVIATION_GOGGLES =
+            ITEMS.register("microscope_aviation_goggles",
+            () -> new GoggleMicroscopeItem(MicroscopeMaterials.MATERIAL, "aviation",
+                    new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
+
     public static final DeferredBlock<ScreenBlock> SCREEN = BLOCKS.register("screen",
             () -> new ScreenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -366,6 +389,9 @@ public class LogicBlockMod {
                         output.accept(SCREEN.get());
                         output.accept(TERMINAL.get());
                         output.accept(MICROSCOPE.get());
+                        output.accept(MOUSE.get());
+                        output.accept(MICROSCOPE_GOGGLES.get());
+                        output.accept(MICROSCOPE_AVIATION_GOGGLES.get());
                         output.accept(OUTPUT_CONTROLLER.get());
                         output.accept(INPUT_CONTROLLER.get());
                         output.accept(KEYBOARD.get());

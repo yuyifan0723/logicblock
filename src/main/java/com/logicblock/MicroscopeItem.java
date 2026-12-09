@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * colours and values on each face of a circuit, the width and remaining reach of a cable, the depth
  * of a register's DMA queue, the bad page count of a disk.
  */
-public class MicroscopeItem extends ArmorItem {
+public class MicroscopeItem extends ArmorItem implements LensBearing {
     public MicroscopeItem(net.minecraft.core.Holder<ArmorMaterial> material, Properties properties) {
         super(material, ArmorItem.Type.HELMET, properties);
     }
@@ -28,8 +28,7 @@ public class MicroscopeItem extends ArmorItem {
         if (player == null) {
             return false;
         }
-        ItemStack head = player.getItemBySlot(EquipmentSlot.HEAD);
-        return head.getItem() instanceof MicroscopeItem;
+        return hasLens(player.getItemBySlot(EquipmentSlot.HEAD));
     }
 
     /** The trinket style fallback: holding it also works, since not every pack has a slot mod. */
@@ -37,9 +36,13 @@ public class MicroscopeItem extends ArmorItem {
         if (player == null) {
             return false;
         }
-        return wornBy(player)
-                || player.getMainHandItem().getItem() instanceof MicroscopeItem
-                || player.getOffhandItem().getItem() instanceof MicroscopeItem;
+        return wornBy(player) || hasLens(player.getMainHandItem())
+                || hasLens(player.getOffhandItem());
+    }
+
+    /** True for the bare microscope and for any goggle that has one fitted. */
+    public static boolean hasLens(ItemStack stack) {
+        return stack.getItem() instanceof LensBearing;
     }
 
     @Override

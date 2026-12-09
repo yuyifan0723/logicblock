@@ -1,24 +1,13 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "equipment",
-  "key": {
-    "G": {
-      "item": "minecraft:glass_pane"
+  "ingredients": [
+    {
+      "item": "minecraft:spyglass"
     },
-    "L": {
+    {
       "item": "logicblock:liquid_crystal_bottle"
-    },
-    "I": {
-      "item": "minecraft:iron_nugget"
-    },
-    "R": {
-      "item": "minecraft:redstone"
     }
-  },
-  "pattern": [
-    " LG",
-    "I R",
-    "II "
   ],
   "result": {
     "count": 1,

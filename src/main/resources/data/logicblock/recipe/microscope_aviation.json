@@ -3,7 +3,7 @@
   "category": "equipment",
   "ingredients": [
     {
-      "item": "create:aviation_goggles"
+      "tag": "logicblock:aviation_goggles"
     },
     {
       "item": "logicblock:microscope"
@@ -11,7 +11,7 @@
   ],
   "result": {
     "count": 1,
-    "id": "logicblock:microscope"
+    "id": "logicblock:microscope_aviation_goggles"
   },
   "neoforge:conditions": [
     {

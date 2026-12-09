@@ -5,17 +5,20 @@
     "I": {
       "item": "minecraft:iron_ingot"
     },
-    "S": {
-      "item": "minecraft:redstone"
+    "H": {
+      "item": "logicblock:cable_high_throughput"
     },
-    "U": {
-      "tag": "logicblock:storage_units"
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "P": {
+      "item": "logicblock:logic_circuit"
     }
   },
   "pattern": [
-    "ISI",
-    "I I",
-    "IUI"
+    "IHI",
+    "CPC",
+    "IHI"
   ],
   "result": {
     "count": 1,

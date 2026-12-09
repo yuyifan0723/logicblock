@@ -62,8 +62,13 @@ The warnings are the reason to wear it. A narrower signal on a wider cable is fi
 warns; a signal wider than the cable is reported as clipped; and a lossy run is reported dead once
 it has eaten the lane, which the reach rule computes from lane strength rather than cable width.
 
-With Create installed the microscope merges with the engineer's goggles or the aviation goggles into
-a single helmet; both recipes are gated on that mod being present and vanish without it.
+With Create installed the microscope merges with the engineer's goggles or the aviation goggles into a
+separate helmet of its own, which still carries the lens. Both combinations take their goggles from a
+`logicblock:goggles` or `logicblock:aviation_goggles` tag, so any pack can add to them, and both
+recipes are gated on Create being present and vanish without it.
+
+Recipes follow the tables in the design document item by item, and a test asserts that every one of
+them loads without a parse error.
 
 ## Operator commands
 
@@ -176,7 +181,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 98 headless game tests, exits on its own
+gradlew runGameTestServer      # 103 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

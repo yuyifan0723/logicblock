@@ -289,5 +289,10 @@
   "message.logicblock.chip_unused": "%s circuit(s) untouched for %s days",
   "gui.logicblock.recognised": "Recognised as: %s",
   "advancement.logicblock.recognised.title": "That Is Just An Adder",
-  "advancement.logicblock.recognised.description": "Save a design that turns out to be a known building block"
+  "advancement.logicblock.recognised.description": "Save a design that turns out to be a known building block",
+  "block.logicblock.mouse": "Input Mouse",
+  "item.logicblock.mouse": "Input Mouse",
+  "container.logicblock.mouse": "Mouse Capture",
+  "item.logicblock.microscope_goggles": "Engineer Goggles with Microscope",
+  "item.logicblock.microscope_aviation_goggles": "Aviation Goggles with Microscope"
 }

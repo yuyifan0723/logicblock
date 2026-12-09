@@ -289,5 +289,10 @@
   "message.logicblock.chip_unused": "有 %s 个电路超过 %s 天没被动过",
   "gui.logicblock.recognised": "识别为：%s",
   "advancement.logicblock.recognised.title": "这不就是个加法器吗",
-  "advancement.logicblock.recognised.description": "保存出一个与已知模块等价的电路"
+  "advancement.logicblock.recognised.description": "保存出一个与已知模块等价的电路",
+  "block.logicblock.mouse": "输入鼠标",
+  "item.logicblock.mouse": "输入鼠标",
+  "container.logicblock.mouse": "鼠标采集",
+  "item.logicblock.microscope_goggles": "带显微镜的工程师护目镜",
+  "item.logicblock.microscope_aviation_goggles": "带显微镜的飞行员护目镜"
 }

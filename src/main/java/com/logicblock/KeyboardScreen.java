@@ -76,6 +76,43 @@ public class KeyboardScreen extends Screen implements MenuAccess<KeyboardMenu> {
         return true;
     }
 
+    /** A mouse panel takes clicks instead of characters. */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (isMouse()) {
+            int code = switch (button) {
+                case 0 -> MouseBlockEntity.BUTTON_LEFT;
+                case 1 -> MouseBlockEntity.BUTTON_RIGHT;
+                case 2 -> MouseBlockEntity.BUTTON_MIDDLE;
+                default -> -1;
+            };
+            if (code > 0) {
+                lastCode = code;
+                sent++;
+                send(code, false);
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (isMouse()) {
+            int code = scrollY > 0 ? MouseBlockEntity.WHEEL_UP : MouseBlockEntity.WHEEL_DOWN;
+            lastCode = code;
+            sent++;
+            send(code, false);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    private boolean isMouse() {
+        var level = Minecraft.getInstance().level;
+        return level != null && level.getBlockEntity(menu.getPos()) instanceof MouseBlockEntity;
+    }
+
     @Override
     public boolean charTyped(char ch, int keyCode) {
         type(ch & 0xFF);
