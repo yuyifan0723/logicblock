@@ -233,8 +233,10 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   按操作员选的编码给行，图片则不给文本而不是糊一屏乱码。
 - 两处都**两端实测**：普通构建（不含兼容层）215 条判据全绿，且三张 Create 专用资源与兼容序列化器确认不存在；
   `./gradlew runGameTestServer -PwithCreate` 让 Create 6.0.10 连同它自带的 Flywheel 1.0.6、Ponder 1.0.82 一起载入，
-  217 条全绿——磨盘配方是从配方管理器取出后真跑 `matches`＋`rollResults`（128→124，已到下限者拒绝匹配），
-  显示链接器取到的确实是我们自己的显示源。
+  218 条全绿——磨盘配方是照磨石自己的取法走一遍：`AllRecipeTypes.MILLING` 查到、强转成 `MillingRecipe`、
+  `matches` 通过、加工时长读得到、`rollResults` 把 256 转成 252（已到下限者拒绝匹配）；
+  显示链接器取到的确实是我们自己的显示源。没去真开一台磨石，因为测试模板里的磨石不接动力网转速为 0，
+  而旋转是 Create 自己测过的代码。
 - 兼容层与主文件**必须分开出包**：NeoForge 会用反射列举模组 jar 里的每个类（收集 gametest 与事件处理器），
   只要类签名提到 Create 的类型就会在未装 Create 时抛 NoClassDefFoundError。所以 `-PwithCreate` 一个开关同时决定
   「编译 src/compat/java」与「把 Create 放进运行 classpath」，普通构建的 jar 里没有任何 Create 引用。
@@ -471,7 +473,7 @@ the network, so reading them costs nothing extra.
 - The same layer lets Create's display linker pull decoded text straight from an output manager, in the encoding
   the operator picked and capped to the rows a board has; a picture offers nothing rather than a wall of glyphs.
 - **Both sides are tested.** The ordinary build runs 215 legs without Create and confirms the three gated resources
-  and the compat serializer are absent; `./gradlew runGameTestServer -PwithCreate` boots Create 6.0.10 together with
+  and the compat serializer are absent; `./gradlew runGameTestServer -PwithCreate` boots Create 6.0.10 with
   the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar and runs 217 legs - the grinding table is pulled out
   of the recipe manager and asked to match and roll a real blank (128 becomes 124, a blank already at the floor is
   refused), and the display source Create finds for an output manager is ours and names itself without reaching for
