@@ -59,6 +59,9 @@ public final class LogicBlockClient {
         MenuScreens.ScreenConstructor<KeyboardMenu, KeyboardScreen> keyboardConstructor =
                 (menu, inventory, title) -> new KeyboardScreen(menu);
         event.register(LogicBlockMod.KEYBOARD_MENU.get(), keyboardConstructor);
+        MenuScreens.ScreenConstructor<TerminalMenu, TerminalScreen> terminalConstructor =
+                (menu, inventory, title) -> new TerminalScreen(menu);
+        event.register(LogicBlockMod.TERMINAL_MENU.get(), terminalConstructor);
     }
 
     @SubscribeEvent

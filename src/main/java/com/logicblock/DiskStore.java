@@ -295,6 +295,212 @@ public final class DiskStore implements AutoCloseable {
         return result;
     }
 
+    /**
+     * Writes a file straight from a stream, one page at a time, so an upload of many hundreds of
+     * megabytes costs a single page buffer rather than the whole file. Returns the byte count.
+     */
+    public long writeStreamed(String name, java.io.InputStream input, long maxBytes) throws IOException {
+        if (!isFormatted()) {
+            throw new IOException("disk is not formatted");
+        }
+        byte[] page = readPage(DIRECTORY_PAGE);
+        int entry = findEntry(name);
+        if (entry < 0) {
+            for (int candidate = 0; candidate < MAX_ENTRIES; candidate++) {
+                String existing = new String(page, candidate * 24, 16, StandardCharsets.UTF_8).trim();
+                if (existing.isEmpty()) {
+                    entry = candidate;
+                    break;
+                }
+            }
+        }
+        if (entry < 0) {
+            throw new IOException("directory is full");
+        }
+
+        int offset = entry * 24;
+        int previous = -1;
+        int start = java.nio.ByteBuffer.wrap(page, offset + 16, 4).getInt();
+        if (start > 0) {
+            truncateChain(start);
+        }
+
+        long written = 0L;
+        byte[] buffer = new byte[PAGE_SIZE];
+        int filled = 0;
+        while (true) {
+            int read = input.read(buffer, filled, PAGE_SIZE - filled);
+            if (read < 0) {
+                break;
+            }
+            filled += read;
+            if (filled == PAGE_SIZE) {
+                previous = writeCluster(page, offset, previous, buffer, PAGE_SIZE);
+                written += PAGE_SIZE;
+                filled = 0;
+                if (written >= maxBytes) {
+                    throw new IOException("upload limited to " + maxBytes + " bytes");
+                }
+            }
+        }
+        if (filled > 0) {
+            previous = writeCluster(page, offset, previous, buffer, filled);
+            written += filled;
+        }
+
+        byte[] nameBytes = new byte[16];
+        byte[] raw = name.getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(raw, 0, nameBytes, 0, Math.min(16, raw.length));
+        System.arraycopy(nameBytes, 0, page, offset, 16);
+        java.nio.ByteBuffer.wrap(page, offset + 20, 4).putInt((int) Math.min(Integer.MAX_VALUE, written));
+        writePage(DIRECTORY_PAGE, page);
+        return written;
+    }
+
+    private int writeCluster(byte[] directoryPage, int directoryOffset, int previous,
+            byte[] buffer, int length) throws IOException {
+        int cluster = allocateCluster();
+        if (cluster < 0) {
+            throw new IOException("disk is full while writing");
+        }
+        if (previous < 0) {
+            java.nio.ByteBuffer.wrap(directoryPage, directoryOffset + 16, 4).putInt(cluster);
+        } else {
+            writeFat(previous, cluster);
+        }
+        byte[] page = new byte[PAGE_SIZE];
+        System.arraycopy(buffer, 0, page, 0, Math.min(length, buffer.length));
+        writePage(FIRST_DATA_PAGE + cluster, page);
+        return cluster;
+    }
+
+    /**
+     * An open file on the image. Pages are allocated and written as whole blocks arrive, so a
+     * terminal can stream hundreds of megabytes through without ever holding the file. Nothing is
+     * visible in the directory until {@link #commit()}, and an abandoned writer gives its clusters
+     * back.
+     */
+    public final class StreamWriter implements AutoCloseable {
+        private final String name;
+        private final int entry;
+        private final byte[] directory;
+        private final byte[] page = new byte[PAGE_SIZE];
+        private int filled;
+        private int previous = -1;
+        private int first = -1;
+        private long written;
+        private boolean finished;
+
+        private StreamWriter(String name, int entry, byte[] directory) {
+            this.name = name;
+            this.entry = entry;
+            this.directory = directory;
+        }
+
+        public long bytesWritten() {
+            return written;
+        }
+
+        public void write(byte[] data, int offset, int length) throws IOException {
+            int cursor = offset;
+            int remaining = length;
+            while (remaining > 0) {
+                int take = Math.min(PAGE_SIZE - filled, remaining);
+                System.arraycopy(data, cursor, page, filled, take);
+                filled += take;
+                cursor += take;
+                remaining -= take;
+                if (filled == PAGE_SIZE) {
+                    flushPage();
+                }
+            }
+        }
+
+        private void flushPage() throws IOException {
+            int cluster = allocateCluster();
+            if (cluster < 0) {
+                throw new IOException("disk is full while streaming " + name);
+            }
+            if (first < 0) {
+                first = cluster;
+            }
+            if (previous >= 0) {
+                writeFat(previous, cluster);
+            }
+            byte[] copy = new byte[PAGE_SIZE];
+            System.arraycopy(page, 0, copy, 0, filled);
+            writePage(FIRST_DATA_PAGE + cluster, copy);
+            previous = cluster;
+            written += filled;
+            filled = 0;
+        }
+
+        /** Writes the last partial page and publishes the directory entry. */
+        public long commit() throws IOException {
+            if (finished) {
+                return written;
+            }
+            if (filled > 0) {
+                flushPage();
+            }
+            int offset = entry * 24;
+            byte[] nameBytes = new byte[16];
+            byte[] raw = name.getBytes(StandardCharsets.UTF_8);
+            System.arraycopy(raw, 0, nameBytes, 0, Math.min(16, raw.length));
+            System.arraycopy(nameBytes, 0, directory, offset, 16);
+            java.nio.ByteBuffer.wrap(directory, offset + 16, 4).putInt(first);
+            java.nio.ByteBuffer.wrap(directory, offset + 20, 4)
+                    .putInt((int) Math.min(Integer.MAX_VALUE, written));
+            writePage(DIRECTORY_PAGE, directory);
+            finished = true;
+            return written;
+        }
+
+        /** Gives the clusters back without touching the directory. */
+        public void abort() throws IOException {
+            if (finished) {
+                return;
+            }
+            truncateChain(first);
+            finished = true;
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (!finished) {
+                abort();
+            }
+        }
+    }
+
+    /** Opens a streamed file, reusing an existing directory entry when the name is already there. */
+    public StreamWriter beginFile(String name) throws IOException {
+        if (!isFormatted()) {
+            throw new IOException("disk is not formatted");
+        }
+        byte[] directory = readPage(DIRECTORY_PAGE);
+        int index = findEntry(name);
+        if (index < 0) {
+            for (int candidate = 0; candidate < MAX_ENTRIES; candidate++) {
+                String existing = new String(directory, candidate * 24, 16, StandardCharsets.UTF_8).trim();
+                if (existing.isEmpty()) {
+                    index = candidate;
+                    break;
+                }
+            }
+        }
+        if (index < 0) {
+            throw new IOException("directory is full");
+        }
+        int start = java.nio.ByteBuffer.wrap(directory, index * 24 + 16, 4).getInt();
+        if (start > 0) {
+            truncateChain(start);
+            java.nio.ByteBuffer.wrap(directory, index * 24 + 16, 4).putInt(0);
+            java.nio.ByteBuffer.wrap(directory, index * 24 + 20, 4).putInt(0);
+        }
+        return new StreamWriter(name, index, directory);
+    }
+
     public long bytesOnDisk() throws IOException {
         return Files.exists(file) ? Files.size(file) : 0L;
     }

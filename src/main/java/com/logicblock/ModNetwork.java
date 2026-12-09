@@ -23,6 +23,10 @@ public final class ModNetwork {
         registrar.playToServer(GiveCircuitPayload.TYPE, GiveCircuitPayload.STREAM_CODEC, GiveCircuitPayload::handle);
         registrar.playToServer(EditDiskPayload.TYPE, EditDiskPayload.STREAM_CODEC, EditDiskPayload::handle);
         registrar.playToServer(KeyboardKeyPayload.TYPE, KeyboardKeyPayload.STREAM_CODEC, KeyboardKeyPayload::handle);
+        registrar.playToServer(UploadBeginPayload.TYPE, UploadBeginPayload.STREAM_CODEC, UploadBeginPayload::handle);
+        registrar.playToServer(UploadChunkPayload.TYPE, UploadChunkPayload.STREAM_CODEC, UploadChunkPayload::handle);
+        registrar.playToServer(UploadFinishPayload.TYPE, UploadFinishPayload.STREAM_CODEC,
+                UploadFinishPayload::handle);
     }
 
     private static CircuitDef parse(String json) {
@@ -165,6 +169,109 @@ public final class ModNetwork {
                     if (player.level().getBlockEntity(candidate) instanceof DiskRackBlockEntity rack
                             && rack.writeByte(player, payload.address, payload.value)) {
                         return;
+                    }
+                }
+            });
+        }
+    }
+
+    /** The most a single upload packet may carry, so a client cannot force a huge allocation. */
+    public static final int UPLOAD_CHUNK_BYTES = 32 * 1024;
+
+    /** Opens an upload session on a terminal the player is standing at. */
+    public record UploadBeginPayload(net.minecraft.core.BlockPos terminal, String name, long size,
+            boolean streaming, boolean deleteAfter) implements CustomPacketPayload {
+        public static final Type<UploadBeginPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "upload_begin"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, UploadBeginPayload> STREAM_CODEC =
+                StreamCodec.composite(net.minecraft.core.BlockPos.STREAM_CODEC, UploadBeginPayload::terminal,
+                        ByteBufCodecs.STRING_UTF8, UploadBeginPayload::name,
+                        ByteBufCodecs.VAR_LONG, UploadBeginPayload::size,
+                        ByteBufCodecs.BOOL, UploadBeginPayload::streaming,
+                        ByteBufCodecs.BOOL, UploadBeginPayload::deleteAfter,
+                        UploadBeginPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(UploadBeginPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                if (player == null || player.blockPosition().distSqr(payload.terminal()) > 64.0D) {
+                    return;
+                }
+                if (!(player.level().getBlockEntity(payload.terminal()) instanceof TerminalBlockEntity terminal)) {
+                    return;
+                }
+                // The toggles are part of the request, so the panel does not have to be in sync first.
+                if (terminal.isStreaming() != payload.streaming()) {
+                    terminal.toggleStreaming();
+                }
+                if (terminal.isDeleteAfter() != payload.deleteAfter()) {
+                    terminal.toggleDeleteAfter();
+                }
+                terminal.begin(player, payload.name(), payload.size());
+            });
+        }
+    }
+
+    /** One piece of the file, keyed by the session id and its byte offset. */
+    public record UploadChunkPayload(String session, long offset, byte[] data) implements CustomPacketPayload {
+        public static final Type<UploadChunkPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "upload_chunk"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, UploadChunkPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.STRING_UTF8, UploadChunkPayload::session,
+                        ByteBufCodecs.VAR_LONG, UploadChunkPayload::offset,
+                        ByteBufCodecs.byteArray(UPLOAD_CHUNK_BYTES), UploadChunkPayload::data,
+                        UploadChunkPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(UploadChunkPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                net.minecraft.core.BlockPos owner = TerminalBlockEntity.ownerOf(payload.session());
+                if (player == null || owner == null || player.blockPosition().distSqr(owner) > 64.0D) {
+                    return;
+                }
+                if (player.level().getBlockEntity(owner) instanceof TerminalBlockEntity terminal) {
+                    terminal.acceptChunk(payload.session(), payload.offset(), payload.data());
+                }
+            });
+        }
+    }
+
+    /** Closes the session: commit what arrived, or roll it back. */
+    public record UploadFinishPayload(String session, boolean cancelled) implements CustomPacketPayload {
+        public static final Type<UploadFinishPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "upload_finish"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, UploadFinishPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.STRING_UTF8, UploadFinishPayload::session,
+                        ByteBufCodecs.BOOL, UploadFinishPayload::cancelled,
+                        UploadFinishPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(UploadFinishPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                net.minecraft.core.BlockPos owner = TerminalBlockEntity.ownerOf(payload.session());
+                if (player == null || owner == null || player.blockPosition().distSqr(owner) > 64.0D) {
+                    return;
+                }
+                if (player.level().getBlockEntity(owner) instanceof TerminalBlockEntity terminal) {
+                    if (payload.cancelled()) {
+                        terminal.abort();
+                    } else {
+                        terminal.finish(payload.session());
                     }
                 }
             });

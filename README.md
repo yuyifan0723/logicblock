@@ -40,6 +40,13 @@ A programmable redstone circuit system.
 - **Input Controller** – reads a word off its own face and pushes it into a bound device, which is
   how a keyboard reaches a register in another room. Both halves bind by nearest search and refuse
   anything out of range.
+- **Data Terminal** – uploads a file from the operator's machine into a disk in a bound rack, in one
+  of two modes. Streaming hands each page to the image as it arrives, so a large file costs one page
+  of buffer and the drive fills while you watch; buffered keeps the transfer in a staging file under
+  `config/logicblock/terminal` and only writes the image when the upload completes, so a half sent
+  file never appears on the disk. Cancelling, closing the panel or unloading the block gives the
+  clusters back. The staging file is deleted when the session ends, the size is capped by
+  `/logicblock storage terminalUpload`, and names are trimmed to what a directory entry can hold.
 - **Input Keyboard** – right click captures the keyboard; every key becomes an eight bit code on the
   bus, held until it changes. Left shift lets go, and closing the panel releases it as well.
 
@@ -134,7 +141,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 75 headless game tests, exits on its own
+gradlew runGameTestServer      # 81 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

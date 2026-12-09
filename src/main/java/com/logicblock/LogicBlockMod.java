@@ -232,6 +232,23 @@ public class LogicBlockMod {
     public static final DeferredHolder<MenuType<?>, MenuType<DiskRackMenu>> DISK_RACK_MENU =
             MENUS.register("disk_rack", () -> IMenuTypeExtension.create(DiskRackMenu::new));
 
+    public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.register("terminal",
+            () -> new TerminalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.5F, 9.0F)
+                    .sound(SoundType.ANVIL)));
+
+    public static final DeferredItem<BlockItem> TERMINAL_ITEM = ITEMS.register("terminal",
+            () -> new BlockItem(TERMINAL.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TerminalBlockEntity>> TERMINAL_ENTITY =
+            BLOCK_ENTITIES.register("terminal", () -> BlockEntityType.Builder
+                    .of(TerminalBlockEntity::new, TERMINAL.get())
+                    .build(null));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<TerminalMenu>> TERMINAL_MENU =
+            MENUS.register("terminal", () -> IMenuTypeExtension.create(TerminalMenu::new));
+
     public static final DeferredBlock<ScreenBlock> SCREEN = BLOCKS.register("screen",
             () -> new ScreenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -342,6 +359,7 @@ public class LogicBlockMod {
                         output.accept(SolidStateDiskItem.create(FlashGrade.MLC, 64 * 1024));
                         output.accept(DISK_RACK.get());
                         output.accept(SCREEN.get());
+                        output.accept(TERMINAL.get());
                         output.accept(OUTPUT_CONTROLLER.get());
                         output.accept(INPUT_CONTROLLER.get());
                         output.accept(KEYBOARD.get());
