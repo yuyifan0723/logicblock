@@ -293,7 +293,10 @@ public final class ModNetwork {
                     if (payload.cancelled()) {
                         terminal.abort();
                     } else {
-                        terminal.finish(payload.session());
+                        // A null result is the success case: finish reports a translation key when it refuses.
+                        if (terminal.finish(payload.session()) == null) {
+                            LogicBlockMod.STORAGE_EVENT.get().fire(player, StorageEventTrigger.UPLOAD_FILE);
+                        }
                     }
                 }
             });
@@ -549,7 +552,9 @@ public final class ModNetwork {
                 if (player.level().getBlockEntity(payload.controller())
                         instanceof OutputControllerBlockEntity output) {
                     output.bindResource(ResourceSource.parse(payload.source()));
-                    output.attachScreens();
+                    if (output.attachScreens() >= 2) {
+                        LogicBlockMod.STORAGE_EVENT.get().fire(player, StorageEventTrigger.SCREEN_WALL);
+                    }
                 }
             });
         }

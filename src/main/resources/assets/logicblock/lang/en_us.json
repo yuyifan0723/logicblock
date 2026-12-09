@@ -346,5 +346,11 @@
   "gui.logicblock.rack_out": "out %s",
   "gui.logicblock.picker_kind": "looks like %s   drawing as %s",
   "gui.logicblock.picker_type": "type: %s",
-  "gui.logicblock.picker_encoding": "bytes: %s"
+  "gui.logicblock.picker_encoding": "bytes: %s",
+  "advancement.logicblock.program_plc.title": "It Is Just A PLC",
+  "advancement.logicblock.program_plc.description": "Burn a drawn circuit into a storage machine and let gates decide what the bus word means",
+  "advancement.logicblock.screen_wall.title": "A Wall Of Its Own",
+  "advancement.logicblock.screen_wall.description": "Drive at least two panels from one output controller",
+  "advancement.logicblock.first_upload.title": "Bytes From Outside",
+  "advancement.logicblock.first_upload.description": "Upload a file from your own machine through a terminal onto a disk"
 }

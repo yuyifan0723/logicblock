@@ -346,5 +346,11 @@
   "gui.logicblock.rack_out": "出 %s",
   "gui.logicblock.picker_kind": "看起来是 %s   实际按 %s 画",
   "gui.logicblock.picker_type": "类型：%s",
-  "gui.logicblock.picker_encoding": "字节：%s"
+  "gui.logicblock.picker_encoding": "字节：%s",
+  "advancement.logicblock.program_plc.title": "这不就是块 PLC",
+  "advancement.logicblock.program_plc.description": "把画好的电路烧进存储机器，让门电路决定总线上的字是什么意思",
+  "advancement.logicblock.screen_wall.title": "自成一面墙",
+  "advancement.logicblock.screen_wall.description": "让一台输出控制器同时驱动至少两块屏幕",
+  "advancement.logicblock.first_upload.title": "界外的字节",
+  "advancement.logicblock.first_upload.description": "通过终端把本机上的一个文件上传进磁盘"
 }

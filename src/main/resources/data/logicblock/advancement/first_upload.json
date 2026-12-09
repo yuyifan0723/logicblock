@@ -1,0 +1,25 @@
+{
+  "parent": "logicblock:controllers",
+  "criteria": {
+    "do": {
+      "trigger": "logicblock:storage_event",
+      "conditions": {
+        "event": "upload_file"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "logicblock:terminal"
+    },
+    "title": {
+      "translate": "advancement.logicblock.first_upload.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.first_upload.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  }
+}

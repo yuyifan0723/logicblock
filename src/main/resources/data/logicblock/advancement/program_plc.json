@@ -1,0 +1,25 @@
+{
+  "parent": "logicblock:disk_rack",
+  "criteria": {
+    "do": {
+      "trigger": "logicblock:storage_event",
+      "conditions": {
+        "event": "program_machine"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "logicblock:logic_circuit"
+    },
+    "title": {
+      "translate": "advancement.logicblock.program_plc.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.program_plc.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  }
+}

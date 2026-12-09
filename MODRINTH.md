@@ -131,9 +131,11 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
 
 ### 成就
 
-共 14 个，沿「封装机 → 电路 → 线缆箱 → 中继器 → 时钟 → 寄存器 → 内存 → 磁盘 → 控制器 → 显微镜」推进。
-其中三条属于彩蛋或挑战：用 QLC 颗粒装出一块盘（**老板，你这磁盘不对吧？**，隐藏成就）、拿到一块完全
-损坏的盘（**西 数 红 盘**，挑战成就）、把设计存成已知的门电路（**这不就是个加法器**，挑战成就）。
+共 17 个，沿「封装机 → 电路 → 线缆箱 → 中继器 → 时钟 → 寄存器 → 内存 → 磁盘 → 控制器 → 显微镜」推进。
+其中六条属于彩蛋或挑战：用 QLC 颗粒装出一块盘（**老板，你这磁盘不对吧？**，隐藏成就）、拿到一块完全
+损坏的盘（**西 数 红 盘**，挑战成就）、把设计存成已知的门电路（**这不就是个加法器**，挑战成就）、给存储
+机器烧入门电路程序（**这不就是块 PLC**，挑战成就）、让一台控制器同时驱动两块以上屏幕（**自成一面
+墙**）、通过终端把本机文件写进磁盘（**界外的字节**）。
 
 ### 显微镜与排错
 
@@ -365,11 +367,13 @@ these blocks work straight out of placement.
 
 ### Advancements
 
-Fourteen, following the line from the packaging table through circuits, cable boxes, repeaters, clocks,
-registers, memory, disks and controllers to the microscope. Three are trophies rather than steps:
-assembling a drive out of QLC cells (*Boss, Is This Disk Right?*, hidden), owning a fully dead disk
-(*Red Label of the West*, challenge) and saving a design that turns out to be a known building block
-(*That Is Just An Adder*, challenge).
+Seventeen, following the line from the packaging table through circuits, cable boxes, repeaters, clocks,
+registers, memory, disks and controllers to the microscope. Six are trophies rather than steps: assembling
+a drive out of QLC cells (*Boss, Is This Disk Right?*, hidden), owning a fully dead disk (*Red Label of the
+West*, challenge), saving a design that turns out to be a known building block (*That Is Just An Adder*,
+challenge), burning a drawn circuit into a storage machine (*It Is Just A PLC*, challenge), driving more
+than one panel from a single controller (*A Wall Of Its Own*) and moving a file from your own machine onto
+a disk through a terminal (*Bytes From Outside*).
 
 ### Debugging tools
 

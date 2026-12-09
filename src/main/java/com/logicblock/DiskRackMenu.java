@@ -75,6 +75,7 @@ public class DiskRackMenu extends AbstractContainerMenu {
                 if (!rack.installProgram(player.getMainHandItem())) {
                     return false;
                 }
+                LogicBlockMod.STORAGE_EVENT.get().fire(player, StorageEventTrigger.PROGRAM_MACHINE);
             }
             case CLEAR_PROGRAM -> rack.clearProgram();
             case CYCLE_INPUT_FACE -> rack.cycleInputFace();

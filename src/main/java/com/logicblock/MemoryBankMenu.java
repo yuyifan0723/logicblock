@@ -70,6 +70,7 @@ public class MemoryBankMenu extends AbstractContainerMenu {
                 if (!bank.installProgram(player.getMainHandItem())) {
                     return false;
                 }
+                LogicBlockMod.STORAGE_EVENT.get().fire(player, StorageEventTrigger.PROGRAM_MACHINE);
             }
             case CLEAR_PROGRAM -> bank.clearProgram();
             default -> {

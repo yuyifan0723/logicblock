@@ -267,4 +267,36 @@ public class DiskRackGameTests {
                 "the disk keeps its identity through the save");
         helper.succeed();
     }
+
+    /** The trophies added for the storage and display arc must load and decode their events. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theLaterTrophiesLoadAndCarryTheirEvents(GameTestHelper helper) {
+        var advancements = helper.getLevel().getServer().getAdvancements();
+        String[][] cases = {
+            {"program_plc", StorageEventTrigger.PROGRAM_MACHINE, "logicblock:disk_rack"},
+            {"screen_wall", StorageEventTrigger.SCREEN_WALL, "logicblock:controllers"},
+            {"first_upload", StorageEventTrigger.UPLOAD_FILE, "logicblock:controllers"},
+        };
+        for (String[] one : cases) {
+            var holder = advancements.get(net.minecraft.resources.ResourceLocation
+                    .fromNamespaceAndPath(LogicBlockMod.MODID, one[0]));
+            helper.assertTrue(holder != null, one[0] + " must load from its json file");
+            if (holder == null) {
+                continue;
+            }
+            var criterion = holder.value().criteria().get("do");
+            helper.assertTrue(criterion != null, one[0] + " must expose its criterion, found "
+                    + holder.value().criteria().keySet());
+            Object instance = criterion == null ? null : criterion.triggerInstance();
+            helper.assertTrue(instance instanceof StorageEventTrigger.Instance
+                            && one[1].equals(((StorageEventTrigger.Instance) instance).event()),
+                    one[0] + " must decode to " + one[1] + ", got " + instance);
+            helper.assertTrue(holder.value().parent().isPresent()
+                            && one[2].equals(holder.value().parent().get().toString()),
+                    one[0] + " must hang off " + one[2] + ", got " + holder.value().parent());
+            helper.assertTrue(holder.value().display().isPresent(),
+                    one[0] + " must carry the text players see");
+        }
+        helper.succeed();
+    }
 }
