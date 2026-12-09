@@ -20,13 +20,16 @@ public final class MemoryStore implements AutoCloseable {
     public static final int PAGE_SIZE = 1024;
     private static final int CACHE_PAGES = 64;
 
+    private final UUID id;
     private final Path file;
     private final int sizeBytes;
+    private long spilled;
     private final Map<Integer, byte[]> cache = new LinkedHashMap<>(16, 0.75F, true);
     private final BitSet dirty = new BitSet();
     private final BitSet touched = new BitSet();
 
-    private MemoryStore(Path file, int sizeBytes) {
+    private MemoryStore(UUID id, Path file, int sizeBytes) {
+        this.id = id;
         this.file = file;
         this.sizeBytes = sizeBytes;
     }
@@ -34,7 +37,7 @@ public final class MemoryStore implements AutoCloseable {
     public static MemoryStore open(UUID id, int sizeBytes) throws IOException {
         Path directory = directory();
         Files.createDirectories(directory);
-        return new MemoryStore(directory.resolve(id + ".bin"), Math.max(PAGE_SIZE, sizeBytes));
+        return new MemoryStore(id, directory.resolve(id + ".bin"), Math.max(PAGE_SIZE, sizeBytes));
     }
 
     public static Path directory() {
@@ -50,6 +53,61 @@ public final class MemoryStore implements AutoCloseable {
         if (page != null) {
             return page;
         }
+        byte[] loaded = load(pageNumber);
+        if (!MemoryBudget.claimResident(PAGE_SIZE)) {
+            // Out of resident room: hand the bytes over once and let them go. This is the design's
+            // virtual memory case, where a cold image is read from its file instead of living in the heap.
+            spilled++;
+            return loaded;
+        }
+        while (cache.size() >= CACHE_PAGES) {
+            evictOldest();
+        }
+        cache.put(pageNumber, loaded);
+        return loaded;
+    }
+
+    /**
+     * Drop the least recently used page, writing it out first if it was changed. Evicting a dirty page
+     * quietly is how a full cache loses a player's data, and flush only knows about pages it can still
+     * find in the cache.
+     */
+    private void evictOldest() throws IOException {
+        int oldest = cache.keySet().iterator().next();
+        byte[] page = cache.remove(oldest);
+        MemoryBudget.releaseResident(PAGE_SIZE);
+        if (dirty.get(oldest) && page != null) {
+            try (RandomAccessFile access = new RandomAccessFile(file.toFile(), "rw")) {
+                access.seek((long) oldest * PAGE_SIZE);
+                access.write(page);
+            }
+            dirty.clear(oldest);
+        }
+    }
+
+    /**
+     * The same page for a write. A modified page that is not kept would be lost silently, so this evicts
+     * from its own cache until there is room, rather than respecting the spill decision.
+     */
+    private byte[] pageForWrite(int pageNumber) throws IOException {
+        byte[] cached = cache.get(pageNumber);
+        if (cached != null) {
+            return cached;
+        }
+        while (!MemoryBudget.claimResident(PAGE_SIZE) && !cache.isEmpty()) {
+            evictOldest();
+        }
+        while (cache.size() >= CACHE_PAGES && !cache.containsKey(pageNumber)) {
+            evictOldest();
+        }
+        byte[] loaded = load(pageNumber);
+        if (!cache.containsKey(pageNumber)) {
+            cache.put(pageNumber, loaded);
+        }
+        return loaded;
+    }
+
+    private byte[] load(int pageNumber) throws IOException {
         byte[] loaded = new byte[PAGE_SIZE];
         if (Files.exists(file)) {
             long fileSize = Files.size(file);
@@ -62,12 +120,16 @@ public final class MemoryStore implements AutoCloseable {
                 }
             }
         }
-        if (cache.size() >= CACHE_PAGES) {
-            int oldest = cache.keySet().iterator().next();
-            cache.remove(oldest);
-        }
-        cache.put(pageNumber, loaded);
         return loaded;
+    }
+
+    public int pagesResident() {
+        return cache.size();
+    }
+
+    /** Pages read from the file and then dropped, which is the visible sign that spilling happened. */
+    public long pagesSpilled() {
+        return spilled;
     }
 
     public int readByte(int address) throws IOException {
@@ -83,7 +145,7 @@ public final class MemoryStore implements AutoCloseable {
             return;
         }
         int pageNumber = address / PAGE_SIZE;
-        byte[] page = page(pageNumber);
+        byte[] page = pageForWrite(pageNumber);
         page[address % PAGE_SIZE] = (byte) value;
         dirty.set(pageNumber);
         touched.set(pageNumber);
@@ -123,6 +185,7 @@ public final class MemoryStore implements AutoCloseable {
             }
         }
         dirty.clear();
+        MemoryBudget.noteImage(id, Files.size(file));
     }
 
     public int pagesOnDisk() {
@@ -136,10 +199,12 @@ public final class MemoryStore implements AutoCloseable {
         } catch (IOException e) {
             LogicBlockMod.LOGGER.warn("Could not flush memory file {}", file, e);
         }
+        MemoryBudget.releaseResident((long) cache.size() * PAGE_SIZE);
         cache.clear();
     }
 
     public static void delete(UUID id) {
+        MemoryBudget.forgetImage(id);
         try {
             Files.deleteIfExists(directory().resolve(id + ".bin"));
         } catch (IOException e) {

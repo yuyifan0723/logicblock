@@ -298,6 +298,13 @@ public class MemoryBankBlockEntity extends BlockEntity {
         if (MemoryStickItem.getSizeBytes(stack) > MAX_STICK_BYTES) {
             return false;
         }
+        // The design wants a hard stop on unbounded memory growth, and this is where growth happens.
+        long after = capacityBytes() + MemoryStickItem.getSizeBytes(stack);
+        if (!MemoryBudget.allowsImage(storeId, after)) {
+            LogicBlockMod.LOGGER.warn("Memory bank at {} refused a stick, the server is out of allocated"
+                    + " virtual memory", worldPosition);
+            return false;
+        }
         sticks.add(stack.copy());
         reopenStore();
         onConfigurationChanged();

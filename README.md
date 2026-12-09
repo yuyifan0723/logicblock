@@ -139,6 +139,24 @@ ruler itself checked: level one must still be able to read wrong, and must be st
 eight, or the ordering would be vacuous. When every page of a disk is gone the drive is declared dead and
 the trophy fires.
 
+### Resident and virtual memory budgets
+
+Two of the operator's knobs are about how much the server is allowed to hold: `heapMemory` (64 MB by
+default) for pages kept resident, and `virtualMemory` (256 MB) for the total size of the image files. They
+are read by `MemoryBudget`, which is what makes them more than text in a config file.
+
+A read that finds the resident budget spent still reads correctly and is then dropped instead of being
+cached, which is the design's hot and cold split. A **write** never spills: it evicts from its own cache
+until there is room, and eviction writes the page out first. That ordering matters more than the budget
+idea itself, because `flush` only knows how to save pages it can still find in the cache, so dropping a
+dirty page would silently lose the player's storage. The test that pins this writes thirty two pages with
+the resident budget already exhausted, then reopens the image from scratch and requires every marker to be
+there; without the write-back it lost thirty one of thirty two.
+
+Images are accounted against the virtual budget, and installing a stick that would not fit is refused with
+a log line, which is where the design's "stops players expanding memory forever" actually bites. The
+`storage` commands answer with a one line summary of what is resident and what is on disk.
+
 ### Shift register bus
 
 The 128-bit duplex cable is two independent 64-bit lines, so a command and the previous result

@@ -372,6 +372,8 @@ public final class ModCommands {
     private static int set(CommandContext<CommandSourceStack> context, int value, java.util.function.IntFunction<String> apply) {
         String key = apply.apply(value);
         context.getSource().sendSuccess(() -> Component.translatable(key, value), true);
+        // Show what the server is actually holding, so the operator can see the knob bite.
+        context.getSource().sendSystemMessage(Component.literal(MemoryBudget.summary()));
         return 1;
     }
 }
