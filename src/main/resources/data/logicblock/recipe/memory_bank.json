@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "logicblock:cable_lossless_32"
+    },
+    "M": {
+      "item": "logicblock:memory_stick"
+    },
+    "C": {
+      "item": "logicblock:logic_circuit"
+    }
+  },
+  "pattern": [
+    "IL ",
+    "MCM",
+    "IL "
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:memory_bank"
+  }
+}

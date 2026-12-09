@@ -165,6 +165,32 @@ public class LogicBlockMod {
                     .of(ShiftRegisterBlockEntity::new, SHIFT_REGISTER.get())
                     .build(null));
 
+    public static final DeferredItem<Item> CERAMIC_CAPACITOR = ITEMS.register("ceramic_capacitor",
+            () -> new Item(new Item.Properties()));
+
+    public static final DeferredItem<Item> MEMORY_DIE = ITEMS.register("memory_die",
+            () -> new Item(new Item.Properties()));
+
+    public static final DeferredItem<MemoryStickItem> MEMORY_STICK = ITEMS.register("memory_stick",
+            () -> new MemoryStickItem(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredBlock<MemoryBankBlock> MEMORY_BANK = BLOCKS.register("memory_bank",
+            () -> new MemoryBankBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0F, 9.0F)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredItem<BlockItem> MEMORY_BANK_ITEM = ITEMS.register("memory_bank",
+            () -> new BlockItem(MEMORY_BANK.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MemoryBankBlockEntity>> MEMORY_BANK_ENTITY =
+            BLOCK_ENTITIES.register("memory_bank", () -> BlockEntityType.Builder
+                    .of(MemoryBankBlockEntity::new, MEMORY_BANK.get())
+                    .build(null));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MemoryBankMenu>> MEMORY_BANK_MENU =
+            MENUS.register("memory_bank", () -> IMenuTypeExtension.create(MemoryBankMenu::new));
+
     public static final DeferredItem<CrystalItem> CRYSTAL_BLANK = ITEMS.register("crystal_blank",
             () -> new CrystalItem(new Item.Properties().stacksTo(16)));
 
@@ -201,6 +227,10 @@ public class LogicBlockMod {
                         output.accept(OSCILLATOR.get());
                         output.accept(REPEATER.get());
                         output.accept(SHIFT_REGISTER.get());
+                        output.accept(MEMORY_BANK.get());
+                        output.accept(CERAMIC_CAPACITOR.get());
+                        output.accept(MEMORY_DIE.get());
+                        output.accept(MEMORY_STICK.get());
                         for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
                             output.accept(item.get());
                         }

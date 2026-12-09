@@ -1,0 +1,30 @@
+{
+  "parent": "logicblock:register",
+  "display": {
+    "icon": {
+      "id": "logicblock:memory_bank"
+    },
+    "title": {
+      "translate": "advancement.logicblock.memory.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.memory.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "place": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "logicblock:memory_bank"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "T": {
+      "item": "minecraft:terracotta"
+    },
+    "S": {
+      "item": "minecraft:smooth_stone"
+    }
+  },
+  "pattern": [
+    "CCC",
+    "TTT",
+    "SSS"
+  ],
+  "result": {
+    "count": 48,
+    "id": "logicblock:ceramic_capacitor"
+  }
+}

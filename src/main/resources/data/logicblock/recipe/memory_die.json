@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": {
+      "item": "logicblock:ceramic_capacitor"
+    },
+    "X": {
+      "item": "logicblock:logic_circuit"
+    }
+  },
+  "pattern": [
+    "CCC",
+    "CXC",
+    "CCC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:memory_die"
+  }
+}

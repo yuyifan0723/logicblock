@@ -66,6 +66,22 @@ public class WrenchItem extends Item {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
+        if (level.getBlockEntity(pos) instanceof MemoryBankBlockEntity bank) {
+            if (!level.isClientSide && player != null) {
+                if (player.isShiftKeyDown()) {
+                    ItemStack ejected = bank.ejectStick();
+                    if (ejected != null && !player.getInventory().add(ejected)) {
+                        player.drop(ejected, false);
+                    }
+                    player.displayClientMessage(Component.translatable("message.logicblock.bank_capacity",
+                            bank.capacityBytes() / 1024), true);
+                } else {
+                    bank.cycleOutputFace();
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         if (level.getBlockEntity(pos) instanceof ShiftRegisterBlockEntity register) {
             if (!level.isClientSide && player != null) {
                 if (player.isShiftKeyDown()) {

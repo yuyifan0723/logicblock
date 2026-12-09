@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": {
+      "item": "logicblock:memory_die"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    }
+  },
+  "pattern": [
+    "DDD",
+    "DDD",
+    "CCC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:memory_stick"
+  }
+}
