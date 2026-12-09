@@ -217,7 +217,9 @@ be asked to behave like RAM, which it is not.
 `MediaFormat` decides what the bound region is. Our own streams say so in a twenty byte header, which
 also carries the wall size, the frame count and the frame stride, so video plays back without anybody
 typing a width into a panel. Hand written data falls back to two one line heuristics: mostly printable
-bytes are text, otherwise anything with enough non zero bytes is a picture, otherwise it is blank. The
+non zero bytes are text, otherwise anything with enough non zero bytes is a picture, otherwise it is
+blank. The ratio is taken over the bytes that are actually written, because a terminal puts one status
+line into a page that is otherwise empty and that is still text. The
 detected kind is shown in the picker next to what is actually being drawn, because a guess can be wrong
 and the operator gets the last word: the type button cycles auto, text, picture, video, and a video
 stream's frame index only advances when the region declared more than one frame. Text also has a byte

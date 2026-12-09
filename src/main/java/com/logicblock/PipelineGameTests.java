@@ -1,0 +1,161 @@
+package com.logicblock;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/**
+ * The whole story the design is built around, in one test: a file arrives from the player's machine, is
+ * written onto a solid state disk, is copied page by page out of the rack into a register, and the
+ * register is what a wall of screens reads.
+ *
+ * Each of those hops has its own narrower test elsewhere. This one exists because the hops disagree about
+ * what an address means - the terminal counts clusters, the rack counts pages inside an image file, the
+ * register wraps modulo its own 256 bytes and the panel indexes pixels - and that class of mistake is
+ * invisible to a test that only checks one hop.
+ */
+@GameTestHolder(LogicBlockMod.MODID)
+@PrefixGameTestTemplate(false)
+public class PipelineGameTests {
+    private static final String MESSAGE = "LOGIC BLOCK ONLINE";
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void anUploadedFileReachesTheScreen(GameTestHelper helper) {
+        BlockPos rackPos = new BlockPos(2, 1, 2);
+        BlockPos registerPos = rackPos.above();
+        BlockPos controllerPos = registerPos.above();
+        BlockPos panelPos = controllerPos.north(2);
+
+        helper.setBlock(rackPos, LogicBlockMod.DISK_RACK.get());
+        DiskRackBlockEntity rack = helper.getBlockEntity(rackPos);
+        helper.setBlock(registerPos, LogicBlockMod.SHIFT_REGISTER.get());
+        ShiftRegisterBlockEntity register = helper.getBlockEntity(registerPos);
+        helper.setBlock(controllerPos, LogicBlockMod.OUTPUT_CONTROLLER.get());
+        OutputControllerBlockEntity controller = helper.getBlockEntity(controllerPos);
+        helper.setBlock(panelPos, LogicBlockMod.SCREEN.get());
+        ScreenBlockEntity panel = helper.getBlockEntity(panelPos);
+
+        ItemStack disk = SolidStateDiskItem.create(FlashGrade.SLC, 64 * 1024);
+        rack.insertDisk(disk);
+        helper.setBlock(rackPos.east(), LogicBlockMod.TERMINAL.get());
+        TerminalBlockEntity terminal = helper.getBlockEntity(rackPos.east());
+        // A terminal is not a disk reader by proximity; it names the rack it writes to, like the
+        // controllers name their far half.
+        helper.assertTrue(terminal.bind(helper.absolutePos(rackPos)), "the terminal must claim the rack");
+        java.util.UUID diskId = SolidStateDiskItem.getId(rack.disks().get(0));
+
+        byte[] payload = MESSAGE.getBytes(StandardCharsets.UTF_8);
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        String refused = terminal.begin(player, "STATUS.TXT", payload.length);
+        helper.assertTrue(refused == null, "the session must open, got " + refused);
+        String id = terminal.sessionId();
+        helper.assertTrue(id != null && terminal.acceptChunk(id, 0L, payload),
+                "and the message must stream in");
+        helper.assertTrue(terminal.finish(id) == null, "and land on the disk");
+
+        // Find the page that carries the text rather than assuming where the file system put it: the
+        // whole point of this test is that nobody should have to guess the next hop's addressing.
+        int found = -1;
+        int pages = Math.max(1, SolidStateDiskItem.diskPages(rack.selectedDisk()));
+        for (int page = 0; page < pages; page++) {
+            rack.showPage(page * DiskStore.PAGE_SIZE);
+            if (indexOf(rack.viewBytes(), payload) >= 0) {
+                found = page;
+                break;
+            }
+        }
+        helper.assertTrue(found >= 0, "the upload must be readable back out of the image, scanned "
+                + pages + " pages");
+
+        helper.assertTrue(rack.shipWindow() == DiskRackBlockEntity.WINDOW_BYTES,
+                "the rack must hand the page to the register above it");
+        int where = indexOf(register.range(0, register.capacityBytes()), payload);
+        helper.assertTrue(where >= 0, "and the bytes must be intact in the register cache, found " + where);
+
+        StorageBus.invalidate();
+        helper.assertTrue(controller.scanResources(helper.getLevel()) >= 1,
+                "the controller must find that register");
+        ResourceSource source = null;
+        for (ResourceSource candidate : controller.availableSources()) {
+            if (candidate.kind() == ResourceSource.KIND_REGISTER) {
+                source = candidate;
+            }
+        }
+        helper.assertTrue(source != null, "the register must be listed as a source");
+        helper.assertTrue(controller.bindResource(source), "and a boxed range of it binds");
+        helper.assertTrue(controller.mediaKind() == MediaFormat.Kind.TEXT,
+                "the message should read as text, got " + controller.mediaKind());
+
+        helper.assertTrue(controller.attachScreens() >= 1, "the panel joins the wall");
+        controller.pushFrames(helper.getLevel());
+        helper.assertTrue(panel.framesPulled() >= 1, "the panel took a frame");
+        helper.assertTrue(panel.isLit(), "and something is showing on it");
+        int ink = 0;
+        for (int index = 0; index < ScreenBlockEntity.SIDE * ScreenBlockEntity.SIDE; index++) {
+            if (panel.pixel(index) != 0) {
+                ink++;
+            }
+        }
+        helper.assertTrue(ink >= 20, "the glyphs must actually be drawn, found " + ink + " lit pixels");
+        if (diskId != null) {
+            try {
+                DiskStore.deleteImage(diskId.toString());
+            } catch (IOException e) {
+                helper.fail("cleanup problem: " + e);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Index of {@code needle} in {@code haystack}, or -1. */
+    private static int indexOf(byte[] haystack, byte[] needle) {
+        if (haystack == null) {
+            return -1;
+        }
+        outer:
+        for (int start = 0; start + needle.length <= haystack.length; start++) {
+            for (int index = 0; index < needle.length; index++) {
+                if (haystack[start + index] != needle[index]) {
+                    continue outer;
+                }
+            }
+            return start;
+        }
+        return -1;
+    }
+
+    /**
+     * The same chain backwards: whatever the panel is showing must still be there after a save, because a
+     * player will walk away from a wall and come back.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theWallRemembersItsSourceAcrossASave(GameTestHelper helper) {
+        BlockPos controllerPos = new BlockPos(2, 1, 2);
+        helper.setBlock(controllerPos, LogicBlockMod.OUTPUT_CONTROLLER.get());
+        OutputControllerBlockEntity controller = helper.getBlockEntity(controllerPos);
+        StorageBus.invalidate();
+
+        helper.assertTrue(controller.scanResources(helper.getLevel()) == 0, "an empty bus offers nothing");
+        controller.cycleKind();
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        controller.saveAdditional(tag, helper.getLevel().registryAccess());
+
+        OutputControllerBlockEntity reloaded = new OutputControllerBlockEntity(
+                helper.absolutePos(controllerPos), LogicBlockMod.OUTPUT_CONTROLLER.get().defaultBlockState());
+        reloaded.loadAdditional(tag, helper.getLevel().registryAccess());
+        helper.assertTrue(reloaded.kindOverride() == MediaFormat.Kind.TEXT,
+                "an explicit type survives the save, got " + reloaded.kindOverride());
+        helper.assertTrue(reloaded.scanCount() == 0L, "but a scan is not faked from the save");
+        helper.assertTrue(reloaded.textUtf8(), "and the encoding default stays sane");
+        helper.succeed();
+    }
+
+}

@@ -76,20 +76,27 @@ public final class MediaFormat {
         return new Parsed(Kind.UNKNOWN, 1, 1, 1, 0, false, Framebuffer.Format.INDEX4);
     }
 
+    /**
+     * Printable bytes with control codes among them are text. The ratio is taken over the bytes that are
+     * not zero, because a terminal writes a status line into a page that is otherwise empty, and a rule
+     * that counted the empty tail would call that message unknown rather than text.
+     */
     private static boolean looksLikeText(byte[] data) {
         int printable = 0;
+        int written = 0;
         int checked = Math.min(data.length, 64);
         for (int index = 0; index < checked; index++) {
             int value = data[index] & 0xFF;
             if (value == 0) {
                 continue;
             }
+            written++;
             if (value == '\n' || value == '\r' || value == '\t' || (value >= 32 && value < 127)
                     || value >= 160) {
                 printable++;
             }
         }
-        return checked > 0 && printable * 4 >= checked * 3;
+        return written > 0 && printable * 5 >= written * 4;
     }
 
     private static int countNonZero(byte[] data) {

@@ -60,6 +60,14 @@ public class ResourceGameTests {
         helper.assertTrue(MediaFormat.detect(pixels).kind() == MediaFormat.Kind.IMAGE,
                 "dense low values read as an indexed picture");
 
+        // A terminal writes one status line into a page that is otherwise empty, and that is still text.
+        byte[] sparse = new byte[64];
+        byte[] line = "READY".getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(line, 0, sparse, 0, line.length);
+        helper.assertTrue(MediaFormat.detect(sparse).kind() == MediaFormat.Kind.TEXT,
+                "a short message in an empty page reads as text, got "
+                        + MediaFormat.detect(sparse).kind());
+
         helper.assertTrue(MediaFormat.detect(new byte[64]).kind() == MediaFormat.Kind.UNKNOWN,
                 "an all zero region is not yet anything");
         helper.assertTrue(MediaFormat.detect(null).kind() == MediaFormat.Kind.UNKNOWN,
