@@ -39,6 +39,51 @@ public class CableGameTests {
         return entity;
     }
 
+    /**
+     * The design says work stops in ground that is not really loaded. That rule lives behind a guard in
+     * the resolver, so this checks both halves: the predicate itself, and that resolving a cable out
+     * there leaves it untouched rather than loading chunks to settle a wire.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void cablesInUnloadedGroundDoNoWork(GameTestHelper helper) {
+        var server = (net.minecraft.server.level.ServerLevel) helper.getLevel();
+        CableBlockEntity here = cable(helper, new BlockPos(2, 1, 2), CableType.LOSSY_8);
+        helper.assertTrue(CableNetwork.settlesAt(server, here.getBlockPos()),
+                "the test ground counts as loaded");
+
+        BlockPos far = here.getBlockPos().offset(0, 0, 100_000);
+        helper.assertTrue(!server.isLoaded(far), "that far out nothing is loaded");
+        helper.assertTrue(!CableNetwork.settlesAt(server, far), "so a cable there must not work");
+
+        CableBlockEntity ghost = new CableBlockEntity(far,
+                LogicBlockMod.CABLE_BLOCK.get().defaultBlockState());
+        ghost.setType(CableType.LOSSY_8);
+        CableNetwork.resolve(server, ghost);
+        helper.assertTrue(ghost.getNetworkEpoch() == -1L,
+                "resolving must bail out before stamping it, epoch " + ghost.getNetworkEpoch());
+        helper.assertTrue(ghost.getValue().signum() == 0, "and compute nothing, got " + ghost.getValue());
+        helper.succeed();
+    }
+
+    /** Control leg: the same call in loaded ground does settle, so the guard above is not always true. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void cablesInLoadedGroundDoSettle(GameTestHelper helper) {
+        CircuitBlockEntity chip = sourceChip(helper, 3);
+        CableBlockEntity run = cable(helper, CHIP.east(), CableType.LOSSY_8);
+        var server = (net.minecraft.server.level.ServerLevel) helper.getLevel();
+        helper.assertTrue(CableNetwork.settlesAt(server, run.getBlockPos()), "loaded ground settles");
+        // The chip has to evaluate once before it has anything to say on that face.
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    CableNetwork.resolve(server, run);
+                    helper.assertTrue(run.getNetworkEpoch() >= 0L,
+                            "the resolver stamps its epoch, got " + run.getNetworkEpoch());
+                    helper.assertTrue(run.getValue().signum() > 0,
+                            "and takes the value from the chip beside it, got " + run.getValue());
+                })
+                .thenSucceed();
+    }
+
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
     public static void lossyCableLosesOnePointEveryTwoBlocks(GameTestHelper helper) {
         sourceChip(helper, 3);

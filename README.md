@@ -301,7 +301,11 @@ one: the width decides what fits, not how far it travels.
 
 The resolver walks a network once per change rather than once per block, covers a thousand cables
 per resolve so a huge grid settles over several ticks, and leaves a cable that touches an unloaded
-chunk dirty instead of caching a value derived from blocks nobody had loaded.
+chunk dirty instead of caching a value derived from blocks nobody had loaded. `settlesAt` is the rule
+in one place, and a pair of tests covers it from both sides: resolving a cable a hundred thousand blocks
+out must leave its epoch and value untouched, while the same call in loaded ground must stamp an epoch and
+carry the neighbouring chip's value. Without the second half the first would pass even if the guard always
+refused to work.
 
 ## Build
 

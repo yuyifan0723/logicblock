@@ -166,6 +166,15 @@ public final class CableNetwork {
         return result;
     }
 
+    /**
+     * Whether a cable at this position may do work at all. The design asks that a run reaching into
+     * weakly loaded or unloaded ground simply stops, because the whole computation is expensive and
+     * pulling a chunk awake to settle a wire is the worse trade.
+     */
+    public static boolean settlesAt(ServerLevel level, BlockPos pos) {
+        return level.isLoaded(pos) && fullyLoaded(level, pos);
+    }
+
     private static boolean fullyLoaded(ServerLevel level, BlockPos pos) {
         for (Direction direction : Direction.values()) {
             if (!level.isLoaded(pos.relative(direction))) {
