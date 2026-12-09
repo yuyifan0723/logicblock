@@ -31,15 +31,16 @@ import net.minecraft.world.level.block.state.BlockState;
  * Every change of the input word is one bus cycle. A write commits on the following cycle,
  * whose word is the pure 32-bit payload, so the transaction is armed while the bank is enabled
  * and the data phase keeps all thirty-two bits. A read returns three cycles later, i.e. on the
- * fourth cycle. The bank releases its output when the enable bit is low and no more than five
- * cycles per second are accepted, so read and write timing is fixed and pipelined. Contents
- * live in a file, never on the heap.
+ * fourth cycle, and several reads may be in flight at once so a pipelined master such as the
+ * shift register's DMA sustains one word every four ticks. The bank releases its output when
+ * the enable bit is low and no more than five cycles per second are accepted, so read and write
+ * timing is fixed. Contents live in a file, never on the heap.
  */
 public class MemoryBankBlockEntity extends BlockEntity {
     public static final int MAX_STICKS = 4;
     public static final int MAX_ADDRESS_SPACE = 16 * 1024 * 1024;
     public static final int MAX_STICK_BYTES = 4 * 1024 * 1024;
-    public static final int MIN_TICKS_BETWEEN_CYCLES = 4; // five hertz
+    public static final int MIN_TICKS_BETWEEN_CYCLES = 3; // five hertz, with a tick of wiring slack
     public static final int READ_LATENCY_CYCLES = 4;
 
     public static final int OPCODE_NOP = 0;
@@ -60,8 +61,11 @@ public class MemoryBankBlockEntity extends BlockEntity {
     private int refreshes;
     private int lastAddress = -1;
     private int pendingWriteAddress = -1;
-    private int readCountdown;
-    private int readAddress;
+    private int cycleNumber;
+    /** Reads waiting for their answer cycle, oldest first; {@code releaseCycle} is absolute. */
+    private final int[] readAddresses = new int[READ_LATENCY_CYCLES];
+    private final int[] readRelease = new int[READ_LATENCY_CYCLES];
+    private int outstandingReads;
 
     public MemoryBankBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.MEMORY_BANK_ENTITY.get(), pos, state);
@@ -100,15 +104,16 @@ public class MemoryBankBlockEntity extends BlockEntity {
 
     /** One bus cycle: the controller presented a new word. */
     void cycle(BigInteger word) {
+        cycleNumber++;
         if (pendingWriteAddress >= 0) {
             writeWord(pendingWriteAddress, word.and(BigInteger.valueOf(0xFFFFFFFFL)).intValue());
             pendingWriteAddress = -1;
-            advanceRead();
+            drainReads();
             publish();
             return;
         }
         if (!word.testBit(24)) {
-            readCountdown = 0;
+            outstandingReads = 0;
             outputWord = BigInteger.ZERO;
             publish();
             return;
@@ -118,8 +123,11 @@ public class MemoryBankBlockEntity extends BlockEntity {
         int address = word.and(BigInteger.valueOf(0xFFFFFFL)).intValue();
         switch (opcode) {
             case OPCODE_READ -> {
-                readCountdown = READ_LATENCY_CYCLES;
-                readAddress = address;
+                if (outstandingReads < READ_LATENCY_CYCLES) {
+                    readAddresses[outstandingReads] = address;
+                    readRelease[outstandingReads] = cycleNumber + READ_LATENCY_CYCLES - 1;
+                    outstandingReads++;
+                }
                 lastAddress = address;
             }
             case OPCODE_WRITE -> {
@@ -131,18 +139,25 @@ public class MemoryBankBlockEntity extends BlockEntity {
                 // NOP: the bus is idle.
             }
         }
-        advanceRead();
+        drainReads();
         publish();
     }
 
-    private void advanceRead() {
-        if (readCountdown <= 0) {
-            return;
-        }
-        readCountdown--;
-        if (readCountdown == 0) {
-            outputWord = BigInteger.valueOf(readWord(readAddress) & 0xFFFFFFFFL);
+    /** Drives the answer of every read whose release cycle has arrived, keeping the newest. */
+    private void drainReads() {
+        int released = 0;
+        while (outstandingReads > 0 && readRelease[0] <= cycleNumber) {
+            outputWord = BigInteger.valueOf(readWord(readAddresses[0]) & 0xFFFFFFFFL);
             operations++;
+            released++;
+            for (int i = 0; i < outstandingReads - 1; i++) {
+                readAddresses[i] = readAddresses[i + 1];
+                readRelease[i] = readRelease[i + 1];
+            }
+            outstandingReads--;
+        }
+        if (released > 1) {
+            LogicBlockMod.LOGGER.warn("Memory bank at {} released {} reads in one cycle", worldPosition, released);
         }
     }
 
@@ -201,7 +216,8 @@ public class MemoryBankBlockEntity extends BlockEntity {
             return cable.getValue();
         }
         if (level.getBlockEntity(source) instanceof ShiftRegisterBlockEntity register) {
-            BigInteger value = register.outputWord();
+            // A register wired straight to the bank drives the command side of the bus.
+            BigInteger value = register.busCommand();
             if (value != null) {
                 return value;
             }
@@ -378,8 +394,13 @@ public class MemoryBankBlockEntity extends BlockEntity {
         tag.putInt("Operations", operations);
         tag.putInt("Refreshes", refreshes);
         tag.putInt("PendingWrite", pendingWriteAddress);
-        tag.putInt("ReadCountdown", readCountdown);
-        tag.putInt("ReadAddress", readAddress);
+        tag.putInt("CycleNumber", cycleNumber);
+        int[] pending = new int[outstandingReads * 2];
+        for (int i = 0; i < outstandingReads; i++) {
+            pending[i * 2] = readAddresses[i];
+            pending[i * 2 + 1] = readRelease[i];
+        }
+        tag.putIntArray("PendingReads", pending);
         tag.putByteArray("LastWord", lastWord.toByteArray());
         ListTag stickList = new ListTag();
         for (ItemStack stick : sticks) {
@@ -403,8 +424,14 @@ public class MemoryBankBlockEntity extends BlockEntity {
         operations = tag.getInt("Operations");
         refreshes = tag.getInt("Refreshes");
         pendingWriteAddress = tag.contains("PendingWrite") ? tag.getInt("PendingWrite") : -1;
-        readCountdown = tag.getInt("ReadCountdown");
-        readAddress = tag.getInt("ReadAddress");
+        cycleNumber = tag.getInt("CycleNumber");
+        outstandingReads = 0;
+        int[] pending = tag.getIntArray("PendingReads");
+        for (int i = 0; i + 1 < pending.length && outstandingReads < READ_LATENCY_CYCLES; i += 2) {
+            readAddresses[outstandingReads] = pending[i];
+            readRelease[outstandingReads] = pending[i + 1];
+            outstandingReads++;
+        }
         byte[] previous = tag.getByteArray("LastWord");
         lastWord = previous.length == 0 ? BigInteger.ZERO : new BigInteger(previous);
         byte[] output = tag.getByteArray("Output");

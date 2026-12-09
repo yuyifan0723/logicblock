@@ -39,7 +39,7 @@ public final class ModCommands {
                                                 })))))
                 .then(Commands.literal("storage")
                         .then(Commands.literal("registerCapacity")
-                                .then(Commands.argument("bits", IntegerArgumentType.integer(128, 1 << 20))
+                                .then(Commands.argument("bits", IntegerArgumentType.integer(64, 2048))
                                         .executes(context -> set(context, IntegerArgumentType.getInteger(context, "bits"),
                                                 value -> {
                                                     StorageSettings.setRegisterCapacityBits(value);

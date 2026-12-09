@@ -47,6 +47,9 @@ public final class LogicBlockClient {
         MenuScreens.ScreenConstructor<MemoryBankMenu, MemoryBankScreen> bankConstructor =
                 (menu, inventory, title) -> new MemoryBankScreen(menu);
         event.register(LogicBlockMod.MEMORY_BANK_MENU.get(), bankConstructor);
+        MenuScreens.ScreenConstructor<RegisterMenu, RegisterScreen> registerConstructor =
+                (menu, inventory, title) -> new RegisterScreen(menu);
+        event.register(LogicBlockMod.SHIFT_REGISTER_MENU.get(), registerConstructor);
     }
 
     @SubscribeEvent

@@ -58,11 +58,10 @@ public class ShiftRegisterBlock extends BaseEntityBlock {
         if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) {
             return InteractionResult.PASS;
         }
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ShiftRegisterBlockEntity register) {
-            player.displayClientMessage(Component.translatable("message.logicblock.register_info",
-                    register.capacityBytes() * 8,
-                    Component.translatable("gui.logicblock.face." + register.inputFace().getName()),
-                    Component.translatable("gui.logicblock.face." + register.outputFace().getName())), true);
+        if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
+                    (containerId, inventory, p) -> new RegisterMenu(containerId, inventory, pos),
+                    Component.translatable("container.logicblock.shift_register")));
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

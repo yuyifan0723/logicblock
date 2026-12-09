@@ -169,6 +169,9 @@ public class LogicBlockMod {
                     .of(ShiftRegisterBlockEntity::new, SHIFT_REGISTER.get())
                     .build(null));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<RegisterMenu>> SHIFT_REGISTER_MENU =
+            MENUS.register("shift_register", () -> IMenuTypeExtension.create(RegisterMenu::new));
+
     public static final DeferredItem<Item> CERAMIC_CAPACITOR = ITEMS.register("ceramic_capacitor",
             () -> new Item(new Item.Properties()));
 

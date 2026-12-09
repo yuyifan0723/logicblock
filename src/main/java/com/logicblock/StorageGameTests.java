@@ -1,10 +1,9 @@
 package com.logicblock;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.nbt.CompoundTag;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -16,27 +15,6 @@ public class StorageGameTests {
     private static ShiftRegisterBlockEntity register(GameTestHelper helper) {
         helper.setBlock(REGISTER, LogicBlockMod.SHIFT_REGISTER.get());
         return helper.getBlockEntity(REGISTER);
-    }
-
-    /** Chip that drives the word 0b0011: clock high, enabled, read command, address zero. */
-    private static void readWordEmitter(GameTestHelper helper, BlockPos pos) {
-        helper.setBlock(pos, LogicBlockMod.CIRCUIT_BLOCK.get());
-        CircuitBlockEntity chip = helper.getBlockEntity(pos);
-        CircuitDef def = CircuitDef.blank("ReadWord");
-        CircuitDef.Node in = def.addNode("INPUT", "A", 0, 0, 0, 4);
-        CircuitDef.Node not2 = def.addNode("NOT", "N2", 120, 60, 5, 1);
-        CircuitDef.Node not3 = def.addNode("NOT", "N3", 120, 120, 5, 1);
-        CircuitDef.Node out = def.addNode("OUTPUT", "Y", 260, 0, 3, 4);
-        def.connect(CircuitDef.End.of(in.id, "y", 0), CircuitDef.End.of(out.id, "a", 0));
-        def.connect(CircuitDef.End.of(in.id, "y", 1), CircuitDef.End.of(out.id, "a", 1));
-        def.connect(CircuitDef.End.of(in.id, "y", 2), CircuitDef.End.of(not2.id, "a", 0));
-        def.connect(CircuitDef.End.of(not2.id, "y", 0), CircuitDef.End.of(out.id, "a", 2));
-        def.connect(CircuitDef.End.of(in.id, "y", 3), CircuitDef.End.of(not3.id, "a", 0));
-        def.connect(CircuitDef.End.of(not3.id, "y", 0), CircuitDef.End.of(out.id, "a", 3));
-        chip.setCircuit(def);
-        chip.setFaceColor(Direction.DOWN.ordinal(), 0);
-        chip.setFaceColor(Direction.EAST.ordinal(), 3);
-        helper.setBlock(pos.below(), Blocks.REDSTONE_BLOCK);
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
@@ -61,31 +39,44 @@ public class StorageGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
-    public static void registerAnswersAReadWordFromTheBus(GameTestHelper helper) {
-        ShiftRegisterBlockEntity register = register(helper);
-        register.writeByte(0, 0x0A);
-        readWordEmitter(helper, REGISTER.west());
+    public static void theRegisterKeepsItsContentsAcrossASave(GameTestHelper helper) {
+        ShiftRegisterBlockEntity register = detached();
+        register.beat(ShiftRegisterBlockEntity.frame(
+                ShiftRegisterBlockEntity.OP_WRITE, 6, 0, 0), java.math.BigInteger.ZERO);
+        register.beat(java.math.BigInteger.valueOf(0x0102030405060708L), java.math.BigInteger.ZERO);
+        register.beat(ShiftRegisterBlockEntity.frame(
+                ShiftRegisterBlockEntity.OP_LOAD, 7, 0x100, 0), java.math.BigInteger.ZERO);
 
-        helper.startSequence()
-                .thenExecuteAfter(8, () -> helper.assertTrue(register.getFaceStrength(Direction.EAST.ordinal()) == 0x0A,
-                        "a read word should put the stored byte on the output, got "
-                                + register.getFaceStrength(Direction.EAST.ordinal())))
-                // Kill the source: the falling edge disables the register and the output drops.
-                .thenExecute(() -> helper.setBlock(REGISTER.west().below(), Blocks.AIR))
-                .thenExecuteAfter(6, () -> helper.assertTrue(register.getFaceStrength(Direction.EAST.ordinal()) == 0,
-                        "without a start signal the output must go quiet, got "
-                                + register.getFaceStrength(Direction.EAST.ordinal())))
-                .thenSucceed();
+        CompoundTag saved = new CompoundTag();
+        register.saveAdditional(saved, helper.getLevel().registryAccess());
+
+        ShiftRegisterBlockEntity reloaded = detached();
+        reloaded.loadAdditional(saved, helper.getLevel().registryAccess());
+        helper.assertTrue(reloaded.slotValueOf(6) == 0x0102030405060708L,
+                "the slot table must survive a save, got " + Long.toHexString(reloaded.slotValueOf(6)));
+        helper.assertTrue(reloaded.slotBusy(7) && reloaded.dmaQueueDepth() == 2,
+                "an unfinished load must resume, busy " + reloaded.slotBusy(7)
+                        + " queued " + reloaded.dmaQueueDepth());
+        helper.succeed();
+    }
+
+    private static ShiftRegisterBlockEntity detached() {
+        return new ShiftRegisterBlockEntity(REGISTER, LogicBlockMod.SHIFT_REGISTER.get().defaultBlockState());
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void operatorCapacitySettingAppliesToNewRegisters(GameTestHelper helper) {
         int previous = StorageSettings.registerCapacityBits();
         try {
-            StorageSettings.setRegisterCapacityBits(4096);
+            StorageSettings.setRegisterCapacityBits(1024);
             ShiftRegisterBlockEntity register = register(helper);
-            helper.assertTrue(register.capacityBytes() == 512,
-                    "a fresh register should adopt the configured capacity, got " + register.capacityBytes());
+            helper.assertTrue(register.capacityBytes() == 128,
+                    "a 1024 bit setting should give 16 slots, got " + register.capacityBytes());
+            // The slot field is five bits wide, so a bigger request must clamp instead of overflow.
+            register.resize(64 * 1024);
+            helper.assertTrue(register.capacityBytes() == 256,
+                    "the cache clamps at 32 slots, got " + register.capacityBytes());
+            helper.assertTrue(register.readByte(255) >= 0, "the whole clamped cache stays addressable");
         } finally {
             StorageSettings.setRegisterCapacityBits(previous);
         }

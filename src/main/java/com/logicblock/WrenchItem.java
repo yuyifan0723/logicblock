@@ -85,13 +85,13 @@ public class WrenchItem extends Item {
         if (level.getBlockEntity(pos) instanceof ShiftRegisterBlockEntity register) {
             if (!level.isClientSide && player != null) {
                 if (player.isShiftKeyDown()) {
-                    register.cycleInputFace();
-                    player.displayClientMessage(Component.translatable("message.logicblock.register_input",
-                            Component.translatable("gui.logicblock.face." + register.inputFace().getName())), true);
+                    register.cycleBusOutFace();
+                    player.displayClientMessage(Component.translatable("message.logicblock.register_bus_out",
+                            Component.translatable("gui.logicblock.face." + register.busOutFace().getName())), true);
                 } else {
-                    register.cycleOutputFace();
+                    register.cycleDownFace();
                     player.displayClientMessage(Component.translatable("message.logicblock.register_output",
-                            Component.translatable("gui.logicblock.face." + register.outputFace().getName())), true);
+                            Component.translatable("gui.logicblock.face." + register.downFace().getName())), true);
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
