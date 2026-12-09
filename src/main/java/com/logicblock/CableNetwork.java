@@ -18,12 +18,20 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
  * Resolves cable networks once per change instead of once per block: every cable in a
- * connected component gets its value from the best reachable source, minus the distance
- * based loss. The whole component is recomputed when a source, a cable or the loss
- * setting changes, which keeps multi-bit buses consistent inside a single tick.
+ * connected component gets its value from the best reachable source, minus the distance based
+ * loss. The result is cached against an epoch counter, so a long bus is walked once per change
+ * rather than twenty times a second.
+ *
+ * Two limits keep the walk affordable on a server. A single resolve only covers
+ * {@link #NODES_PER_TICK} cables outward from the cable that asked, so an enormous grid settles
+ * over several ticks instead of stalling one; and a cable in a chunk that is loaded but not
+ * ticking is skipped and left dirty, so unloading a chunk stops all of this arithmetic rather
+ * than spreading it into neighbouring chunks.
  */
 public final class CableNetwork {
     private static final int MAX_NODES = 20000;
+    /** Cables evaluated per resolve, so a huge network settles in the background. */
+    private static final int NODES_PER_TICK = 1024;
     private static final Map<Level, Long> EPOCHS = new IdentityHashMap<>();
 
     private CableNetwork() {
@@ -46,6 +54,10 @@ public final class CableNetwork {
         if (start.getNetworkEpoch() == epoch) {
             return;
         }
+        // A cable outside a loaded chunk must not pull work or values out of loaded chunks.
+        if (!level.isLoaded(start.getBlockPos())) {
+            return;
+        }
 
         List<CableBlockEntity> component = collectComponent(level, start);
         if (component.size() > MAX_NODES) {
@@ -53,14 +65,17 @@ public final class CableNetwork {
             // player can still see stale values instead of a frozen server thread.
             return;
         }
+        // Only the nearest run of cables is settled here; the rest picks up on their own ticks.
+        int evaluated = Math.min(component.size(), NODES_PER_TICK);
+        List<CableBlockEntity> window = component.subList(0, evaluated);
 
         Map<BlockPos, CableBlockEntity> byPos = new HashMap<>();
-        for (CableBlockEntity cable : component) {
+        for (CableBlockEntity cable : window) {
             byPos.put(cable.getBlockPos(), cable);
         }
 
         PriorityQueue<State> queue = new PriorityQueue<>(Comparator.comparing((State s) -> s.value).reversed());
-        for (CableBlockEntity cable : component) {
+        for (CableBlockEntity cable : window) {
             for (Direction direction : Direction.values()) {
                 BigInteger source = sourceValueAt(level, cable.getBlockPos(), direction, cable.getCableType());
                 if (source != null && source.signum() > 0) {
@@ -104,9 +119,12 @@ public final class CableNetwork {
         }
 
         List<CableBlockEntity> changed = new ArrayList<>();
-        for (CableBlockEntity cable : component) {
+        for (CableBlockEntity cable : window) {
             BigInteger value = resolved.getOrDefault(cable.getBlockPos(), BigInteger.ZERO);
-            cable.markEpoch(epoch);
+            // Cables that touch an unloaded chunk stay dirty so they settle once it arrives.
+            if (fullyLoaded(level, cable.getBlockPos())) {
+                cable.markEpoch(epoch);
+            }
             if (!value.equals(cable.getValue())) {
                 cable.setValueInternal(value);
                 changed.add(cable);
@@ -117,6 +135,15 @@ public final class CableNetwork {
             level.sendBlockUpdated(cable.getBlockPos(), cable.getBlockState(), cable.getBlockState(),
                     net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         }
+    }
+
+    private static boolean fullyLoaded(ServerLevel level, BlockPos pos) {
+        for (Direction direction : Direction.values()) {
+            if (!level.isLoaded(pos.relative(direction))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<CableBlockEntity> collectComponent(ServerLevel level, CableBlockEntity start) {
@@ -134,6 +161,9 @@ public final class CableNetwork {
                     continue;
                 }
                 seen.put(next, Boolean.TRUE);
+                if (!level.isLoaded(next)) {
+                    continue;
+                }
                 BlockEntity other = level.getBlockEntity(next);
                 if (other instanceof CableBlockEntity otherCable && otherCable.getCableType() == cable.getCableType()) {
                     stack.add(otherCable);

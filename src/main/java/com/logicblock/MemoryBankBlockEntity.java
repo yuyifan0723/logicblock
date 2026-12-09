@@ -57,6 +57,9 @@ public class MemoryBankBlockEntity extends BlockEntity {
     private BigInteger outputWord = BigInteger.ZERO;
     private BigInteger lastWord = BigInteger.ZERO;
     private int cooldown;
+    private final StorageClock clock = new StorageClock(MIN_TICKS_BETWEEN_CYCLES);
+    private int viewOffset;
+    private byte[] viewBytes = new byte[256];
     private int operations;
     private int refreshes;
     private int lastAddress = -1;
@@ -87,6 +90,9 @@ public class MemoryBankBlockEntity extends BlockEntity {
         }
         if (cooldown > 0) {
             cooldown--;
+        }
+        if (!clock.tick()) {
+            return;
         }
         BigInteger word = readInputWord();
         if (word.equals(lastWord)) {
@@ -290,7 +296,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
         }
     }
 
-    private void onConfigurationChanged() {
+    public void onConfigurationChanged() {
         setChanged();
         if (level != null && !level.isClientSide) {
             CableNetwork.bump(level);
@@ -377,6 +383,60 @@ public class MemoryBankBlockEntity extends BlockEntity {
         return store().readInt(address);
     }
 
+    /** Loads a 256 byte window of the image so the panel can show it as hex. */
+    public void showPage(int offset) {
+        int usable = Math.max(0, capacityBytes() - viewBytes.length);
+        int base = Math.max(0, Math.min(usable, offset));
+        viewOffset = base;
+        try {
+            MemoryStore memory = store();
+            for (int i = 0; i < viewBytes.length; i++) {
+                int value = memory.readByte(base + i);
+                viewBytes[i] = (byte) Math.max(0, value);
+            }
+        } catch (IOException e) {
+            java.util.Arrays.fill(viewBytes, (byte) 0);
+            LogicBlockMod.LOGGER.warn("Memory bank at {} could not be inspected", worldPosition, e);
+        }
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    public int viewOffset() {
+        return viewOffset;
+    }
+
+    public byte[] viewBytes() {
+        return viewBytes;
+    }
+
+    public StorageClock clock() {
+        return clock;
+    }
+
+    /** Which stick owns a byte of the image, and the offset inside it. */
+    public int stickAt(int address) {
+        int base = 0;
+        for (int i = 0; i < sticks.size(); i++) {
+            int size = Math.min(MAX_STICK_BYTES, MemoryStickItem.getSizeBytes(sticks.get(i)));
+            if (address < base + size) {
+                return i;
+            }
+            base += size;
+        }
+        return -1;
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide) {
+            showPage(viewOffset);
+        }
+    }
+
     @Override
     public void setRemoved() {
         super.setRemoved();
@@ -402,6 +462,10 @@ public class MemoryBankBlockEntity extends BlockEntity {
         }
         tag.putIntArray("PendingReads", pending);
         tag.putByteArray("LastWord", lastWord.toByteArray());
+        tag.putInt("ViewOffset", viewOffset);
+        tag.putByteArray("ViewBytes", viewBytes);
+        tag.putInt("ClockDivider", clock.divider());
+        tag.putBoolean("ClockPaused", clock.paused());
         ListTag stickList = new ListTag();
         for (ItemStack stick : sticks) {
             CompoundTag stickTag = new CompoundTag();
@@ -434,6 +498,13 @@ public class MemoryBankBlockEntity extends BlockEntity {
         }
         byte[] previous = tag.getByteArray("LastWord");
         lastWord = previous.length == 0 ? BigInteger.ZERO : new BigInteger(previous);
+        viewOffset = tag.getInt("ViewOffset");
+        byte[] window = tag.getByteArray("ViewBytes");
+        if (window.length == viewBytes.length) {
+            viewBytes = window;
+        }
+        clock.setDivider(tag.contains("ClockDivider") ? tag.getInt("ClockDivider") : MIN_TICKS_BETWEEN_CYCLES);
+        clock.setPaused(tag.getBoolean("ClockPaused"));
         byte[] output = tag.getByteArray("Output");
         outputWord = output.length == 0 ? BigInteger.ZERO : new BigInteger(output);
         sticks.clear();

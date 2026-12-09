@@ -65,6 +65,41 @@ public class StorageGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theClockPacesFramesForDebugging(GameTestHelper helper) {
+        StorageClock clock = new StorageClock(1);
+        int frames = 0;
+        for (int tick = 0; tick < 10; tick++) {
+            if (clock.tick()) {
+                frames++;
+            }
+        }
+        helper.assertTrue(frames == 10, "one frame per tick at divider 1, got " + frames);
+
+        clock.setDivider(4);
+        frames = 0;
+        for (int tick = 0; tick < 12; tick++) {
+            if (clock.tick()) {
+                frames++;
+            }
+        }
+        helper.assertTrue(frames == 3, "a quarter speed clock gives 3 frames in 12 ticks, got " + frames);
+
+        clock.setPaused(true);
+        frames = 0;
+        for (int tick = 0; tick < 20; tick++) {
+            if (clock.tick()) {
+                frames++;
+            }
+        }
+        helper.assertTrue(frames == 0, "a paused clock takes no frames, got " + frames);
+
+        clock.requestStep();
+        helper.assertTrue(clock.tick(), "one step must advance exactly one frame while paused");
+        helper.assertTrue(!clock.tick(), "and then stop again");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void operatorCapacitySettingAppliesToNewRegisters(GameTestHelper helper) {
         int previous = StorageSettings.registerCapacityBits();
         try {

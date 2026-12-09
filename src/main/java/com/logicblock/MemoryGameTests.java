@@ -168,4 +168,34 @@ public class MemoryGameTests {
         }
         helper.succeed();
     }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theHexWindowShowsStoredBytesAndPages(GameTestHelper helper) {
+        MemoryBankBlockEntity bank = bank(helper);
+        try {
+            bank.debugWrite(0x10, 0x41424344);
+            bank.debugWrite(0x110, 0x78563412);
+        } catch (IOException e) {
+            helper.fail("io problem: " + e);
+            return;
+        }
+
+        bank.showPage(0);
+        helper.assertTrue(bank.viewOffset() == 0, "the first page starts at zero");
+        helper.assertTrue((bank.viewBytes()[0x10] & 0xFF) == 0x44,
+                "the window carries the stored byte, got " + (bank.viewBytes()[0x10] & 0xFF));
+        helper.assertTrue((bank.viewBytes()[0xFF] & 0xFF) == 0, "and stays inside the page");
+
+        bank.showPage(256);
+        helper.assertTrue(bank.viewOffset() == 256, "paging moves the base");
+        helper.assertTrue((bank.viewBytes()[0x10] & 0xFF) == 0x12,
+                "0x110 is sixteen bytes into page two, got " + (bank.viewBytes()[0x10] & 0xFF));
+
+        bank.showPage(1 << 20);
+        helper.assertTrue(bank.viewOffset() == bank.capacityBytes() - 256,
+                "paging past the image clamps, got " + bank.viewOffset());
+        helper.assertTrue(bank.stickAt(0) == 0 && bank.stickAt(bank.capacityBytes()) == -1,
+                "the panel must report which stick a byte lives in");
+        helper.succeed();
+    }
 }

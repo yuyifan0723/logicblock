@@ -123,6 +123,8 @@
   "gui.logicblock.register_halt": "急停",
   "gui.logicblock.register_hint": "上行帧：63-60 操作码，59-55 槽号，54-31 地址/立即数，30-24 标志；写数据在下一 tick 单独成帧",
   "gui.logicblock.register_timing": "读命令 2 tick 后应答，移位 1 tick；后台 DMA 每 4 tick 搬一个 32 位字",
+  "gui.logicblock.register_legend": "V 有效  D 已改  B 占用　光标移到字节可看所属槽",
+  "gui.logicblock.register_byte_probe": "字节 %s = %s　槽 %s [%s%s%s]",
   "message.logicblock.register_output": "寄存器下行面：%s",
   "message.logicblock.register_bus_out": "寄存器内存总线面：%s",
   "message.logicblock.set_cable_loss": "有损线缆现在每 %s 格损失 1 点",
@@ -163,5 +165,15 @@
   "tooltip.logicblock.disk_unformatted": "尚未格式化，已擦写 %s 次",
   "tooltip.logicblock.disk_damaged": "%s 个页已损坏",
   "tooltip.logicblock.high_throughput": "无损耗的 128 位数据总线，用于大数据量传输",
-  "gui.logicblock.bank_timing": "写事务在下一个周期提交数据，读事务在第 4 个周期返回，最快 5 赫兹，空闲发 NOP"
+  "gui.logicblock.bank_timing": "写事务在下一个周期提交数据，读事务在第 4 个周期返回，最快 5 赫兹，空闲发 NOP",
+  "gui.logicblock.bank_sticks": "内存条：%s",
+  "gui.logicblock.bank_prev": "上一页",
+  "gui.logicblock.bank_next": "下一页",
+  "gui.logicblock.bank_probe": "0x%s -> %s 号条 + %s",
+  "gui.logicblock.clock_slower": "变慢",
+  "gui.logicblock.clock_faster": "变快",
+  "gui.logicblock.clock_pause": "暂停",
+  "gui.logicblock.clock_run": "运行",
+  "gui.logicblock.clock_step": "单步",
+  "gui.logicblock.clock_rate": "每 %s tick 一帧"
 }

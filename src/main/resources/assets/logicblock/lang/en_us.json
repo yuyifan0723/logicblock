@@ -123,6 +123,8 @@
   "gui.logicblock.register_halt": "Halt",
   "gui.logicblock.register_hint": "Uplink: 63-60 op, 59-55 slot, 54-31 address, 30-24 flags; write data rides the next tick",
   "gui.logicblock.register_timing": "read answers after 2 ticks, shift after 1; the DMA moves one 32-bit word every 4 ticks",
+  "gui.logicblock.register_legend": "V valid   D dirty   B busy   hover a byte for its slot",
+  "gui.logicblock.register_byte_probe": "byte %s = %s  slot %s [%s%s%s]",
   "message.logicblock.register_output": "Register downlink face: %s",
   "message.logicblock.register_bus_out": "Register memory bus face: %s",
   "message.logicblock.set_cable_loss": "Lossy cables now lose one point every %s blocks",
@@ -163,5 +165,15 @@
   "tooltip.logicblock.disk_unformatted": "Not formatted yet, %s erase cycles used",
   "tooltip.logicblock.disk_damaged": "%s pages damaged",
   "tooltip.logicblock.high_throughput": "Lossless 128-bit data bus, used for bulk transfers",
-  "gui.logicblock.bank_timing": "a write commits its data on the next cycle, a read returns on the fourth, max 5 Hz, NOP when idle"
+  "gui.logicblock.bank_timing": "a write commits its data on the next cycle, a read returns on the fourth, max 5 Hz, NOP when idle",
+  "gui.logicblock.bank_sticks": "Sticks: %s",
+  "gui.logicblock.bank_prev": "Page -",
+  "gui.logicblock.bank_next": "Page +",
+  "gui.logicblock.bank_probe": "0x%s -> stick %s + %s",
+  "gui.logicblock.clock_slower": "Tick +",
+  "gui.logicblock.clock_faster": "Tick -",
+  "gui.logicblock.clock_pause": "Pause",
+  "gui.logicblock.clock_run": "Run",
+  "gui.logicblock.clock_step": "Step",
+  "gui.logicblock.clock_rate": "%s ticks per frame"
 }

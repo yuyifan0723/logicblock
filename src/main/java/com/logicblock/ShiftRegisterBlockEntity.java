@@ -84,6 +84,7 @@ public class ShiftRegisterBlockEntity extends BlockEntity {
     private final int[] slotAddress = new int[MAX_SLOTS];
 
     private int tickCount;
+    private final StorageClock clock = new StorageClock(1);
     private int dmaBeat;
     private int strobe;
     private BigInteger outputWord = BigInteger.ZERO;
@@ -120,7 +121,7 @@ public class ShiftRegisterBlockEntity extends BlockEntity {
     }
 
     private void tick() {
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide || !clock.tick()) {
             return;
         }
         beat(readWordAt(upFace, BUS_BITS), readWordAt(busInFace, MEMORY_BITS));
@@ -484,6 +485,20 @@ public class ShiftRegisterBlockEntity extends BlockEntity {
         return tickCount;
     }
 
+    /** A copy of the slot cache for the hex view; it is at most 256 bytes. */
+    public byte[] storageBytes() {
+        return data.clone();
+    }
+
+    public StorageClock clock() {
+        return clock;
+    }
+
+    /** Which slot owns a byte offset, or -1 outside the cache. */
+    public int slotAtByte(int offset) {
+        return offset >= 0 && offset < data.length ? offset / SLOT_BYTES : -1;
+    }
+
     /** The 32-bit word the memory DMA presents to the bank this tick. */
     public BigInteger busCommand() {
         return memoryWord.signum() == 0 ? null : memoryWord;
@@ -548,7 +563,7 @@ public class ShiftRegisterBlockEntity extends BlockEntity {
         return Direction.values()[(face.ordinal() + 1) % Direction.values().length];
     }
 
-    private void onConfigurationChanged() {
+    public void onConfigurationChanged() {
         setChanged();
         if (level != null && !level.isClientSide) {
             CableNetwork.bump(level);
@@ -628,6 +643,8 @@ public class ShiftRegisterBlockEntity extends BlockEntity {
         tag.putInt("Mapped", mappedMask);
         tag.putIntArray("SlotAddress", slotAddress);
         tag.putInt("Tick", tickCount);
+        tag.putInt("ClockDivider", clock.divider());
+        tag.putBoolean("ClockPaused", clock.paused());
         tag.putInt("DmaBeat", dmaBeat);
         tag.putInt("Strobe", strobe);
         tag.putByteArray("Output", outputWord.toByteArray());
@@ -683,6 +700,8 @@ public class ShiftRegisterBlockEntity extends BlockEntity {
             slotAddress[i] = addresses[i];
         }
         tickCount = tag.getInt("Tick");
+        clock.setDivider(tag.contains("ClockDivider") ? tag.getInt("ClockDivider") : 1);
+        clock.setPaused(tag.getBoolean("ClockPaused"));
         dmaBeat = tag.getInt("DmaBeat");
         strobe = tag.getInt("Strobe");
         awaitingSlot = tag.contains("AwaitingSlot") ? tag.getInt("AwaitingSlot") : -1;

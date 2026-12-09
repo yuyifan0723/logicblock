@@ -14,6 +14,10 @@ public class RegisterMenu extends AbstractContainerMenu {
     public static final int BUS_OUT_FACE = 12;
     public static final int BUS_IN_FACE = 13;
     public static final int HALT = 14;
+    public static final int CLOCK_SLOWER = 30;
+    public static final int CLOCK_FASTER = 31;
+    public static final int CLOCK_PAUSE = 32;
+    public static final int CLOCK_STEP = 33;
 
     private final BlockPos pos;
 
@@ -49,10 +53,15 @@ public class RegisterMenu extends AbstractContainerMenu {
             case BUS_OUT_FACE -> register.cycleBusOutFace();
             case BUS_IN_FACE -> register.cycleBusInFace();
             case HALT -> register.halt();
+            case CLOCK_SLOWER -> register.clock().changeDivider(1);
+            case CLOCK_FASTER -> register.clock().changeDivider(-1);
+            case CLOCK_PAUSE -> register.clock().togglePaused();
+            case CLOCK_STEP -> register.clock().requestStep();
             default -> {
                 return false;
             }
         }
+        register.onConfigurationChanged();
         return true;
     }
 

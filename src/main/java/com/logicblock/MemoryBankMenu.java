@@ -12,6 +12,12 @@ public class MemoryBankMenu extends AbstractContainerMenu {
     public static final int INPUT_FACE_BASE = 10;
     public static final int OUTPUT_FACE_BASE = 20;
     public static final int EJECT_STICK = 30;
+    public static final int PAGE_BACK = 40;
+    public static final int PAGE_FORWARD = 41;
+    public static final int CLOCK_SLOWER = 50;
+    public static final int CLOCK_FASTER = 51;
+    public static final int CLOCK_PAUSE = 52;
+    public static final int CLOCK_STEP = 53;
 
     private final BlockPos pos;
 
@@ -47,15 +53,30 @@ public class MemoryBankMenu extends AbstractContainerMenu {
             }
             return true;
         }
-        if (id < OUTPUT_FACE_BASE) {
-            bank.cycleInputFace();
+        if (id == PAGE_BACK || id == PAGE_FORWARD) {
+            int step = id == PAGE_BACK ? -HexView.PAGE_BYTES : HexView.PAGE_BYTES;
+            bank.showPage(bank.viewOffset() + step);
             return true;
         }
-        if (id < EJECT_STICK) {
-            bank.cycleOutputFace();
-            return true;
+        switch (id) {
+            case CLOCK_SLOWER -> bank.clock().changeDivider(1);
+            case CLOCK_FASTER -> bank.clock().changeDivider(-1);
+            case CLOCK_PAUSE -> bank.clock().togglePaused();
+            case CLOCK_STEP -> bank.clock().requestStep();
+            default -> {
+                if (id < OUTPUT_FACE_BASE) {
+                    bank.cycleInputFace();
+                    return true;
+                }
+                if (id < EJECT_STICK) {
+                    bank.cycleOutputFace();
+                    return true;
+                }
+                return false;
+            }
         }
-        return false;
+        bank.onConfigurationChanged();
+        return true;
     }
 
     @Override

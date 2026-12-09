@@ -11,19 +11,19 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 
 /**
- * Shift register panel: the 32 slot cache with its valid, dirty and busy marks, the four bus
- * faces and the DMA state. The table is the visible half of the 256 byte cache that decouples
- * the 20 Hz processor from the 5 Hz memory bank.
+ * Shift register panel: the slot cache as a hex dump, the four bus faces and the clock. The
+ * cache is one 256 byte page, so the whole thing is on screen at once and the hex view replaces
+ * what would otherwise be thirty two unreadable bit fields.
  */
 public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
-    private static final int WIDTH = 214;
-    private static final int HEIGHT = 176;
-    private static final int COLUMN_WIDTH = WIDTH / 2 - 10;
+    private static final int WIDTH = HexView.width() + 20;
+    private static final int HEIGHT = 224;
 
     private final RegisterMenu menu;
     private final List<EditorUi.Hit> hits = new ArrayList<>();
     private int leftPos;
     private int topPos;
+    private int hoverByte = -1;
 
     public RegisterScreen(RegisterMenu menu) {
         super(Component.translatable("container.logicblock.shift_register"));
@@ -57,48 +57,61 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
                         register == null ? 0 : register.dmaQueueDepth() + register.dmaInFlightDepth()),
                 x + 8, y + 20, EditorUi.TEXT_DIM, false);
 
-        int tableTop = y + 32;
-        for (int slot = 0; slot < ShiftRegisterBlockEntity.MAX_SLOTS; slot++) {
-            int column = slot / 16;
-            int row = slot % 16;
-            int cellX = x + 8 + column * COLUMN_WIDTH;
-            int cellY = tableTop + row * 7;
-            if (register == null || slot >= register.capacityBytes() / ShiftRegisterBlockEntity.SLOT_BYTES) {
-                graphics.drawString(font, Component.translatable("gui.logicblock.register_slot_empty", slot)
-                        .getString(), cellX, cellY, EditorUi.TEXT_FAINT, false);
-                continue;
-            }
-            String marks = (register.slotValid(slot) ? "V" : "-")
-                    + (register.slotDirty(slot) ? "D" : "-")
-                    + (register.slotBusy(slot) ? "B" : "-");
-            int color = register.slotBusy(slot) ? EditorUi.WARN
-                    : register.slotDirty(slot) ? EditorUi.ACCENT : EditorUi.TEXT;
-            graphics.drawString(font, String.format("%2d %s %016x", slot, marks, register.slotValueOf(slot)),
-                    cellX, cellY, color, false);
-        }
+        byte[] data = register == null ? new byte[0] : register.storageBytes();
+        int hexTop = y + 32;
+        HexView.draw(graphics, font, x + 10, hexTop, data, 0, hoverByte,
+                EditorUi.TEXT, EditorUi.TEXT_FAINT, EditorUi.WARN);
+        graphics.drawString(font, Component.translatable("gui.logicblock.register_legend"),
+                x + 10, y + 164, EditorUi.TEXT_FAINT, false);
 
-        int buttonY = HEIGHT - 40;
-        faceButton(graphics, hits, x + 8, y + buttonY, COLUMN_WIDTH - 4,
-                "gui.logicblock.register_up", RegisterMenu.UP_FACE,
-                register == null ? Direction.WEST : register.upFace(), mouseX, mouseY);
-        faceButton(graphics, hits, x + 8 + COLUMN_WIDTH + 4, y + buttonY, COLUMN_WIDTH - 4,
-                "gui.logicblock.register_down", RegisterMenu.DOWN_FACE,
-                register == null ? Direction.EAST : register.downFace(), mouseX, mouseY);
-        faceButton(graphics, hits, x + 8, y + buttonY + 18, COLUMN_WIDTH - 4,
-                "gui.logicblock.register_bus_out", RegisterMenu.BUS_OUT_FACE,
-                register == null ? Direction.SOUTH : register.busOutFace(), mouseX, mouseY);
-        faceButton(graphics, hits, x + 8 + COLUMN_WIDTH + 4, y + buttonY + 18, (COLUMN_WIDTH - 4) / 2,
-                "gui.logicblock.register_bus_in", RegisterMenu.BUS_IN_FACE,
-                register == null ? Direction.NORTH : register.busInFace(), mouseX, mouseY);
-        EditorUi.button(graphics, font, hits, x + 8 + COLUMN_WIDTH + 4 + (COLUMN_WIDTH - 4) / 2 + 3,
-                y + buttonY + 18, (COLUMN_WIDTH - 4) / 2 - 3, 16,
+        int clockY = y + 176;
+        int clockDivider = register == null ? 1 : register.clock().divider();
+        boolean paused = register != null && register.clock().paused();
+        int cx = x + 8;
+        cx = EditorUi.button(graphics, font, hits, cx, clockY, 46, 16,
+                Component.translatable("gui.logicblock.clock_slower").getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(RegisterMenu.CLOCK_SLOWER)) + 3;
+        cx = EditorUi.button(graphics, font, hits, cx, clockY, 46, 16,
+                Component.translatable("gui.logicblock.clock_faster").getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(RegisterMenu.CLOCK_FASTER)) + 3;
+        cx = EditorUi.button(graphics, font, hits, cx, clockY, 52, 16,
+                Component.translatable(paused ? "gui.logicblock.clock_run" : "gui.logicblock.clock_pause").getString(),
+                paused ? EditorUi.BUTTON_ACTIVE : EditorUi.BUTTON, mouseX, mouseY,
+                () -> act(RegisterMenu.CLOCK_PAUSE)) + 3;
+        cx = EditorUi.button(graphics, font, hits, cx, clockY, 40, 16,
+                Component.translatable("gui.logicblock.clock_step").getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(RegisterMenu.CLOCK_STEP)) + 3;
+        EditorUi.button(graphics, font, hits, cx, clockY, 44, 16,
                 Component.translatable("gui.logicblock.register_halt").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(RegisterMenu.HALT));
+        graphics.drawString(font, Component.translatable("gui.logicblock.clock_rate",
+                clockDivider), x + WIDTH - 96, clockY + 4, EditorUi.TEXT_DIM, false);
 
-        graphics.drawString(font, Component.translatable("gui.logicblock.register_hint"),
-                x + 8, y + HEIGHT - 22, EditorUi.TEXT_FAINT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.register_timing"),
-                x + 8, y + HEIGHT - 12, EditorUi.TEXT_FAINT, false);
+        int faceY = y + 198;
+        int half = (WIDTH - 20) / 4;
+        faceButton(graphics, hits, x + 8, faceY, half - 3,
+                "gui.logicblock.register_up", RegisterMenu.UP_FACE,
+                register == null ? Direction.WEST : register.upFace(), mouseX, mouseY);
+        faceButton(graphics, hits, x + 8 + half, faceY, half - 3,
+                "gui.logicblock.register_down", RegisterMenu.DOWN_FACE,
+                register == null ? Direction.EAST : register.downFace(), mouseX, mouseY);
+        faceButton(graphics, hits, x + 8 + half * 2, faceY, half - 3,
+                "gui.logicblock.register_bus_out", RegisterMenu.BUS_OUT_FACE,
+                register == null ? Direction.SOUTH : register.busOutFace(), mouseX, mouseY);
+        faceButton(graphics, hits, x + 8 + half * 3, faceY, half - 3,
+                "gui.logicblock.register_bus_in", RegisterMenu.BUS_IN_FACE,
+                register == null ? Direction.NORTH : register.busInFace(), mouseX, mouseY);
+
+        if (register != null && hoverByte >= 0 && hoverByte < data.length) {
+            int slot = register.slotAtByte(hoverByte);
+            boolean known = slot >= 0;
+            graphics.drawString(font, Component.translatable("gui.logicblock.register_byte_probe",
+                            hoverByte, data[hoverByte] & 0xFF, known ? slot : "-",
+                            known && register.slotValid(slot) ? 'V' : '-',
+                            known && register.slotDirty(slot) ? 'D' : '-',
+                            known && register.slotBusy(slot) ? 'B' : '-'),
+                    x + 8, y + HEIGHT - 12, EditorUi.TEXT_DIM, false);
+        }
     }
 
     private void faceButton(GuiGraphics graphics, List<EditorUi.Hit> hits, int x, int y, int width,
@@ -131,5 +144,16 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        ShiftRegisterBlockEntity register = register();
+        if (register == null) {
+            hoverByte = -1;
+            return;
+        }
+        int probe = HexView.hoverOffset(leftPos + 10, topPos + 32, mouseX, mouseY, 0);
+        hoverByte = probe >= 0 && probe < register.capacityBytes() ? probe : -1;
     }
 }
