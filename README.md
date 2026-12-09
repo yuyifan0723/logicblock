@@ -186,6 +186,8 @@ face is then logged eight bytes at a time into that region, with the cursor walk
 stamping one place, and a full target stops rather than overwriting what is already stored. Because a
 bank keeps its own page cache, a bank near the controller is told to forget the region it just lost, so
 what the panel shows afterwards is what the input actually wrote instead of what was cached before it.
+One path is covered end to end: a key pressed on a keyboard ten blocks away arrives as its mapped code and
+has to be readable in the bank's image, with a second key logged after it.
 
 ### Tiled screens
 
