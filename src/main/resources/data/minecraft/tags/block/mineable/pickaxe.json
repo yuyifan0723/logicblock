@@ -1,0 +1,20 @@
+{
+  "values": [
+    "logicblock:cable",
+    "logicblock:cable_box",
+    "logicblock:chip_table",
+    "logicblock:circuit_block",
+    "logicblock:disk_rack",
+    "logicblock:glittering_redstone",
+    "logicblock:input_controller",
+    "logicblock:keyboard",
+    "logicblock:memory_bank",
+    "logicblock:mouse",
+    "logicblock:oscillator",
+    "logicblock:output_controller",
+    "logicblock:screen",
+    "logicblock:shift_register",
+    "logicblock:signal_repeater",
+    "logicblock:terminal"
+  ]
+}

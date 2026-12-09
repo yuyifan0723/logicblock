@@ -24,6 +24,37 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public class ModelGameTests {
 
+    /**
+     * These are metal machines with a real hardness, and a pickaxe has to be the tool for them. Vanilla
+     * decides that from the mineable tags rather than from anything the block itself says, so without
+     * {@code minecraft:mineable/pickaxe} entries every one of them mines at hand speed and no tool tier
+     * helps - which is invisible to every other gate here because the blocks still break and still drop.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void everyMachineIsPickaxeMineable(GameTestHelper helper) {
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        int checked = 0;
+        for (net.minecraft.resources.ResourceLocation id
+                : net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet()) {
+            if (!LogicBlockMod.MODID.equals(id.getNamespace())) {
+                continue;
+            }
+            net.minecraft.world.level.block.Block block =
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id);
+            checked++;
+            net.minecraft.world.level.block.state.BlockState state = block.defaultBlockState();
+            if (!state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)) {
+                missing.add(id.getPath());
+                continue;
+            }
+        }
+        helper.assertTrue(checked >= 16, "the audit has to see every registered block, got " + checked);
+        // The tag is what vanilla consults for both the tool speed multiplier and the tool tier, so there
+        // is nothing else to check: an entry here is a pickaxe that works, and its absence is hand speed.
+        helper.assertTrue(missing.isEmpty(), "our machines should yield to a pickaxe, missing " + missing);
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
     public static void everyBlockHasAStateAndAModel(GameTestHelper helper) {
         TreeSet<String> problems = new TreeSet<>();
