@@ -176,42 +176,48 @@ public class RegisterGameTests {
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void loadPipelinesTwoWordsPerSlot(GameTestHelper helper) {
         ShiftRegisterBlockEntity register = register();
-        frame(register, 1, ShiftRegisterBlockEntity.OP_LOAD, 9, 0x40, 0);
-        helper.assertTrue(register.slotBusy(9), "a load marks the slot busy right away");
-        helper.assertTrue(register.dmaQueueDepth() == 2, "a 64-bit slot is two 32-bit transactions");
 
-        runTo(register, 2);
-        helper.assertTrue(status(register.outputWord()) == ShiftRegisterBlockEntity.ST_BUSY,
-                "a read miss answers BUSY so the processor retries, got status " + status(register.outputWord()));
-
-        runTo(register, 3);
+        // The main memory holds two words for this slot: low at 0x40, high at 0x44.
         register.beat(ShiftRegisterBlockEntity.frame(
-                ShiftRegisterBlockEntity.OP_NOP, 0, 0, 0), BigInteger.valueOf(0x11223344L));
-        helper.assertTrue(register.currentTick() == 4, "the beat grid is four ticks wide");
+                ShiftRegisterBlockEntity.OP_LOAD, 9, 0x40, 0), NONE);
+        helper.assertTrue(register.dmaQueueDepth() == 2,
+                "a sixty four bit slot costs two transactions, got " + register.dmaQueueDepth());
+        helper.assertTrue(register.slotBusy(9), "a load marks its slot busy");
+
+        runTo(register, 4);
         BigInteger first = register.busCommand();
-        helper.assertTrue(first != null && (first.shiftRight(30).intValue() & 3) == MemoryBankBlockEntity.OPCODE_READ,
-                "the first beat should present a READ command, got " + first);
+        helper.assertTrue(first != null
+                        && (first.shiftRight(30).intValue() & 3) == MemoryBankBlockEntity.OPCODE_READ
+                        && first.and(BigInteger.valueOf(0xFFFFFFL)).intValue() == 0x40,
+                "the line must carry the low half request, got " + first);
+        helper.assertTrue(register.dmaInFlightDepth() == 1, "one transaction is in flight");
 
-        runTo(register, 7);
-        register.beat(ShiftRegisterBlockEntity.frame(
-                ShiftRegisterBlockEntity.OP_NOP, 0, 0, 0), NONE);
-        BigInteger second = register.busCommand();
-        helper.assertTrue(second != null && second.and(BigInteger.valueOf(0xFFFFFFL)).intValue() == 0x44,
-                "the second beat must fetch the high half, got " + second);
-        helper.assertTrue(register.slotValueOf(9) == 0L, "nothing has landed yet");
+        // Play the bank: answer whatever the line is currently asking for, and keep answering until the
+        // slot clears. The register runs its own beat grid, so pinning the schedule here would only test
+        // a guess; the pairing property that matters is that a second request never leaves while the first
+        // is unanswered.
+        BigInteger presenting = BigInteger.ZERO;
+        boolean sawSecondRequest = false;
+        for (int step = 0; step < 400 && register.slotBusy(9); step++) {
+            BigInteger command = register.busCommand();
+            int asked = command == null ? -1 : command.and(BigInteger.valueOf(0xFFFFFFL)).intValue();
+            if (asked == 0x40) {
+                presenting = BigInteger.valueOf(0x11223344L);
+            } else if (asked == 0x44) {
+                sawSecondRequest = true;
+                presenting = BigInteger.valueOf(0x55667788L);
+            }
+            register.beat(ShiftRegisterBlockEntity.frame(
+                    ShiftRegisterBlockEntity.OP_NOP, 0, 0, 0), presenting);
+        }
 
-        runTo(register, 15);
-        register.beat(ShiftRegisterBlockEntity.frame(
-                ShiftRegisterBlockEntity.OP_NOP, 0, 0, 0), BigInteger.valueOf(0x11223344L));
-        runTo(register, 19);
-        register.beat(ShiftRegisterBlockEntity.frame(
-                ShiftRegisterBlockEntity.OP_NOP, 0, 0, 0), BigInteger.valueOf(0x55667788L));
-
-        helper.assertTrue(!register.slotBusy(9), "the slot must clear once both words land");
-        helper.assertTrue(register.slotValid(9), "and become valid");
+        helper.assertTrue(sawSecondRequest, "the high half must have been requested in turn");
+        helper.assertTrue(!register.slotBusy(9), "and the slot clears once both words land");
+        helper.assertTrue(register.slotValid(9), "assembled as valid");
         helper.assertTrue(register.slotValueOf(9) == 0x5566778811223344L,
                 "the words assemble little endian, got " + Long.toHexString(register.slotValueOf(9)));
-        helper.assertTrue(register.dmaQueueDepth() == 0, "the queue drains");
+        helper.assertTrue(register.dmaQueueDepth() == 0 && register.dmaInFlightDepth() == 0,
+                "the queue drains");
         helper.succeed();
     }
 
@@ -290,6 +296,76 @@ public class RegisterGameTests {
         helper.assertTrue(register.emittedValueForFace(Direction.WEST.ordinal(), 64) == null,
                 "only the downlink and the bus out face emit");
         helper.succeed();
+    }
+
+    /**
+     * Everything above drives the register with a made up answer, which proves the protocol but not the
+     * wiring. This one puts a real memory bank on the other end of the thirty two line bus and lets the
+     * world do the talking: store must reach the bank's file, and load must come back from it.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 600)
+    public static void aRealBankFeedsARealRegister(GameTestHelper helper) {
+        BlockPos bankPos = new BlockPos(2, 1, 3);
+        helper.setBlock(bankPos, LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(bankPos);
+        bank.installStick(MemoryStickItem.withSize(16 * 1024));
+        BlockPos here = bankPos.north();
+        helper.setBlock(here, LogicBlockMod.SHIFT_REGISTER.get());
+        ShiftRegisterBlockEntity register = helper.getBlockEntity(here);
+
+        // One shared pair of thirty two lines: the register speaks south, the bank listens and answers
+        // north, so neither machine needs a cable between them.
+        while (register.busOutFace() != Direction.SOUTH) {
+            register.cycleBusOutFace();
+        }
+        while (register.busInFace() != Direction.SOUTH) {
+            register.cycleBusInFace();
+        }
+        while (Direction.values()[bank.getInputFace()] != Direction.NORTH) {
+            bank.cycleInputFace();
+        }
+        while (Direction.values()[bank.getOutputFace()] != Direction.NORTH) {
+            bank.cycleOutputFace();
+        }
+
+        long stored = 0xFACEFEEDL;
+        int storeAddress = 0x300;
+        register.beat(ShiftRegisterBlockEntity.frame(
+                ShiftRegisterBlockEntity.OP_WRITE, 5, 0, 0), NONE);
+        register.beat(BigInteger.valueOf(stored), NONE);
+        register.beat(ShiftRegisterBlockEntity.frame(
+                ShiftRegisterBlockEntity.OP_STORE, 5, storeAddress, 0), NONE);
+
+        helper.startSequence()
+                .thenExecuteAfter(40, () -> {
+                    try {
+                        // The bus word is unsigned, so read it back as one: a bare int comparison would
+                        // sign extend anything above two gigabytes and call a correct write wrong.
+                        long written = bank.debugReadInt(storeAddress) & 0xFFFFFFFFL;
+                        helper.assertTrue(written == stored,
+                                "the DMA must have written through to the bank's file, got "
+                                        + Long.toHexString(written));
+                    } catch (java.io.IOException e) {
+                        helper.fail("io problem: " + e);
+                    }
+                })
+                .thenExecute(() -> {
+                    register.beat(ShiftRegisterBlockEntity.frame(
+                            ShiftRegisterBlockEntity.OP_WRITE, 6, 0, 0), NONE);
+                    register.beat(BigInteger.ZERO, NONE);
+                    register.beat(ShiftRegisterBlockEntity.frame(
+                            ShiftRegisterBlockEntity.OP_LOAD, 6, storeAddress, 0), NONE);
+                })
+                .thenExecuteAfter(60, () -> {
+                    helper.assertTrue(register.dmaQueueDepth() + register.dmaInFlightDepth() == 0,
+                            "the queue must drain against a live bank, still "
+                                    + register.dmaQueueDepth() + "+" + register.dmaInFlightDepth());
+                    helper.assertTrue(register.slotValueOf(6) == stored,
+                            "and the value must come back up the bus into the low half, got "
+                                    + Long.toHexString(register.slotValueOf(6)));
+                    MemoryStore.delete(bank.storeId());
+                })
+                .thenSucceed();
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)

@@ -45,6 +45,8 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
     public static final int MEMORY_BITS = 32;
     public static final int DMA_TICKS = 4; // one 32-bit transaction every four ticks
     public static final int READ_TICKS = 2;
+    /** Extra beats a read waits past the bank's own latency before the answer is taken. */
+    public static final int LOAD_SETTLE_BEATS = 2;
     public static final int WRITE_TICKS = 2;
     public static final int SHIFT_TICKS = 1;
     public static final int RESPONSE_LIMIT = 8;
@@ -293,14 +295,24 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
         if (pendingStoreData != NO_STORE) {
             memoryWord = MemoryBankBlockEntity.dataWord((int) pendingStoreData);
             pendingStoreData = NO_STORE;
+        } else if (!dmaInFlight.isEmpty()) {
+            // One transaction at a time. The bank runs on its own five hertz clock, so the answer to a
+            // read can land a beat or two after the command; issuing the next request while one is still
+            // outstanding would pair an answer with the wrong half of a slot.
+            strobe ^= 1;
+            memoryWord = MemoryBankBlockEntity.command(
+                    MemoryBankBlockEntity.OPCODE_NOP, 0, true, strobe);
         } else if (!dmaQueue.isEmpty()) {
             Dma next = dmaQueue.pollFirst();
             strobe ^= 1;
             if (next.load()) {
                 memoryWord = MemoryBankBlockEntity.command(
                         MemoryBankBlockEntity.OPCODE_READ, next.address(), true, strobe);
+                // The bank needs a cycle to accept the read and then its own read latency, all measured in
+                // its three tick cycles, so the answer is claimed a couple of beats later than a bare
+                // latency count would suggest.
                 dmaInFlight.add(new Dma(next.slot(), next.address(), true, next.half(), 0L,
-                        dmaBeat + MemoryBankBlockEntity.READ_LATENCY_CYCLES - 1));
+                        dmaBeat + MemoryBankBlockEntity.READ_LATENCY_CYCLES + LOAD_SETTLE_BEATS));
             } else {
                 memoryWord = MemoryBankBlockEntity.command(
                         MemoryBankBlockEntity.OPCODE_WRITE, next.address(), true, strobe);
