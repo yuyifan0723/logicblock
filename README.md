@@ -359,6 +359,15 @@ out must leave its epoch and value untouched, while the same call in loaded grou
 carry the neighbouring chip's value. Without the second half the first would pass even if the guard always
 refused to work.
 
+## Asset gates
+
+Two gates keep the shipped resources honest, in addition to the behaviour tests. Every registered block and
+item must have a name in both language files, and the files must carry the same key set; and every block
+must have a blockstate whose model references all resolve, with every item pointing at a model that exists.
+Both read the mod's own resources off the class path, since the server resource manager only assembles data
+packs and would report an empty set as success. The model gate was checked by deliberately pointing one
+blockstate at a file that does not exist and confirming it goes red by name.
+
 ## Build
 
 ```
