@@ -176,6 +176,27 @@ the middle of a character, draws a hollow box so a broken encoding is visible ra
 The bus never sees any of it: the numbers that made realtime rendering impractical simply stop
 mattering once the picture lives in storage.
 
+### What a display may read
+
+Opening an output controller's panel walks its wide bus and lists what is there. The list is the
+contract: `ResourceSource` is either an address range of a live store, or one page of a disk, and those
+are the only two shapes a display can bind. A range carries the device identifier and a byte order
+because that is a property of whoever wrote the data, and a panel reading little endian bytes that a
+cluster packed big endian produces something that looks almost right.
+
+A disk is never a loading point. The rack copies the page it is showing into the register or bank on
+its ship face, either once or on a paced pump that steps through the clip and wraps at the end, and the
+wall reads that live store afterwards. This is the same arrangement a real machine uses: disk to memory
+to video memory to panel. A drive that is read once a frame would be slow, would wear out, and would
+be asked to behave like RAM, which it is not.
+
+`MediaFormat` decides what the bound region is. Our own streams say so in a twenty byte header, which
+also carries the wall size, the frame count and the frame stride, so video plays back without anybody
+typing a width into a panel. Hand written data falls back to two one line heuristics: mostly printable
+bytes are text, otherwise anything with enough non zero bytes is a picture, otherwise it is blank. The
+detected kind is shown in the picker, and the frame index only advances for a stream that declared more
+than one frame.
+
 ## Preset recognition
 
 `CircuitSignature` reduces a design to its truth table, with input and output ports ordered by name,
