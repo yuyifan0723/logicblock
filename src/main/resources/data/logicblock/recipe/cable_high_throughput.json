@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "L": {
+      "item": "logicblock:cable_lossless_32"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "pattern": [
+    "LGL",
+    "CRC",
+    "LGL"
+  ],
+  "result": {
+    "count": 8,
+    "id": "logicblock:cable_high_throughput"
+  }
+}

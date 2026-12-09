@@ -1,0 +1,36 @@
+{
+  "type": "logicblock:grade_transfer",
+  "ingredients": [
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "tag": "logicblock:storage_units"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "tag": "logicblock:storage_units"
+    },
+    {
+      "item": "logicblock:logic_circuit"
+    },
+    {
+      "tag": "logicblock:storage_units"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "tag": "logicblock:storage_units"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:solid_state_disk"
+  }
+}

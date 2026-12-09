@@ -1,0 +1,36 @@
+{
+  "type": "logicblock:grade_transfer",
+  "ingredients": [
+    {
+      "tag": "logicblock:flash_cells"
+    },
+    {
+      "tag": "logicblock:flash_cells"
+    },
+    {
+      "tag": "logicblock:flash_cells"
+    },
+    {
+      "tag": "logicblock:flash_cells"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "tag": "logicblock:flash_cells"
+    },
+    {
+      "tag": "logicblock:flash_cells"
+    },
+    {
+      "tag": "logicblock:flash_cells"
+    },
+    {
+      "tag": "logicblock:flash_cells"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:storage_unit"
+  }
+}

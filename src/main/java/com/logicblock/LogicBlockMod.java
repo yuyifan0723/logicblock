@@ -43,6 +43,10 @@ public class LogicBlockMod {
             PeriodRecipe.Serializer> PERIOD_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("period",
             PeriodRecipe.Serializer::new);
 
+    public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>,
+            GradeRecipe.Serializer> GRADE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("grade_transfer",
+            GradeRecipe.Serializer::new);
+
     public static final DeferredBlock<CircuitBlock> CIRCUIT_BLOCK = BLOCKS.register("circuit_block",
             () -> new CircuitBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_GRAY)
@@ -191,6 +195,15 @@ public class LogicBlockMod {
     public static final DeferredHolder<MenuType<?>, MenuType<MemoryBankMenu>> MEMORY_BANK_MENU =
             MENUS.register("memory_bank", () -> IMenuTypeExtension.create(MemoryBankMenu::new));
 
+    public static final DeferredItem<FlashCellItem> FLASH_CELL = ITEMS.register("flash_cell",
+            () -> new FlashCellItem(new Item.Properties().stacksTo(64)));
+
+    public static final DeferredItem<StorageUnitItem> STORAGE_UNIT = ITEMS.register("storage_unit",
+            () -> new StorageUnitItem(new Item.Properties().stacksTo(64)));
+
+    public static final DeferredItem<SolidStateDiskItem> SOLID_STATE_DISK = ITEMS.register("solid_state_disk",
+            () -> new SolidStateDiskItem(new Item.Properties().stacksTo(1)));
+
     public static final DeferredItem<CrystalItem> CRYSTAL_BLANK = ITEMS.register("crystal_blank",
             () -> new CrystalItem(new Item.Properties().stacksTo(16)));
 
@@ -231,6 +244,11 @@ public class LogicBlockMod {
                         output.accept(CERAMIC_CAPACITOR.get());
                         output.accept(MEMORY_DIE.get());
                         output.accept(MEMORY_STICK.get());
+                        for (FlashGrade grade : FlashGrade.values()) {
+                            output.accept(FlashCellItem.withGrade(grade));
+                            output.accept(StorageUnitItem.withGrade(grade));
+                        }
+                        output.accept(SolidStateDiskItem.create(FlashGrade.MLC, 64 * 1024));
                         for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
                             output.accept(item.get());
                         }

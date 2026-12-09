@@ -16,7 +16,8 @@ public enum CableType {
     LOSSLESS_2(2, false, false, 2),
     LOSSLESS_4(4, false, false, 3),
     LOSSLESS_8(8, false, false, 4),
-    LOSSLESS_32(32, false, false, 5);
+    LOSSLESS_32(32, false, false, 5),
+    HIGH_THROUGHPUT(128, false, false, 3, "cable_high_throughput");
 
     public final int bits;
     public final boolean lossy;
@@ -24,12 +25,19 @@ public enum CableType {
     public final boolean freeRouting;
     /** Bus colour used for the block tint and the palette. */
     public final int colorIndex;
+    private final String itemName;
 
     CableType(int bits, boolean lossy, boolean freeRouting, int colorIndex) {
+        this(bits, lossy, freeRouting, colorIndex,
+                "cable_" + (lossy ? "lossy_" : "lossless_") + bits);
+    }
+
+    CableType(int bits, boolean lossy, boolean freeRouting, int colorIndex, String itemName) {
         this.bits = bits;
         this.lossy = lossy;
         this.freeRouting = freeRouting;
         this.colorIndex = colorIndex;
+        this.itemName = itemName;
     }
 
     public boolean isBendable() {
@@ -41,7 +49,7 @@ public enum CableType {
     }
 
     public String itemName() {
-        return "cable_" + (lossy ? "lossy_" : "lossless_") + bits;
+        return itemName;
     }
 
     public int maxLaneValue() {

@@ -1,0 +1,282 @@
+package com.logicblock;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+import net.neoforged.fml.loading.FMLPaths;
+
+/**
+ * Disk image on disk: a superblock, a cluster FAT, one directory page and the data pages.
+ * Only pages that were actually written occupy space, so a 4 MB disk full of zeros costs
+ * almost nothing on the real drive.
+ */
+public final class DiskStore implements AutoCloseable {
+    public static final int PAGE_SIZE = 1024;
+    public static final int SUPERBLOCK_PAGE = 0;
+    public static final int FAT_PAGE = 1;
+    public static final int DIRECTORY_PAGE = 2;
+    public static final int FIRST_DATA_PAGE = 3;
+    public static final int MAX_ENTRIES = 40;
+    private static final String MAGIC = "LBDISK1";
+
+    private final Path file;
+    private final int pageCount;
+
+    private DiskStore(Path file, int pageCount) {
+        this.file = file;
+        this.pageCount = pageCount;
+    }
+
+    public static Path directory() {
+        return FMLPaths.GAMEDIR.get().resolve("config").resolve("logicblock").resolve("disk");
+    }
+
+    public static DiskStore open(UUID id, int sizeBytes) throws IOException {
+        Files.createDirectories(directory());
+        int pages = Math.max(FIRST_DATA_PAGE + 1, (sizeBytes + PAGE_SIZE - 1) / PAGE_SIZE);
+        return new DiskStore(directory().resolve(id + ".bin"), pages);
+    }
+
+    public int pageCount() {
+        return pageCount;
+    }
+
+    public int clusterCount() {
+        return Math.max(0, pageCount - FIRST_DATA_PAGE);
+    }
+
+    public Path file() {
+        return file;
+    }
+
+    public void format() throws IOException {
+        byte[] superblock = new byte[PAGE_SIZE];
+        ByteBuffer buffer = ByteBuffer.wrap(superblock);
+        buffer.put(MAGIC.getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(PAGE_SIZE);
+        buffer.putInt(pageCount);
+        buffer.putInt(clusterCount());
+        writePage(SUPERBLOCK_PAGE, superblock);
+
+        writePage(FAT_PAGE, new byte[PAGE_SIZE]);
+        writePage(DIRECTORY_PAGE, new byte[PAGE_SIZE]);
+    }
+
+    public boolean isFormatted() {
+        try {
+            byte[] page = readPage(SUPERBLOCK_PAGE);
+            return new String(page, 0, MAGIC.length(), StandardCharsets.US_ASCII).equals(MAGIC);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    public byte[] readPage(int page) throws IOException {
+        byte[] data = new byte[PAGE_SIZE];
+        if (!Files.exists(file)) {
+            return data;
+        }
+        try (FileChannel channel = FileChannel.open(file, java.nio.file.StandardOpenOption.READ)) {
+            long offset = (long) page * PAGE_SIZE;
+            if (channel.size() <= offset) {
+                return data;
+            }
+            int read = 0;
+            while (read < PAGE_SIZE) {
+                int count = channel.read(ByteBuffer.wrap(data, read, PAGE_SIZE - read), offset + read);
+                if (count <= 0) {
+                    break;
+                }
+                read += count;
+            }
+        }
+        return data;
+    }
+
+    public void writePage(int page, byte[] data) throws IOException {
+        if (page < 0 || page >= pageCount) {
+            throw new IOException("page " + page + " is outside the disk");
+        }
+        try (FileChannel channel = FileChannel.open(file,
+                java.nio.file.StandardOpenOption.WRITE, java.nio.file.StandardOpenOption.CREATE)) {
+            ByteBuffer buffer = ByteBuffer.wrap(data, 0, Math.min(PAGE_SIZE, data.length));
+            long written = 0;
+            while (buffer.hasRemaining()) {
+                written += channel.write(buffer, (long) page * PAGE_SIZE + written);
+            }
+        }
+    }
+
+    private int readFat(int cluster) throws IOException {
+        byte[] page = readPage(FAT_PAGE);
+        return ByteBuffer.wrap(page, cluster * 4, 4).getInt();
+    }
+
+    private void writeFat(int cluster, int value) throws IOException {
+        byte[] page = readPage(FAT_PAGE);
+        ByteBuffer.wrap(page, cluster * 4, 4).putInt(value);
+        writePage(FAT_PAGE, page);
+    }
+
+    /** Cluster 0 doubles as the "free" marker in the FAT, so allocation starts at 1. */
+    private int allocateCluster() throws IOException {
+        for (int cluster = 1; cluster < clusterCount(); cluster++) {
+            if (readFat(cluster) == 0) {
+                writeFat(cluster, -1);
+                return cluster;
+            }
+        }
+        return -1;
+    }
+
+    public List<String> listFiles() throws IOException {
+        List<String> names = new ArrayList<>();
+        byte[] page = readPage(DIRECTORY_PAGE);
+        for (int entry = 0; entry < MAX_ENTRIES; entry++) {
+            int offset = entry * 24;
+            String name = new String(page, offset, 16, StandardCharsets.UTF_8).trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            int size = ByteBuffer.wrap(page, offset + 20, 4).getInt();
+            names.add(name + " (" + size + " B)");
+        }
+        return names;
+    }
+
+    private int findEntry(String name) throws IOException {
+        byte[] page = readPage(DIRECTORY_PAGE);
+        for (int entry = 0; entry < MAX_ENTRIES; entry++) {
+            int offset = entry * 24;
+            String existing = new String(page, offset, 16, StandardCharsets.UTF_8).trim();
+            if (existing.equals(name)) {
+                return entry;
+            }
+        }
+        return -1;
+    }
+
+    public void writeFile(String name, byte[] data) throws IOException {
+        if (!isFormatted()) {
+            throw new IOException("disk is not formatted");
+        }
+        byte[] page = readPage(DIRECTORY_PAGE);
+        int entry = findEntry(name);
+        if (entry < 0) {
+            for (int candidate = 0; candidate < MAX_ENTRIES; candidate++) {
+                String existing = new String(page, candidate * 24, 16, StandardCharsets.UTF_8).trim();
+                if (existing.isEmpty()) {
+                    entry = candidate;
+                    break;
+                }
+            }
+        }
+        if (entry < 0) {
+            throw new IOException("directory is full");
+        }
+
+        int offset = entry * 24;
+        byte[] nameBytes = new byte[16];
+        byte[] raw = name.getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(raw, 0, nameBytes, 0, Math.min(16, raw.length));
+        for (int i = 0; i < 16; i++) {
+            page[offset + i] = nameBytes[i];
+        }
+
+        int needed = (data.length + PAGE_SIZE - 1) / PAGE_SIZE;
+        int previous = -1;
+        int start = ByteBuffer.wrap(page, offset + 16, 4).getInt();
+        if (start > 0) {
+            truncateChain(start);
+        }
+        for (int i = 0; i < needed; i++) {
+            int cluster = allocateCluster();
+            if (cluster < 0) {
+                throw new IOException("disk is full");
+            }
+            if (previous < 0) {
+                ByteBuffer.wrap(page, offset + 16, 4).putInt(cluster);
+            } else {
+                writeFat(previous, cluster);
+            }
+            previous = cluster;
+            byte[] chunk = new byte[PAGE_SIZE];
+            int length = Math.min(PAGE_SIZE, data.length - i * PAGE_SIZE);
+            System.arraycopy(data, i * PAGE_SIZE, chunk, 0, length);
+            writePage(FIRST_DATA_PAGE + cluster, chunk);
+        }
+        ByteBuffer.wrap(page, offset + 20, 4).putInt(data.length);
+        writePage(DIRECTORY_PAGE, page);
+    }
+
+    private void truncateChain(int startCluster) throws IOException {
+        int cluster = startCluster;
+        while (cluster > 0) {
+            int next = readFat(cluster);
+            writeFat(cluster, 0);
+            cluster = next;
+        }
+    }
+
+    public byte[] readFile(String name) throws IOException {
+        byte[] page = readPage(DIRECTORY_PAGE);
+        int entry = findEntry(name);
+        if (entry < 0) {
+            return null;
+        }
+        int offset = entry * 24;
+        int cluster = ByteBuffer.wrap(page, offset + 16, 4).getInt();
+        int size = ByteBuffer.wrap(page, offset + 20, 4).getInt();
+        List<byte[]> chunks = new ArrayList<>();
+        int collected = 0;
+        while (cluster > 0 && collected < size) {
+            byte[] chunk = readPage(FIRST_DATA_PAGE + cluster);
+            int take = Math.min(PAGE_SIZE, size - collected);
+            byte[] trimmed = new byte[take];
+            System.arraycopy(chunk, 0, trimmed, 0, take);
+            chunks.add(trimmed);
+            collected += take;
+            cluster = readFat(cluster);
+        }
+        byte[] result = new byte[collected];
+        int cursor = 0;
+        for (byte[] chunk : chunks) {
+            System.arraycopy(chunk, 0, result, cursor, chunk.length);
+            cursor += chunk.length;
+        }
+        return result;
+    }
+
+    /** Reads a page through the disk's damage table, applying the wear model. */
+    public byte[] readPageDamaged(int page, Map<Integer, Integer> damage, Random random) throws IOException {
+        byte[] stored = readPage(page);
+        int level = damage.getOrDefault(page, 0);
+        if (level <= 0) {
+            return stored;
+        }
+        byte[] result = new byte[stored.length];
+        for (int i = 0; i < stored.length; i++) {
+            result[i] = (byte) DiskWear.readWithDamage(stored[i] & 0xFF, level, random);
+        }
+        return result;
+    }
+
+    public long bytesOnDisk() throws IOException {
+        return Files.exists(file) ? Files.size(file) : 0L;
+    }
+
+    @Override
+    public void close() {
+        // Pages are written straight through, so there is nothing buffered to flush.
+    }
+}

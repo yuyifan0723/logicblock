@@ -1,0 +1,33 @@
+{
+  "type": "logicblock:grade_transfer",
+  "ingredients": [
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "minecraft:repeater"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "logicblock:cable_lossless_8"
+    },
+    {
+      "item": "logicblock:logic_circuit"
+    },
+    {
+      "item": "logicblock:cable_lossless_8"
+    }
+  ],
+  "result": {
+    "count": 8,
+    "id": "logicblock:flash_cell"
+  }
+}

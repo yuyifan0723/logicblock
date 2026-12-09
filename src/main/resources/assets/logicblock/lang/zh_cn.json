@@ -139,9 +139,20 @@
   "gui.logicblock.bank_input": "进线：%s",
   "gui.logicblock.bank_output": "出线：%s",
   "gui.logicblock.bank_eject": "弹出",
-  "gui.logicblock.bank_hint": "控制字：0 CPU 时钟，1 内存时钟，2-3 内存条，4-13 行，14-22 列，23-25 扇区，26-28 位，29 数据，30 使能，31 写",
+  "gui.logicblock.bank_hint": "复用总线：31-30 操作码（空/读/写/刷新），25 空闲频闪，24 使能，23-0 字节地址（16MB，高 2 位选内存条）",
   "message.logicblock.stick_installed": "已安装内存条（%s KB），内存集现为 %s KB",
   "message.logicblock.bank_capacity": "内存集容量为 %s KB",
   "advancement.logicblock.memory.title": "地址总线",
-  "advancement.logicblock.memory.description": "放置一个内存集"
+  "advancement.logicblock.memory.description": "放置一个内存集",
+  "item.logicblock.flash_cell": "%s闪存颗粒",
+  "item.logicblock.storage_unit": "%s存储单元",
+  "item.logicblock.solid_state_disk": "固态磁盘（%s，%s MB）",
+  "item.logicblock.cable_high_throughput": "高通量线缆",
+  "tooltip.logicblock.flash_endurance": "擦写 %s 次后开始出现页损坏",
+  "tooltip.logicblock.storage_unit": "由 8 枚 %s 颗粒组成；不同等级不可混用",
+  "tooltip.logicblock.disk_formatted": "已格式化，已擦写 %s 次",
+  "tooltip.logicblock.disk_unformatted": "尚未格式化，已擦写 %s 次",
+  "tooltip.logicblock.disk_damaged": "%s 个页已损坏",
+  "tooltip.logicblock.high_throughput": "无损耗的 128 位数据总线，用于大数据量传输",
+  "gui.logicblock.bank_timing": "写事务在下一个周期提交数据，读事务在第 4 个周期返回，最快 5 赫兹，空闲发 NOP"
 }

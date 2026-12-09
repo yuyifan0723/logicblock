@@ -85,6 +85,8 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.EJECT_STICK));
 
         graphics.drawString(font, Component.translatable("gui.logicblock.bank_hint"),
+                x + 8, y + HEIGHT - 22, EditorUi.TEXT_FAINT, false);
+        graphics.drawString(font, Component.translatable("gui.logicblock.bank_timing"),
                 x + 8, y + HEIGHT - 12, EditorUi.TEXT_FAINT, false);
     }
 

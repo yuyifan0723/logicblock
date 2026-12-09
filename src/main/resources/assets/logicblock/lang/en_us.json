@@ -139,9 +139,20 @@
   "gui.logicblock.bank_input": "in: %s",
   "gui.logicblock.bank_output": "out: %s",
   "gui.logicblock.bank_eject": "eject",
-  "gui.logicblock.bank_hint": "Word: 0 cpu clk, 1 mem clk, 2-3 stick, 4-13 row, 14-22 col, 23-25 sector, 26-28 bit, 29 data, 30 enable, 31 write",
+  "gui.logicblock.bank_hint": "Bus: 31-30 op (NOP/RD/WR/REF), 25 idle strobe, 24 enable, 23-0 byte addr (16 MB, top 2 bits pick the stick)",
   "message.logicblock.stick_installed": "Stick installed (%s KB), bank now %s KB",
   "message.logicblock.bank_capacity": "Bank capacity is now %s KB",
   "advancement.logicblock.memory.title": "Address Lines",
-  "advancement.logicblock.memory.description": "Place a memory bank"
+  "advancement.logicblock.memory.description": "Place a memory bank",
+  "item.logicblock.flash_cell": "%s Flash Cell",
+  "item.logicblock.storage_unit": "%s Storage Unit",
+  "item.logicblock.solid_state_disk": "Solid State Disk (%s, %s MB)",
+  "item.logicblock.cable_high_throughput": "High Throughput Cable",
+  "tooltip.logicblock.flash_endurance": "%s erase cycles before pages start to decay",
+  "tooltip.logicblock.storage_unit": "Eight %s cells; do not mix grades in one unit",
+  "tooltip.logicblock.disk_formatted": "Formatted, %s erase cycles used",
+  "tooltip.logicblock.disk_unformatted": "Not formatted yet, %s erase cycles used",
+  "tooltip.logicblock.disk_damaged": "%s pages damaged",
+  "tooltip.logicblock.high_throughput": "Lossless 128-bit data bus, used for bulk transfers",
+  "gui.logicblock.bank_timing": "a write commits its data on the next cycle, a read returns on the fourth, max 5 Hz, NOP when idle"
 }

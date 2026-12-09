@@ -11,7 +11,6 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -23,16 +22,30 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Memory bank: holds up to four RAM sticks and answers a 32-bit control word.
+ * Memory bank on a 32-bit multiplexed bus.
  *
- * Word layout: 0 cpu clock, 1 memory clock, 2-3 stick select, 4-13 row, 14-22 column,
- * 23-25 sector, 26-28 bit index, 29 write data, 30 enable, 31 write command.
- * Contents live in a file so a 64 KB bank never touches the Java heap, and only pages that
- * were actually written occupy disk.
+ * Word layout: 31-30 opcode (0 NOP, 1 READ, 2 WRITE, 3 REFRESH), 25 idle strobe, 24 enable,
+ * 23-0 byte address in a 16 MB space. The top two address bits pick one of four sticks, so a
+ * stick tops out at four megabytes.
+ *
+ * Every change of the input word is one bus cycle. A write commits on the following cycle,
+ * whose word is the pure 32-bit payload, so the transaction is armed while the bank is enabled
+ * and the data phase keeps all thirty-two bits. A read returns three cycles later, i.e. on the
+ * fourth cycle. The bank releases its output when the enable bit is low and no more than five
+ * cycles per second are accepted, so read and write timing is fixed and pipelined. Contents
+ * live in a file, never on the heap.
  */
 public class MemoryBankBlockEntity extends BlockEntity {
     public static final int MAX_STICKS = 4;
-    public static final int MIN_TICKS_BETWEEN_OPERATIONS = 4; // five operations per second
+    public static final int MAX_ADDRESS_SPACE = 16 * 1024 * 1024;
+    public static final int MAX_STICK_BYTES = 4 * 1024 * 1024;
+    public static final int MIN_TICKS_BETWEEN_CYCLES = 4; // five hertz
+    public static final int READ_LATENCY_CYCLES = 4;
+
+    public static final int OPCODE_NOP = 0;
+    public static final int OPCODE_READ = 1;
+    public static final int OPCODE_WRITE = 2;
+    public static final int OPCODE_REFRESH = 3;
 
     private final List<ItemStack> sticks = new ArrayList<>();
     private UUID storeId = UUID.randomUUID();
@@ -41,13 +54,21 @@ public class MemoryBankBlockEntity extends BlockEntity {
     private int inputFace = Direction.WEST.ordinal();
     private int outputFace = Direction.EAST.ordinal();
     private BigInteger outputWord = BigInteger.ZERO;
-    private boolean lastMemoryClock;
+    private BigInteger lastWord = BigInteger.ZERO;
     private int cooldown;
     private int operations;
+    private int refreshes;
     private int lastAddress = -1;
+    private int pendingWriteAddress = -1;
+    private int readCountdown;
+    private int readAddress;
 
     public MemoryBankBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.MEMORY_BANK_ENTITY.get(), pos, state);
+        installDefaultSticks();
+    }
+
+    private void installDefaultSticks() {
         sticks.add(MemoryStickItem.withSize(StorageSettings.stickSizeBytes()));
         sticks.add(MemoryStickItem.withSize(StorageSettings.stickSizeBytes()));
     }
@@ -63,63 +84,113 @@ public class MemoryBankBlockEntity extends BlockEntity {
         if (cooldown > 0) {
             cooldown--;
         }
-
         BigInteger word = readInputWord();
-        boolean clock = word.testBit(1);
-        boolean rising = clock && !lastMemoryClock;
-        lastMemoryClock = clock;
-
-        if (!rising) {
+        if (word.equals(lastWord)) {
+            // An unchanged bus word is an idle beat, not a cycle.
             return;
         }
-        tryOperate(word);
-    }
-
-    /** Rate limit: at most one operation every four ticks, i.e. five operations per second. */
-    void tryOperate(BigInteger word) {
-        if (cooldown > 0 || capacityBytes() == 0) {
+        if (cooldown > 0) {
+            // Faster than five hertz: the cycle is dropped so the pipeline never races.
             return;
         }
-        cooldown = MIN_TICKS_BETWEEN_OPERATIONS;
-        operate(word);
+        lastWord = word;
+        cooldown = MIN_TICKS_BETWEEN_CYCLES;
+        cycle(word);
     }
 
-    /** One memory operation for the given control word; split out so tests can drive it. */
-    void operate(BigInteger word) {
-        if (!word.testBit(30)) {
+    /** One bus cycle: the controller presented a new word. */
+    void cycle(BigInteger word) {
+        if (pendingWriteAddress >= 0) {
+            writeWord(pendingWriteAddress, word.and(BigInteger.valueOf(0xFFFFFFFFL)).intValue());
+            pendingWriteAddress = -1;
+            advanceRead();
+            publish();
+            return;
+        }
+        if (!word.testBit(24)) {
+            readCountdown = 0;
             outputWord = BigInteger.ZERO;
             publish();
             return;
         }
 
-        int stickIndex = field(word, 2, 2);
-        if (stickIndex >= sticks.size()) {
+        int opcode = word.shiftRight(30).intValue() & 0x3;
+        int address = word.and(BigInteger.valueOf(0xFFFFFFL)).intValue();
+        switch (opcode) {
+            case OPCODE_READ -> {
+                readCountdown = READ_LATENCY_CYCLES;
+                readAddress = address;
+                lastAddress = address;
+            }
+            case OPCODE_WRITE -> {
+                pendingWriteAddress = address;
+                lastAddress = address;
+            }
+            case OPCODE_REFRESH -> refreshes++;
+            default -> {
+                // NOP: the bus is idle.
+            }
+        }
+        advanceRead();
+        publish();
+    }
+
+    private void advanceRead() {
+        if (readCountdown <= 0) {
             return;
         }
+        readCountdown--;
+        if (readCountdown == 0) {
+            outputWord = BigInteger.valueOf(readWord(readAddress) & 0xFFFFFFFFL);
+            operations++;
+        }
+    }
 
-        int row = field(word, 4, 10);
-        int column = field(word, 14, 9);
-        int sector = field(word, 23, 3);
-        int bitIndex = field(word, 26, 3);
-        int stickSize = MemoryStickItem.getSizeBytes(sticks.get(stickIndex));
-        int byteAddress = ((row << 12) | (column << 3) | sector) % Math.max(1, stickSize);
-        int global = baseOf(stickIndex) + byteAddress;
-        lastAddress = global;
+    /** The top two address bits pick a stick, the low 22 address a byte inside it. */
+    private int globalAddress(int wordAddress) {
+        int stickSelect = (wordAddress >> 22) & 0x3;
+        int offset = wordAddress & 0x3FFFFF;
+        if (stickSelect >= sticks.size()) {
+            return -1;
+        }
+        int stickSize = Math.min(MAX_STICK_BYTES, MemoryStickItem.getSizeBytes(sticks.get(stickSelect)));
+        if (offset + 3 >= stickSize) {
+            return -1;
+        }
+        return baseOf(stickSelect) + offset;
+    }
 
+    private int readWord(int wordAddress) {
+        int address = globalAddress(wordAddress);
+        if (address < 0) {
+            return 0;
+        }
         try {
             MemoryStore memory = store();
-            if (word.testBit(31)) {
-                int current = memory.readByte(global);
-                int updated = word.testBit(29) ? (current | (1 << bitIndex)) : (current & ~(1 << bitIndex));
-                memory.writeByte(global, updated);
-                // Writes are rare (max five per second) and must survive a crash, so flush now.
-                memory.flush();
-            }
-            outputWord = BigInteger.valueOf(memory.readInt(global & ~3) & 0xFFFFFFFFL);
-            operations++;
-            publish();
+            return (memory.readByte(address) & 0xFF)
+                    | ((memory.readByte(address + 1) & 0xFF) << 8)
+                    | ((memory.readByte(address + 2) & 0xFF) << 16)
+                    | ((memory.readByte(address + 3) & 0xFF) << 24);
         } catch (IOException e) {
-            LogicBlockMod.LOGGER.warn("Memory bank at {} could not access its file", worldPosition, e);
+            LogicBlockMod.LOGGER.warn("Memory bank at {} could not read", worldPosition, e);
+            return 0;
+        }
+    }
+
+    private void writeWord(int wordAddress, int value) {
+        int address = globalAddress(wordAddress);
+        if (address < 0) {
+            return;
+        }
+        try {
+            MemoryStore memory = store();
+            for (int i = 0; i < 4; i++) {
+                memory.writeByte(address + i, (value >> (8 * i)) & 0xFF);
+            }
+            memory.flush();
+            operations++;
+        } catch (IOException e) {
+            LogicBlockMod.LOGGER.warn("Memory bank at {} could not write", worldPosition, e);
         }
     }
 
@@ -148,13 +219,9 @@ public class MemoryBankBlockEntity extends BlockEntity {
     private int baseOf(int stickIndex) {
         int base = 0;
         for (int i = 0; i < stickIndex; i++) {
-            base += MemoryStickItem.getSizeBytes(sticks.get(i));
+            base += Math.min(MAX_STICK_BYTES, MemoryStickItem.getSizeBytes(sticks.get(i)));
         }
         return base;
-    }
-
-    private static int field(BigInteger word, int start, int width) {
-        return word.shiftRight(start).and(BigInteger.ONE.shiftLeft(width).subtract(BigInteger.ONE)).intValue();
     }
 
     private MemoryStore store() throws IOException {
@@ -167,7 +234,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
     public int capacityBytes() {
         int total = 0;
         for (ItemStack stick : sticks) {
-            total += MemoryStickItem.getSizeBytes(stick);
+            total += Math.min(MAX_STICK_BYTES, MemoryStickItem.getSizeBytes(stick));
         }
         return total;
     }
@@ -178,6 +245,9 @@ public class MemoryBankBlockEntity extends BlockEntity {
 
     public boolean installStick(ItemStack stack) {
         if (!(stack.getItem() instanceof MemoryStickItem) || sticks.size() >= MAX_STICKS) {
+            return false;
+        }
+        if (MemoryStickItem.getSizeBytes(stack) > MAX_STICK_BYTES) {
             return false;
         }
         sticks.add(stack.copy());
@@ -250,6 +320,10 @@ public class MemoryBankBlockEntity extends BlockEntity {
         return operations;
     }
 
+    public int refreshCount() {
+        return refreshes;
+    }
+
     public int lastAddress() {
         return lastAddress;
     }
@@ -258,7 +332,24 @@ public class MemoryBankBlockEntity extends BlockEntity {
         return storeId;
     }
 
-    /** Test and inspection helper: writes without going through the bus. */
+    public boolean awaitingWriteData() {
+        return pendingWriteAddress >= 0;
+    }
+
+    /** Command word: opcode, enable, the idle strobe that marks a live cycle, and the address. */
+    public static BigInteger command(int opcode, int address, boolean enable, int strobe) {
+        long value = ((long) (opcode & 0x3) << 30)
+                | (address & 0xFFFFFFL)
+                | (enable ? 1L << 24 : 0L)
+                | ((strobe & 1L) << 25);
+        return BigInteger.valueOf(value & 0xFFFFFFFFL);
+    }
+
+    /** The data phase that follows a write command: pure 32-bit payload. */
+    public static BigInteger dataWord(int data) {
+        return BigInteger.valueOf(data & 0xFFFFFFFFL);
+    }
+
     public void debugWrite(int address, int value) throws IOException {
         MemoryStore memory = store();
         memory.writeInt(address, value);
@@ -284,6 +375,12 @@ public class MemoryBankBlockEntity extends BlockEntity {
         tag.putInt("OutputFace", outputFace);
         tag.putByteArray("Output", outputWord.toByteArray());
         tag.putInt("LastAddress", lastAddress);
+        tag.putInt("Operations", operations);
+        tag.putInt("Refreshes", refreshes);
+        tag.putInt("PendingWrite", pendingWriteAddress);
+        tag.putInt("ReadCountdown", readCountdown);
+        tag.putInt("ReadAddress", readAddress);
+        tag.putByteArray("LastWord", lastWord.toByteArray());
         ListTag stickList = new ListTag();
         for (ItemStack stick : sticks) {
             CompoundTag stickTag = new CompoundTag();
@@ -303,6 +400,13 @@ public class MemoryBankBlockEntity extends BlockEntity {
         inputFace = tag.getInt("InputFace");
         outputFace = tag.getInt("OutputFace");
         lastAddress = tag.getInt("LastAddress");
+        operations = tag.getInt("Operations");
+        refreshes = tag.getInt("Refreshes");
+        pendingWriteAddress = tag.contains("PendingWrite") ? tag.getInt("PendingWrite") : -1;
+        readCountdown = tag.getInt("ReadCountdown");
+        readAddress = tag.getInt("ReadAddress");
+        byte[] previous = tag.getByteArray("LastWord");
+        lastWord = previous.length == 0 ? BigInteger.ZERO : new BigInteger(previous);
         byte[] output = tag.getByteArray("Output");
         outputWord = output.length == 0 ? BigInteger.ZERO : new BigInteger(output);
         sticks.clear();
@@ -313,8 +417,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
             }
         }
         if (sticks.isEmpty()) {
-            sticks.add(MemoryStickItem.withSize(StorageSettings.stickSizeBytes()));
-            sticks.add(MemoryStickItem.withSize(StorageSettings.stickSizeBytes()));
+            installDefaultSticks();
         }
     }
 
