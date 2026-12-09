@@ -58,6 +58,8 @@ public class MemoryBankBlockEntity extends BlockEntity {
     private BigInteger lastWord = BigInteger.ZERO;
     private int cooldown;
     private final StorageClock clock = new StorageClock(MIN_TICKS_BETWEEN_CYCLES);
+    /** The gate design that decides what a bus word means; its label is all the client needs. */
+    private final MachineProgram.Slot program = new MachineProgram.Slot();
     private int viewOffset;
     private byte[] viewBytes = new byte[256];
     private int operations;
@@ -94,7 +96,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
         if (!clock.tick()) {
             return;
         }
-        BigInteger word = readInputWord();
+        BigInteger word = programmedWord(readInputWord());
         if (word.equals(lastWord)) {
             // An unchanged bus word is an idle beat, not a cycle.
             return;
@@ -315,6 +317,36 @@ public class MemoryBankBlockEntity extends BlockEntity {
         onConfigurationChanged();
     }
 
+    /**
+     * Burn a drawn design into the bank, taken from the chip in hand. Nothing is consumed: this is a
+     * configuration, the way a PLC is loaded, so the same chip can program several machines.
+     */
+    public boolean installProgram(ItemStack stack) {
+        if (!program.install(stack)) {
+            return false;
+        }
+        onConfigurationChanged();
+        return true;
+    }
+
+    public void clearProgram() {
+        program.clear();
+        lastWord = BigInteger.ZERO;
+        onConfigurationChanged();
+    }
+
+    public String programLabel() {
+        return program.label();
+    }
+
+    /**
+     * What the bank actually decodes. A program that emits fewer than thirty two bits narrows the
+     * command, which is the contract rather than a bug: the design decides what the word is.
+     */
+    BigInteger programmedWord(BigInteger raw) {
+        return program.apply(raw);
+    }
+
     public BigInteger outputWord() {
         return outputWord;
     }
@@ -479,6 +511,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
         tag.putInt("Refreshes", refreshes);
         tag.putInt("PendingWrite", pendingWriteAddress);
         tag.putInt("CycleNumber", cycleNumber);
+        program.save(tag);
         int[] pending = new int[outstandingReads * 2];
         for (int i = 0; i < outstandingReads; i++) {
             pending[i * 2] = readAddresses[i];
@@ -513,6 +546,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
         refreshes = tag.getInt("Refreshes");
         pendingWriteAddress = tag.contains("PendingWrite") ? tag.getInt("PendingWrite") : -1;
         cycleNumber = tag.getInt("CycleNumber");
+        program.load(tag);
         outstandingReads = 0;
         int[] pending = tag.getIntArray("PendingReads");
         for (int i = 0; i + 1 < pending.length && outstandingReads < READ_LATENCY_CYCLES; i += 2) {
@@ -545,7 +579,10 @@ public class MemoryBankBlockEntity extends BlockEntity {
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+        CompoundTag tag = saveWithoutMetadata(registries);
+        // A chunk sync carries what the program is called, not the schematic: that can be huge.
+        program.stripDesign(tag);
+        return tag;
     }
 
     @Nullable

@@ -18,6 +18,8 @@ public class MemoryBankMenu extends AbstractContainerMenu {
     public static final int CLOCK_FASTER = 51;
     public static final int CLOCK_PAUSE = 52;
     public static final int CLOCK_STEP = 53;
+    public static final int INSTALL_PROGRAM = 60;
+    public static final int CLEAR_PROGRAM = 61;
 
     private final BlockPos pos;
 
@@ -63,6 +65,13 @@ public class MemoryBankMenu extends AbstractContainerMenu {
             case CLOCK_FASTER -> bank.clock().changeDivider(-1);
             case CLOCK_PAUSE -> bank.clock().togglePaused();
             case CLOCK_STEP -> bank.clock().requestStep();
+            case INSTALL_PROGRAM -> {
+                // Taken from the hand rather than consumed: this is a configuration, not an ingredient.
+                if (!bank.installProgram(player.getMainHandItem())) {
+                    return false;
+                }
+            }
+            case CLEAR_PROGRAM -> bank.clearProgram();
             default -> {
                 if (id < OUTPUT_FACE_BASE) {
                     bank.cycleInputFace();

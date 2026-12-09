@@ -197,6 +197,26 @@ bytes are text, otherwise anything with enough non zero bytes is a picture, othe
 detected kind is shown in the picker, and the frame index only advances for a stream that declared more
 than one frame.
 
+## Programmed input and output semantics
+
+The rack and the memory bank take a drawn circuit as a word transform, which is what the design means by
+editing gate logic to define what a machine's inputs and outputs mean. Hold a chip and press the button:
+the design is burnt into the block, not consumed from the inventory, because this is a configuration
+rather than an ingredient, and yanking the chip back out of a slot must not silently change what a
+running bus means.
+
+The contract is positional. The incoming word fills the design's input ports in order, lowest port
+taking the low bits, and the output ports concatenate back the same way. A design that emits fewer bits
+than the machine's layout narrows what the machine sees, which is the point rather than a trap: the
+program decides what the word is. An unprogrammed machine reads its bus word directly, which is the
+documented default, so a rack with nothing in it still works as a page selector.
+
+On the rack that means bit zero can mean page two, or that a compute cluster drives a one hot page select
+decoded out of eight lines. On the bank the same hook sits in front of the command decode, so an operator
+can build whatever addressing they want without waiting for the layout to be widened in code. The design
+itself never travels to the client: a chunk sync carries the label, which is all the panel needs, and
+that keeps a hundred kilobyte schematic off the wire every time somebody places a cable.
+
 ## Preset recognition
 
 `CircuitSignature` reduces a design to its truth table, with input and output ports ordered by name,

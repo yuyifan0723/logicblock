@@ -338,5 +338,10 @@
   "gui.logicblock.rack_pump_on": "on",
   "gui.logicblock.rack_pump_off": "off",
   "gui.logicblock.rack_face": "face: %s",
-  "gui.logicblock.rack_rate": "every %s t"
+  "gui.logicblock.rack_rate": "every %s t",
+  "gui.logicblock.machine_program": "program: %s",
+  "gui.logicblock.machine_program_clear": "unload",
+  "gui.logicblock.machine_program_hint": "hold a chip",
+  "gui.logicblock.rack_in": "in %s",
+  "gui.logicblock.rack_out": "out %s"
 }

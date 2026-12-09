@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMenu> {
     private static final int WIDTH = HexView.width() + 20;
-    private static final int HEIGHT = 250;
+    private static final int HEIGHT = 272;
     private static final int HEX_TOP = 44;
 
     private final MemoryBankMenu menu;
@@ -65,7 +65,7 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
         HexView.draw(graphics, font, x + 10, y + HEX_TOP, window, base, hoverByte,
                 EditorUi.TEXT, EditorUi.TEXT_FAINT, EditorUi.WARN);
 
-        int rowY = y + HEIGHT - 74;
+        int rowY = y + HEIGHT - 96;
         int cx = x + 8;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 54, 16,
                 Component.translatable("gui.logicblock.bank_prev").getString(),
@@ -92,7 +92,7 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
         graphics.drawString(font, Component.translatable("gui.logicblock.clock_rate", clockDivider),
                 x + WIDTH - 112, rowY + 4, EditorUi.TEXT_DIM, false);
 
-        int faceY = y + HEIGHT - 54;
+        int faceY = y + HEIGHT - 76;
         EditorUi.button(graphics, font, hits, x + 8, faceY, 96, 16,
                 Component.translatable("gui.logicblock.bank_input",
                         faceName(bank == null ? 4 : bank.getInputFace())).getString(),
@@ -104,6 +104,18 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
         EditorUi.button(graphics, font, hits, x + WIDTH - 42, faceY, 34, 16,
                 Component.translatable("gui.logicblock.bank_eject").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.EJECT_STICK));
+
+        // The program is what makes this bus word mean something other than the raw command layout.
+        int progY = y + HEIGHT - 56;
+        EditorUi.button(graphics, font, hits, x + 8, progY, 154, 16,
+                Component.translatable("gui.logicblock.machine_program",
+                        bank == null ? "raw" : bank.programLabel()).getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.INSTALL_PROGRAM));
+        EditorUi.button(graphics, font, hits, x + 166, progY, 60, 16,
+                Component.translatable("gui.logicblock.machine_program_clear").getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.CLEAR_PROGRAM));
+        graphics.drawString(font, Component.translatable("gui.logicblock.machine_program_hint"),
+                x + 230, progY + 4, EditorUi.TEXT_FAINT, false);
 
         int stick = bank == null ? -1 : bank.stickAt(Math.max(0, hoverByte));
         graphics.drawString(font, Component.translatable("gui.logicblock.bank_last",

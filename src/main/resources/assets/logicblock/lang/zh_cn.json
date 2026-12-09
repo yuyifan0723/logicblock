@@ -338,5 +338,10 @@
   "gui.logicblock.rack_pump_on": "开",
   "gui.logicblock.rack_pump_off": "关",
   "gui.logicblock.rack_face": "出面：%s",
-  "gui.logicblock.rack_rate": "每 %s tick"
+  "gui.logicblock.rack_rate": "每 %s tick",
+  "gui.logicblock.machine_program": "程序：%s",
+  "gui.logicblock.machine_program_clear": "卸载",
+  "gui.logicblock.machine_program_hint": "手持芯片点击",
+  "gui.logicblock.rack_in": "入 %s",
+  "gui.logicblock.rack_out": "出 %s"
 }

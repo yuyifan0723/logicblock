@@ -230,6 +230,9 @@ public final class CableNetwork {
         if (machine instanceof MemoryBankBlockEntity bank) {
             return bank.emittedValueForFace(outwardFace, bits);
         }
+        if (machine instanceof DiskRackBlockEntity rack) {
+            return rack.emittedValueForFace(outwardFace, bits);
+        }
         if (machine instanceof OutputControllerBlockEntity controller) {
             return controller.emittedValueForFace(outwardFace, bits);
         }

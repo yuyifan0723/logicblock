@@ -1,6 +1,7 @@
 package com.logicblock;
 
 import java.io.IOException;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,6 +49,12 @@ public class DiskRackBlockEntity extends BlockEntity {
     private int pumpCountdown;
     private long windowsShipped;
 
+    /** The facing side: a word on the input face is a page number, unless a program says otherwise. */
+    private int inputFace = Direction.WEST.ordinal();
+    private int outputFace = Direction.EAST.ordinal();
+    private final MachineProgram.Slot program = new MachineProgram.Slot();
+    private BigInteger lastSeen = BigInteger.ZERO;
+
     public DiskRackBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.DISK_RACK_ENTITY.get(), pos, state);
         for (int i = 0; i < MAX_DISKS; i++) {
@@ -56,6 +63,10 @@ public class DiskRackBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DiskRackBlockEntity rack) {
+        if (level.isClientSide) {
+            return;
+        }
+        rack.followBus(level);
         if (!rack.pumping || --rack.pumpCountdown > 0) {
             return;
         }
@@ -224,6 +235,85 @@ public class DiskRackBlockEntity extends BlockEntity {
         return windowsShipped;
     }
 
+    public int inputFace() {
+        return inputFace;
+    }
+
+    public int outputFace() {
+        return outputFace;
+    }
+
+    public void cycleInputFace() {
+        inputFace = (inputFace + 1) % Direction.values().length;
+        lastSeen = BigInteger.ZERO;
+        onConfigurationChanged();
+    }
+
+    public void cycleOutputFace() {
+        outputFace = (outputFace + 1) % Direction.values().length;
+        onConfigurationChanged();
+    }
+
+    /** Burn a drawn design into the rack so the bus word means something other than a page number. */
+    public boolean installProgram(ItemStack stack) {
+        if (!program.install(stack)) {
+            return false;
+        }
+        lastSeen = BigInteger.ZERO;
+        onConfigurationChanged();
+        return true;
+    }
+
+    public void clearProgram() {
+        program.clear();
+        lastSeen = BigInteger.ZERO;
+        onConfigurationChanged();
+    }
+
+    public String programLabel() {
+        return program.label();
+    }
+
+    /** A new word on the input face is a seek, unless the program turns it into something else. */
+    private void followBus(Level level) {
+        BigInteger raw = CableNetwork.machineValueAt(level, worldPosition,
+                Direction.values()[Math.abs(inputFace) % Direction.values().length], 32);
+        if (raw == null || raw.equals(lastSeen) || selectedDisk().isEmpty()) {
+            return;
+        }
+        lastSeen = raw;
+        seek(raw);
+    }
+
+    /**
+     * The whole of the bus facing behaviour, kept in one place so a test can drive it: the word, after
+     * whatever the program does to it, is the page to show.
+     */
+    public void seek(BigInteger word) {
+        BigInteger pageWord = program.apply(word);
+        int pages = Math.max(1, SolidStateDiskItem.diskPages(selectedDisk()));
+        int page = Math.floorMod(pageWord.intValue(), pages);
+        if (page * DiskStore.PAGE_SIZE != viewOffset) {
+            showPage(page * DiskStore.PAGE_SIZE);
+        }
+    }
+
+    /** Where the rack is in the disk, which is what the wide bus gets to see. */
+    @Nullable
+    public BigInteger emittedValueForFace(int face, int cableBits) {
+        if (face != outputFace) {
+            return null;
+        }
+        int bits = Math.max(1, Math.min(32, cableBits));
+        return BigInteger.valueOf(viewOffset / DiskStore.PAGE_SIZE)
+                .and(BigInteger.ONE.shiftLeft(bits).subtract(BigInteger.ONE));
+    }
+
+    public int getFaceStrength(int face) {
+        BigInteger value = emittedValueForFace(face, 4);
+        return value == null ? 0 : value.intValue() & 15;
+    }
+
     /**
      * Hand the window the rack is showing to the live store on the ship face, which is the only way a
      * disk takes part in a display. Reading a drive frame by frame would make a worn, block oriented
@@ -344,6 +434,9 @@ public class DiskRackBlockEntity extends BlockEntity {
         tag.putBoolean("Pumping", pumping);
         tag.putInt("PumpPeriod", pumpPeriod);
         tag.putLong("WindowsShipped", windowsShipped);
+        tag.putInt("InputFace", inputFace);
+        tag.putInt("OutputFace", outputFace);
+        program.save(tag);
         ListTag slots = new ListTag();
         for (int bay = 0; bay < disks.size(); bay++) {
             ItemStack disk = disks.get(bay);
@@ -373,6 +466,10 @@ public class DiskRackBlockEntity extends BlockEntity {
         pumpPeriod = Math.max(1, tag.getInt("PumpPeriod"));
         pumpCountdown = pumpPeriod;
         windowsShipped = tag.getLong("WindowsShipped");
+        inputFace = Math.abs(tag.getInt("InputFace")) % Direction.values().length;
+        outputFace = Math.abs(tag.getInt("OutputFace")) % Direction.values().length;
+        program.load(tag);
+        lastSeen = BigInteger.ZERO;
         disks.clear();
         while (disks.size() < MAX_DISKS) {
             disks.add(ItemStack.EMPTY);
@@ -389,7 +486,9 @@ public class DiskRackBlockEntity extends BlockEntity {
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+        CompoundTag tag = saveWithoutMetadata(registries);
+        program.stripDesign(tag);
+        return tag;
     }
 
     @Nullable

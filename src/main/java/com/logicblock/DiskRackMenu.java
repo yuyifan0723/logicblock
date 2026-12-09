@@ -18,6 +18,10 @@ public class DiskRackMenu extends AbstractContainerMenu {
     public static final int TOGGLE_PUMP = 25;
     public static final int CYCLE_SHIP_FACE = 26;
     public static final int CYCLE_PERIOD = 27;
+    public static final int INSTALL_PROGRAM = 28;
+    public static final int CLEAR_PROGRAM = 29;
+    public static final int CYCLE_INPUT_FACE = 30;
+    public static final int CYCLE_OUTPUT_FACE = 31;
 
     private final BlockPos pos;
 
@@ -66,6 +70,15 @@ public class DiskRackMenu extends AbstractContainerMenu {
             case TOGGLE_PUMP -> rack.togglePump();
             case CYCLE_SHIP_FACE -> rack.cycleShipFace();
             case CYCLE_PERIOD -> rack.cyclePumpPeriod();
+            case INSTALL_PROGRAM -> {
+                // Held in hand rather than consumed: the chip is a configuration, not an ingredient.
+                if (!rack.installProgram(player.getMainHandItem())) {
+                    return false;
+                }
+            }
+            case CLEAR_PROGRAM -> rack.clearProgram();
+            case CYCLE_INPUT_FACE -> rack.cycleInputFace();
+            case CYCLE_OUTPUT_FACE -> rack.cycleOutputFace();
             default -> {
                 return false;
             }
