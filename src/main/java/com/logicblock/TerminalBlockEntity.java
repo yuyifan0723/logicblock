@@ -140,6 +140,11 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
         return failures;
     }
 
+    /** "stream" or "buffer" for the HUD and the panel. */
+    public String streamingLabel() {
+        return streaming ? "stream" : "buffer";
+    }
+
     public String targetDescription() {
         DiskRackBlockEntity rack = rack();
         if (rack == null) {

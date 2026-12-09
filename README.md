@@ -50,6 +50,21 @@ A programmable redstone circuit system.
 - **Input Keyboard** – right click captures the keyboard; every key becomes an eight bit code on the
   bus, held until it changes. Left shift lets go, and closing the panel releases it as well.
 
+## Portable microscope
+
+Worn in the helmet slot (or simply held, so it works with trinket slots without depending on one),
+the microscope draws a readout of whatever the crosshair is on: a circuit's design name, its UUID,
+node and wire counts and the colour and live value of every painted face; a cable's width, whether
+it is lossy and how many levels the run has already lost; a register's queue depth and clock
+divider; a rack's bad page count; a terminal's upload progress.
+
+The warnings are the reason to wear it. A narrower signal on a wider cable is fine and never
+warns; a signal wider than the cable is reported as clipped; and a lossy run is reported dead once
+it has eaten the lane, which the reach rule computes from lane strength rather than cable width.
+
+With Create installed the microscope merges with the engineer's goggles or the aviation goggles into
+a single helmet; both recipes are gated on that mod being present and vanish without it.
+
 ## Operator commands
 
 `/logicblock` (level 2) exposes the knobs the design puts in the operator's hands:
@@ -141,7 +156,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 81 headless game tests, exits on its own
+gradlew runGameTestServer      # 88 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

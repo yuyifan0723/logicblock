@@ -1,0 +1,50 @@
+package com.logicblock;
+
+import java.util.List;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The portable microscope. Wearing it shows what the block you are looking at actually holds: bus
+ * colours and values on each face of a circuit, the width and remaining reach of a cable, the depth
+ * of a register's DMA queue, the bad page count of a disk.
+ */
+public class MicroscopeItem extends ArmorItem {
+    public MicroscopeItem(net.minecraft.core.Holder<ArmorMaterial> material, Properties properties) {
+        super(material, ArmorItem.Type.HELMET, properties);
+    }
+
+    /** True when the player is wearing it, which is the only way the HUD appears. */
+    public static boolean wornBy(@Nullable Player player) {
+        if (player == null) {
+            return false;
+        }
+        ItemStack head = player.getItemBySlot(EquipmentSlot.HEAD);
+        return head.getItem() instanceof MicroscopeItem;
+    }
+
+    /** The trinket style fallback: holding it also works, since not every pack has a slot mod. */
+    public static boolean activeFor(@Nullable Player player) {
+        if (player == null) {
+            return false;
+        }
+        return wornBy(player)
+                || player.getMainHandItem().getItem() instanceof MicroscopeItem
+                || player.getOffhandItem().getItem() instanceof MicroscopeItem;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("tooltip.logicblock.microscope").withStyle(
+                net.minecraft.ChatFormatting.GRAY));
+    }
+}

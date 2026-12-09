@@ -1,0 +1,31 @@
+{
+  "parent": "logicblock:controllers",
+  "display": {
+    "icon": {
+      "id": "logicblock:microscope"
+    },
+    "title": {
+      "translate": "advancement.logicblock.microscope.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.microscope.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "craft": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "logicblock:microscope"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

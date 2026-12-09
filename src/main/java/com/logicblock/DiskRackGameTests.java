@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -235,6 +236,35 @@ public class DiskRackGameTests {
         helper.assertTrue(uuidArg != null, "info must take a disk identifier");
         helper.assertTrue(disk.getChild("delete").getChild("uuid") != null,
                 "delete must name the image it removes");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theRackSavesEvenWithEmptyBays(GameTestHelper helper) {
+        // Chunk saving used to throw here: an empty ItemStack cannot be encoded in this version.
+        DiskRackBlockEntity empty = rack(helper);
+        CompoundTag emptyTag = new CompoundTag();
+        empty.saveAdditional(emptyTag, helper.getLevel().registryAccess());
+        helper.assertTrue(emptyTag.getList("Disks", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty(),
+                "an empty rack writes no stacks");
+
+        empty.insertDisk(SolidStateDiskItem.create(FlashGrade.MLC, 8 * 1024));
+        empty.selectDisk(0);
+        CompoundTag tag = new CompoundTag();
+        empty.saveAdditional(tag, helper.getLevel().registryAccess());
+        helper.assertTrue(tag.getList("Disks", net.minecraft.nbt.Tag.TAG_COMPOUND).size() == 1,
+                "one disk stored");
+
+        DiskRackBlockEntity reloaded = new DiskRackBlockEntity(helper.absolutePos(POS),
+                LogicBlockMod.DISK_RACK.get().defaultBlockState());
+        reloaded.loadAdditional(tag, helper.getLevel().registryAccess());
+        helper.assertTrue(reloaded.disks().size() == DiskRackBlockEntity.MAX_DISKS,
+                "all bays come back, got " + reloaded.disks().size());
+        helper.assertTrue(!reloaded.disks().get(0).isEmpty(), "and the filled bay is still filled");
+        helper.assertTrue(reloaded.disks().get(3).isEmpty(), "the untouched bays stay empty");
+        helper.assertTrue(java.util.Objects.equals(SolidStateDiskItem.getId(reloaded.disks().get(0)),
+                        SolidStateDiskItem.getId(empty.disks().get(0))),
+                "the disk keeps its identity through the save");
         helper.succeed();
     }
 }

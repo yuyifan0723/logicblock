@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "create:goggles"
+    },
+    {
+      "item": "logicblock:microscope"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:microscope"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ]
+}

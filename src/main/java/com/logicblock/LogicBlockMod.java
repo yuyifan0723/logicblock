@@ -249,6 +249,11 @@ public class LogicBlockMod {
     public static final DeferredHolder<MenuType<?>, MenuType<TerminalMenu>> TERMINAL_MENU =
             MENUS.register("terminal", () -> IMenuTypeExtension.create(TerminalMenu::new));
 
+    public static final DeferredItem<MicroscopeItem> MICROSCOPE = ITEMS.register("microscope",
+            () -> new MicroscopeItem(MicroscopeMaterials.MATERIAL, new Item.Properties()
+                    .stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+
     public static final DeferredBlock<ScreenBlock> SCREEN = BLOCKS.register("screen",
             () -> new ScreenBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -360,6 +365,7 @@ public class LogicBlockMod {
                         output.accept(DISK_RACK.get());
                         output.accept(SCREEN.get());
                         output.accept(TERMINAL.get());
+                        output.accept(MICROSCOPE.get());
                         output.accept(OUTPUT_CONTROLLER.get());
                         output.accept(INPUT_CONTROLLER.get());
                         output.accept(KEYBOARD.get());
@@ -377,6 +383,7 @@ public class LogicBlockMod {
         CREATIVE_MODE_TABS.register(modEventBus);
         RECIPE_SERIALIZERS.register(modEventBus);
         TRIGGERS.register(modEventBus);
+        MicroscopeMaterials.ARMOR_MATERIALS.register(modEventBus);
         modEventBus.addListener(ModNetwork::register);
         LOGGER.info("Logic Block loaded");
     }

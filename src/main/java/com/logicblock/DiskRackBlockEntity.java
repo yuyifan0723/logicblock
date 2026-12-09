@@ -234,9 +234,15 @@ public class DiskRackBlockEntity extends BlockEntity {
         tag.putInt("ViewOffset", viewOffset);
         tag.putByteArray("ViewBytes", viewBytes);
         ListTag slots = new ListTag();
-        for (ItemStack disk : disks) {
+        for (int bay = 0; bay < disks.size(); bay++) {
+            ItemStack disk = disks.get(bay);
+            if (disk.isEmpty()) {
+                // An empty stack cannot be encoded at all in this version, so it is simply absent.
+                continue;
+            }
             CompoundTag entry = new CompoundTag();
-            disk.save(registries, entry);
+            entry.putInt("Bay", bay);
+            entry.put("Stack", disk.save(registries, new CompoundTag()));
             slots.add(entry);
         }
         tag.put("Disks", slots);
@@ -252,11 +258,16 @@ public class DiskRackBlockEntity extends BlockEntity {
             viewBytes = window;
         }
         disks.clear();
-        for (Tag entry : tag.getList("Disks", Tag.TAG_COMPOUND)) {
-            disks.add(ItemStack.parseOptional(registries, (CompoundTag) entry));
-        }
         while (disks.size() < MAX_DISKS) {
             disks.add(ItemStack.EMPTY);
+        }
+        for (Tag raw : tag.getList("Disks", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) raw;
+            int bay = entry.getInt("Bay");
+            if (bay < 0 || bay >= MAX_DISKS) {
+                continue;
+            }
+            disks.set(bay, ItemStack.parseOptional(registries, entry.getCompound("Stack")));
         }
     }
 
