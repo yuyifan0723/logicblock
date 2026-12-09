@@ -40,6 +40,44 @@ public class CableGameTests {
     }
 
     /**
+     * The command that changes attenuation has to change the decay the solver applies, not only the
+     * number the panel quotes. The setting is global static, so it is restored in the same step that
+     * asserts against it: leaving it set until after the sequence would leak into whichever test runs
+     * next in the same server.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void raisingTheKnobExtendsTheRealRun(GameTestHelper helper) {
+        int previous = CableSettings.blocksPerLossPoint();
+        sourceChip(helper, 5);
+        for (int step = 1; step <= 5; step++) {
+            cable(helper, CHIP.east(step), CableType.LOSSY_4);
+        }
+        helper.startSequence()
+                .thenExecuteAfter(4, () -> {
+                    try {
+                        CableSettings.setBlocksPerLossPoint(4);
+                        var server = (net.minecraft.server.level.ServerLevel) helper.getLevel();
+                        CableBlockEntity third = helper.getBlockEntity(CHIP.east(3));
+                        CableBlockEntity fifth = helper.getBlockEntity(CHIP.east(5));
+                        CableNetwork.bump(helper.getLevel());
+                        CableNetwork.resolve(server, third);
+                        CableNetwork.resolve(server, fifth);
+                        // Two cables from the chip is two hops, four blocks per point is still no loss.
+                        helper.assertTrue(third.getValue().equals(BigInteger.valueOf(15)),
+                                "at two hops the slower rule keeps full strength, got "
+                                        + third.getValue());
+                        // Four hops is exactly one point gone.
+                        helper.assertTrue(fifth.getValue().equals(BigInteger.valueOf(14)),
+                                "at four hops one point is lost, got " + fifth.getValue());
+                    } finally {
+                        CableSettings.setBlocksPerLossPoint(previous);
+                        CableNetwork.bump(helper.getLevel());
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
      * The design says work stops in ground that is not really loaded. That rule lives behind a guard in
      * the resolver, so this checks both halves: the predicate itself, and that resolving a cable out
      * there leaves it untouched rather than loading chunks to settle a wire.
