@@ -172,7 +172,10 @@ the resident budget already exhausted, then reopens the image from scratch and r
 there; without the write-back it lost thirty one of thirty two.
 
 Images are accounted against the virtual budget, and installing a stick that would not fit is refused with
-a log line, which is where the design's "stops players expanding memory forever" actually bites. The
+a log line, which is where the design's "stops players expanding memory forever" actually bites. A terminal
+that is asked to keep an upload is counted the same way, because that file is the one thing here which
+outlives its transfer: over budget the upload still lands on the disk, the copy is deleted and the refusal
+shows on the terminal. The
 `storage` commands answer with a one line summary of what is resident and what is on disk.
 
 ### Shift register bus
@@ -284,7 +287,8 @@ off keeps what it received, and an output manager standing next to it can show i
 bytes to the image as they arrive and holds nothing locally, so retaining one reads the file back off the
 disk; buffered mode already has the staging file. Either way the wall is reading a file the operator chose
 to leave in place, not reaching into a drive on every frame, and the microscope line for that terminal names
-the kept file until it is let go.
+the kept file until it is let go. Keeping one is charged against the same virtual memory budget as a memory
+image, so a server at its limit refuses the copy instead of letting a player fill the disk one file at a time.
 
 `MediaFormat` decides what the bound region is. Our own streams say so in a twenty byte header, which
 also carries the wall size, the frame count and the frame stride, so video plays back without anybody

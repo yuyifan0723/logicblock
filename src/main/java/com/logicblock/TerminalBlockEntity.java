@@ -350,6 +350,7 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
 
     /** Drop the retained upload, including the file itself if one was kept. */
     public void clearUpload() {
+        UUID cleared = uploadId;
         if (!uploadFile.isEmpty()) {
             try {
                 Files.deleteIfExists(stagingDirectory().resolve(uploadFile));
@@ -361,6 +362,7 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
         uploadName = "";
         uploadBytes = 0L;
         uploadFile = "";
+        MemoryBudget.forgetImage(cleared);
     }
 
     private void closeSession(Session closing) {
@@ -375,8 +377,11 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
         declared = 0L;
     }
 
-    /** Sessions are per block, so a terminal that leaves the world must give its clusters back. */
-    /** Keep the staging file addressable instead of deleting it, and remember what it holds. */
+    /**
+     * Keep the staging file addressable instead of deleting it, and remember what it holds. A file kept
+     * forever is exactly what the operator's disk budget exists to bound, so the claim is made here and a
+     * terminal over it deletes the copy it was offered instead of storing it.
+     */
     private void retainUpload(Session kept) throws IOException {
         SESSIONS.remove(kept.id);
         if (kept.disk != null && (!Files.exists(kept.staging) || Files.size(kept.staging) <= 0L)) {
@@ -388,10 +393,26 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
                 Files.write(kept.staging, contents);
             }
         }
-        uploadId = java.util.UUID.nameUUIDFromBytes(
+        UUID id = java.util.UUID.nameUUIDFromBytes(
                 ("upload:" + worldPosition.asLong() + ":" + kept.name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        long size = Files.exists(kept.staging) ? Files.size(kept.staging) : 0L;
+        if (size <= 0L) {
+            Files.deleteIfExists(kept.staging);
+            session = null;
+            setChanged();
+            return;
+        }
+        if (!MemoryBudget.allowsImage(id, size)) {
+            Files.deleteIfExists(kept.staging);
+            failures++;
+            session = null;
+            setChanged();
+            return;
+        }
+        MemoryBudget.noteImage(id, size);
+        uploadId = id;
         uploadName = kept.name;
-        uploadBytes = Files.exists(kept.staging) ? Files.size(kept.staging) : 0L;
+        uploadBytes = size;
         uploadFile = kept.staging.getFileName().toString();
         session = null;
         setChanged();
@@ -515,6 +536,9 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
         uploadFile = tag.getString("UploadFile");
         uploadBytes = tag.getLong("UploadBytes");
         uploadId = tag.hasUUID("UploadId") ? tag.getUUID("UploadId") : null;
+        if (uploadId != null && uploadBytes > 0L) {
+            MemoryBudget.noteImage(uploadId, uploadBytes);
+        }
         declared = tag.getLong("Declared");
         received = tag.getLong("Received");
         failures = tag.getInt("Failures");

@@ -154,6 +154,41 @@ public class TerminalSourceGameTests {
         helper.succeed();
     }
 
+    /**
+     * A kept file is the one thing in this mod that outlives its transfer, so it is bounded by the operator's
+     * disk budget rather than by nothing. This is deliberately one synchronous body: the budget is global and
+     * the claim has to still be there when the upload finishes.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void aFullBudgetRefusesToKeepUploads(GameTestHelper helper) {
+        BlockPos rackPos = new BlockPos(2, 1, 2);
+        helper.setBlock(rackPos, LogicBlockMod.DISK_RACK.get());
+        DiskRackBlockEntity rack = helper.getBlockEntity(rackPos);
+        rack.insertDisk(SolidStateDiskItem.create(FlashGrade.MLC, 16 * 1024));
+        BlockPos terminalPos = rackPos.east();
+        helper.setBlock(terminalPos, LogicBlockMod.TERMINAL.get());
+        TerminalBlockEntity terminal = helper.getBlockEntity(terminalPos);
+        terminal.bind(helper.absolutePos(rackPos));
+        terminal.toggleDeleteAfter();
+        MemoryBudget.reset();
+        MemoryBudget.noteImage(
+                java.util.UUID.nameUUIDFromBytes("spent".getBytes(StandardCharsets.UTF_8)),
+                (long) StorageSettings.maxVirtualMemoryMb() * 1024L * 1024L);
+        try {
+            Player player = helper.makeMockPlayer(GameType.CREATIVE);
+            helper.assertTrue(terminal.begin(player, "OVER.TXT", PAYLOAD.length) == null, "session opens");
+            String id = terminal.sessionId();
+            helper.assertTrue(terminal.acceptChunk(id, 0L, PAYLOAD) && terminal.finish(id) == null,
+                    "the upload still lands on the disk");
+            helper.assertTrue(terminal.uploadId() == null && terminal.failureCount() >= 1,
+                    "but the terminal may not keep it, got " + terminal.retainedLabel());
+            helper.assertTrue(terminal.readUpload(0, PAYLOAD.length) == null, "and no file is left behind");
+        } finally {
+            MemoryBudget.reset();
+        }
+        helper.succeed();
+    }
+
     /** The microscope's own argument list, which is the only place a kept file is visible to a player. */
     private static String diagnosis(TerminalBlockEntity terminal) {
         StringBuilder text = new StringBuilder();

@@ -56,7 +56,8 @@ state disks and a wall of screens.
   绑定半径 10 格。
 - **终端**：从本机选一个文件上传到服务端（默认上限 16 MB，可指令调整，1 MB–1024 MB），支持流式与
   非流式；默认上传结束或被中断后服务端临时文件即删除，要长期保存就用线缆写进磁盘。关掉“用完即删”这一
-  开关后，文件会留在终端里，紧挨着它摆放的输出管理器可以直接把它投到屏幕上。
+  开关后，文件会留在终端里，紧挨着它摆放的输出管理器可以直接把它投到屏幕上；这份留档要占服务端的
+  磁盘预算，预算用满就只落盘、不留副本，并在终端上记一次拒绝。
 - **便携显微镜**：戴在头盔槽（或手持）后，屏幕左下角出现被准星所指机器的实时读数与排错提示。
 
 ### 存储与状态
@@ -313,7 +314,8 @@ pixels writes them into shared storage, and each screen reads its own slice on i
 - A disk is **never a loading point**: from a rack you select a **page**, which keeps a slow, worn, block
   oriented device out of the per-frame path.
 - A terminal asked to **keep** its upload is the third source: the retained file reads back in either upload
-  mode and stops being advertised the moment the terminal lets go of it.
+  mode and stops being advertised the moment the terminal lets go of it. Keeping one is charged against the
+  server's disk budget, so it cannot be used to fill the machine one file at a time.
 - The content type is detected: data written by our own terminal or compute cluster carries a 20-byte
   header (width, height, frame count, frame stride, colour flag), so video plays without typing a
   resolution, and untagged bytes fall back to two one-line heuristics for text versus picture, where
