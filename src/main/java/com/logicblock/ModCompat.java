@@ -50,6 +50,20 @@ public final class ModCompat {
         event.setCanceled(true);
     }
 
+    /**
+     * Building a drive out of the cheapest flash available is a choice worth remembering, so the
+     * trophy fires from the craft rather than from an item predicate that would have to read the
+     * disk's custom data.
+     */
+    @SubscribeEvent
+    public static void onCraftItem(net.neoforged.neoforge.event.entity.player.PlayerEvent.ItemCraftedEvent event) {
+        ItemStack result = event.getCrafting();
+        if (result.getItem() instanceof SolidStateDiskItem
+                && SolidStateDiskItem.getGrade(result) == FlashGrade.QLC) {
+            LogicBlockMod.STORAGE_EVENT.get().fire(event.getEntity(), StorageEventTrigger.CRAFT_CHEAP_DISK);
+        }
+    }
+
     private static boolean isWrench(ItemStack stack) {
         if (stack.is(Tags.Items.TOOLS_WRENCH)) {
             return true;

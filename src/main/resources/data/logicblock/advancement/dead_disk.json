@@ -1,0 +1,26 @@
+{
+  "parent": "logicblock:disk_rack",
+  "hidden": true,
+  "display": {
+    "icon": {
+      "id": "logicblock:solid_state_disk"
+    },
+    "title": {
+      "translate": "advancement.logicblock.dead_disk.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.dead_disk.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "break": {
+      "trigger": "logicblock:storage_event",
+      "conditions": {
+        "event": "break_disk"
+      }
+    }
+  }
+}

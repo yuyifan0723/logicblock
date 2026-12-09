@@ -41,6 +41,30 @@ public final class DiskStore implements AutoCloseable {
         return FMLPaths.GAMEDIR.get().resolve("config").resolve("logicblock").resolve("disk");
     }
 
+    /** Ids of every image on the drive, newest first by name, for the operator commands. */
+    public static List<String> installedIds() throws IOException {
+        if (!Files.exists(directory())) {
+            return List.of();
+        }
+        List<String> ids = new ArrayList<>();
+        try (var stream = Files.list(directory())) {
+            stream.filter(path -> path.getFileName().toString().endsWith(".bin"))
+                    .map(path -> path.getFileName().toString().replace(".bin", ""))
+                    .sorted()
+                    .forEach(ids::add);
+        }
+        return ids;
+    }
+
+    public static long sizeOf(String id) throws IOException {
+        Path path = directory().resolve(id + ".bin");
+        return Files.exists(path) ? Files.size(path) : -1L;
+    }
+
+    public static boolean deleteImage(String id) throws IOException {
+        return Files.deleteIfExists(directory().resolve(id + ".bin"));
+    }
+
     public static DiskStore open(UUID id, int sizeBytes) throws IOException {
         Files.createDirectories(directory());
         int pages = Math.max(FIRST_DATA_PAGE + 1, (sizeBytes + PAGE_SIZE - 1) / PAGE_SIZE);

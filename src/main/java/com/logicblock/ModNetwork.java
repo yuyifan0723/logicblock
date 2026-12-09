@@ -21,6 +21,7 @@ public final class ModNetwork {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToServer(SaveCircuitPayload.TYPE, SaveCircuitPayload.STREAM_CODEC, SaveCircuitPayload::handle);
         registrar.playToServer(GiveCircuitPayload.TYPE, GiveCircuitPayload.STREAM_CODEC, GiveCircuitPayload::handle);
+        registrar.playToServer(EditDiskPayload.TYPE, EditDiskPayload.STREAM_CODEC, EditDiskPayload::handle);
     }
 
     private static CircuitDef parse(String json) {
@@ -89,6 +90,42 @@ public final class ModNetwork {
                 ItemStack stack = CircuitItem.create(circuit, new int[] {-1, -1, -1, -1, -1, -1});
                 if (!player.getInventory().add(stack)) {
                     player.drop(stack, false);
+                }
+            });
+        }
+    }
+
+    /**
+     * One byte of a racked disk, edited from the hex panel. The address is relative to the window
+     * the operator is looking at, so the server has to be the one that knows where that is.
+     */
+    public record EditDiskPayload(int address, int value) implements CustomPacketPayload {
+        public static final Type<EditDiskPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "edit_disk"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, EditDiskPayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, EditDiskPayload::address,
+                        ByteBufCodecs.VAR_INT, EditDiskPayload::value,
+                        EditDiskPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(EditDiskPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                if (player == null || payload.address < 0 || payload.address >= DiskRackBlockEntity.WINDOW_BYTES) {
+                    return;
+                }
+                // Only a rack the player is standing at, so the panel cannot reach a disk in
+                // somebody else's base by guessing an address.
+                for (net.minecraft.core.BlockPos candidate : net.minecraft.core.BlockPos.betweenClosed(
+                        player.blockPosition().offset(-4, -4, -4), player.blockPosition().offset(4, 4, 4))) {
+                    if (player.level().getBlockEntity(candidate) instanceof DiskRackBlockEntity rack
+                            && rack.writeByte(player, payload.address, payload.value)) {
+                        return;
+                    }
                 }
             });
         }

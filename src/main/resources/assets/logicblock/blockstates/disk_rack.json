@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "logicblock:block/disk_rack"
+    }
+  }
+}

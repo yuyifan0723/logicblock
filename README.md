@@ -23,9 +23,20 @@ A programmable redstone circuit system.
   healing potion. The bottle is not consumed.
 - **Ceramic Capacitor / Memory Die / Memory Stick / Memory Bank** – the RAM chain. A bank holds
   up to four sticks, two by default.
-- **Flash Cell / Storage Unit / Solid State Disk** – the ROM chain. Cell grade sets the erase
-  budget (MLC 32000, SLC 16000, TLC 8000, QLC 4000 writes) and a disk inherits the grade of the
-  weakest unit inside it.
+- **Flash Cell / Storage Unit / Solid State Disk / Disk Rack** – the ROM chain. Cell grade sets the
+  erase budget (MLC 32000, SLC 16000, TLC 8000, QLC 4000 writes) and a disk inherits the grade of
+  the weakest unit inside it. A rack holds eight disks, pages a 256 byte window of the image, and
+  lets an operator click a byte and type two hex digits to change it – which still costs the disk
+  an erase and can itself create the next bad page.
+
+## Operator commands
+
+`/logicblock` (level 2) exposes the knobs the design puts in the operator's hands:
+
+- `cable loss <1-64>` – blocks per level lost on a lossy run.
+- `storage registerCapacity|stickSize|diskSize|heapMemory|virtualMemory|terminalUpload`.
+- `disk list` – every image on the drive with its real size; each id is clickable.
+- `disk info <uuid>` and `disk delete <uuid>` – both tab complete against the installed images.
 
 ## Editor
 
@@ -81,8 +92,8 @@ sparse file under `config/logicblock/memory`, so a bank that never gets written 
 
 ## Inspection and debugging
 
-Both storage panels show their contents as a **hex dump**: the register renders its whole 256 byte
-cache, the bank pages a 256 byte window loaded on the server. Both expose the clock — slower,
+All three storage panels show their contents as a **hex dump**: the register renders its whole
+256 byte cache, the bank and the disk rack page a 256 byte window loaded on the server. Both expose the clock — slower,
 faster, pause and single step — because a bus moving twenty frames a second cannot be followed by
 eye and the same machine at one frame a second shows every transition.
 
@@ -109,7 +120,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 55 headless game tests, exits on its own
+gradlew runGameTestServer      # 63 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

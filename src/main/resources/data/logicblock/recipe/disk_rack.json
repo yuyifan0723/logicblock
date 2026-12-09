@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "minecraft:redstone"
+    },
+    "U": {
+      "tag": "logicblock:storage_units"
+    }
+  },
+  "pattern": [
+    "ISI",
+    "I I",
+    "IUI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:disk_rack"
+  }
+}

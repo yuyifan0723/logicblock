@@ -38,6 +38,14 @@ public class LogicBlockMod {
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, MODID);
+    public static final DeferredRegister<net.minecraft.advancements.CriterionTrigger<?>> TRIGGERS =
+            DeferredRegister.create(net.minecraft.core.registries.BuiltInRegistries.TRIGGER_TYPES, MODID);
+
+    /** One trigger for the storage trophies; the event name selects which one fires. */
+    public static final DeferredHolder<net.minecraft.advancements.CriterionTrigger<?>, StorageEventTrigger>
+            STORAGE_EVENT = TRIGGERS.register("storage_event",
+            () -> new StorageEventTrigger(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MODID, "storage_event")));
 
     public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>,
             PeriodRecipe.Serializer> PERIOD_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("period",
@@ -207,6 +215,23 @@ public class LogicBlockMod {
     public static final DeferredItem<SolidStateDiskItem> SOLID_STATE_DISK = ITEMS.register("solid_state_disk",
             () -> new SolidStateDiskItem(new Item.Properties().stacksTo(1)));
 
+    public static final DeferredBlock<DiskRackBlock> DISK_RACK = BLOCKS.register("disk_rack",
+            () -> new DiskRackBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.5F, 9.0F)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredItem<BlockItem> DISK_RACK_ITEM = ITEMS.register("disk_rack",
+            () -> new BlockItem(DISK_RACK.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DiskRackBlockEntity>> DISK_RACK_ENTITY =
+            BLOCK_ENTITIES.register("disk_rack", () -> BlockEntityType.Builder
+                    .of(DiskRackBlockEntity::new, DISK_RACK.get())
+                    .build(null));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<DiskRackMenu>> DISK_RACK_MENU =
+            MENUS.register("disk_rack", () -> IMenuTypeExtension.create(DiskRackMenu::new));
+
     public static final DeferredItem<CrystalItem> CRYSTAL_BLANK = ITEMS.register("crystal_blank",
             () -> new CrystalItem(new Item.Properties().stacksTo(16)));
 
@@ -252,6 +277,7 @@ public class LogicBlockMod {
                             output.accept(StorageUnitItem.withGrade(grade));
                         }
                         output.accept(SolidStateDiskItem.create(FlashGrade.MLC, 64 * 1024));
+                        output.accept(DISK_RACK.get());
                         for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
                             output.accept(item.get());
                         }
@@ -265,6 +291,7 @@ public class LogicBlockMod {
         MENUS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         RECIPE_SERIALIZERS.register(modEventBus);
+        TRIGGERS.register(modEventBus);
         modEventBus.addListener(ModNetwork::register);
         LOGGER.info("Logic Block loaded");
     }

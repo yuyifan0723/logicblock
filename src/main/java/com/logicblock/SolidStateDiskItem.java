@@ -32,6 +32,7 @@ public class SolidStateDiskItem extends Item {
     public static final String KEY_WRITES = "Writes";
     public static final String KEY_FORMATTED = "Formatted";
     public static final String KEY_DAMAGE = "Damage";
+    public static final String KEY_DEAD = "Dead";
 
     public SolidStateDiskItem(Properties properties) {
         super(properties);
@@ -77,6 +78,17 @@ public class SolidStateDiskItem extends Item {
         return tag(stack).getBoolean(KEY_FORMATTED);
     }
 
+    public static boolean isDead(ItemStack stack) {
+        return tag(stack).getBoolean(KEY_DEAD);
+    }
+
+    /** Test and repair hook: force one page's damage level. */
+    static void debugSetDamage(ItemStack stack, int page, int level) {
+        Map<Integer, Integer> damage = damageMap(stack);
+        damage.put(page, level);
+        storeDamage(stack, damage);
+    }
+
     public static Map<Integer, Integer> damageMap(ItemStack stack) {
         Map<Integer, Integer> damage = new LinkedHashMap<>();
         for (Tag entry : tag(stack).getList(KEY_DAMAGE, Tag.TAG_INT_ARRAY)) {
@@ -116,16 +128,47 @@ public class SolidStateDiskItem extends Item {
         try (DiskStore disk = store(stack)) {
             disk.writePage(page, data);
         }
+        return registerWrite(stack, random);
+    }
+
+    public static int registerWrite(ItemStack stack) {
+        return registerWrite(stack, new Random());
+    }
+
+    /**
+     * Charges the disk one erase and lets the wear model roll for a new bad page. Every write
+     * path goes through here so a disk cannot be written without paying for it.
+     */
+    public static int registerWrite(ItemStack stack, Random random) {
+        Random dice = random == null ? new Random() : random;
         CompoundTag current = tag(stack);
         long writes = current.getLong(KEY_WRITES) + 1;
         Map<Integer, Integer> damage = damageMap(stack);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putLong(KEY_WRITES, writes));
-        if (DiskWear.shouldDamagePage(writes, getGrade(stack).enduranceWrites, random)) {
-            int target = random.nextInt(Math.max(1, diskPages(stack)));
-            damage.put(target, DiskWear.nextDamage(damage.getOrDefault(target, 0)));
+        int page = 0;
+        if (DiskWear.shouldDamagePage(writes, getGrade(stack).enduranceWrites, dice)) {
+            page = dice.nextInt(Math.max(1, diskPages(stack)));
+            damage.put(page, DiskWear.nextDamage(damage.getOrDefault(page, 0)));
             storeDamage(stack, damage);
         }
         return damage.getOrDefault(page, 0);
+    }
+
+    /**
+     * Reports the disk to its owner: a dead one is remembered in the item so an advancement can
+     * see it, and the operator gets the trophy for having run one into the ground.
+     */
+    public static void notifyDiskState(@Nullable net.minecraft.world.level.Level level,
+            @Nullable net.minecraft.world.entity.player.Player player, ItemStack stack) {
+        if (!isFullyDamaged(stack)) {
+            return;
+        }
+        if (!tag(stack).getBoolean(KEY_DEAD)) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(KEY_DEAD, true));
+            if (player != null) {
+                LogicBlockMod.STORAGE_EVENT.get().fire(player, StorageEventTrigger.BREAK_DISK);
+            }
+        }
     }
 
     public static byte[] readPage(ItemStack stack, int page, Random random) throws IOException {

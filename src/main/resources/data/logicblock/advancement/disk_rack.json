@@ -1,0 +1,30 @@
+{
+  "parent": "logicblock:memory",
+  "display": {
+    "icon": {
+      "id": "logicblock:disk_rack"
+    },
+    "title": {
+      "translate": "advancement.logicblock.rack.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.rack.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "place": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "logicblock:disk_rack"
+          }
+        ]
+      }
+    }
+  }
+}
