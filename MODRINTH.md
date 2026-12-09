@@ -231,9 +231,13 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   磨盘把晶体周期减 4 tick——Create 的磨盘会把匹配到的配方强转成它自己的 `MillingRecipe`，且配方 JSON 无法按输入
   NBT 推导输出，因此必须自带序列化器；晶体其余的数据原样保留。显示链接器可直接向输出管理器取已解码文本，
   按操作员选的编码给行，图片则不给文本而不是糊一屏乱码。
-- 上面两处**只验到 Create 缺席这一侧**：减 4 的算术、文本取行，以及三张 Create 专用资源与兼容序列化器在未装
-  Create 时不可见，都已有判据；真机磨盘与真机链接器还差 Flywheel 与 Ponder——这两个 Create 的硬依赖在当前网络
-  取不到，放进 `libs/` 后即可补做带 Create 的运行验证。
+- 两处都**两端实测**：普通构建（不含兼容层）215 条判据全绿，且三张 Create 专用资源与兼容序列化器确认不存在；
+  `./gradlew runGameTestServer -PwithCreate` 让 Create 6.0.10 连同它自带的 Flywheel 1.0.6、Ponder 1.0.82 一起载入，
+  217 条全绿——磨盘配方是从配方管理器取出后真跑 `matches`＋`rollResults`（128→124，已到下限者拒绝匹配），
+  显示链接器取到的确实是我们自己的显示源。
+- 兼容层与主文件**必须分开出包**：NeoForge 会用反射列举模组 jar 里的每个类（收集 gametest 与事件处理器），
+  只要类签名提到 Create 的类型就会在未装 Create 时抛 NoClassDefFoundError。所以 `-PwithCreate` 一个开关同时决定
+  「编译 src/compat/java」与「把 Create 放进运行 classpath」，普通构建的 jar 里没有任何 Create 引用。
 - 「通用计算机」成就（跑通一段测试汇编程序）暂未实现，需要先定义那套指令集。
 
 ### 开源与反馈
@@ -466,10 +470,16 @@ the network, so reading them costs nothing extra.
   item from our own namespace to say so.
 - The same layer lets Create's display linker pull decoded text straight from an output manager, in the encoding
   the operator picked and capped to the rows a board has; a picture offers nothing rather than a wall of glyphs.
-- **Still unverified is a live millstone and a live linker**: Create 6 for 1.21.1 hard-depends on Flywheel and
-  Ponder, and neither is reachable from the mirrors available here, so that run check waits for those two jars in
-  `libs/`. Everything reachable without Create is covered by tests: the reduction arithmetic, the text lines, and
-  that the three Create-only resources plus the compat serializer stay invisible while Create is missing.
+- **Both sides are tested.** The ordinary build runs 215 legs without Create and confirms the three gated resources
+  and the compat serializer are absent; `./gradlew runGameTestServer -PwithCreate` boots Create 6.0.10 together with
+  the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar and runs 217 legs - the grinding table is pulled out
+  of the recipe manager and asked to match and roll a real blank (128 becomes 124, a blank already at the floor is
+  refused), and the display source Create finds for an output manager is ours and names itself without reaching for
+  a registry id it does not own.
+- The compat classes extend Create's types, and NeoForge lists every class in a mod file reflectively while collecting
+  game tests and event handlers - reading a signature that mentions `DisplaySource` is enough to throw - so one switch
+  covers both halves: `-PwithCreate` compiles the compat sources and puts Create on the run classpath, while the plain
+  build ships a jar with no Create reference in it. Publish the compat variant as a second file beside the main one.
 - The optional *general purpose computer* trophy (running a test assembly program) needs that
   instruction set defined first.
 
