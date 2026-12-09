@@ -364,26 +364,39 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
                 + (media.frames() > 1 ? " frame " + (frameIndex % media.frames()) + "/" + media.frames() : "");
     }
 
-    /** Attach the panels this controller should drive, nearest first, within the bind range. */
+    /** Attach the panels this controller should drive, nearest first, and no more than the wall holds. */
     public int attachScreens() {
         screens.clear();
         bindNearest(target -> targetDistance(target) && isScreen(target));
-        // The search stops at the first match, so walk the box deliberately to fill the wall.
+        List<BlockPos> candidates = new ArrayList<>();
         for (int dx = -(int) RANGE; dx <= (int) RANGE; dx++) {
             for (int dy = -(int) RANGE; dy <= (int) RANGE; dy++) {
                 for (int dz = -(int) RANGE; dz <= (int) RANGE; dz++) {
-                    if (screens.size() >= MAX_SCREENS) {
-                        return screens.size();
-                    }
                     BlockPos probe = worldPosition.offset(dx, dy, dz);
-                    if (isScreen(probe) && !screens.contains(probe)) {
-                        screens.add(probe);
+                    if (isScreen(probe)) {
+                        candidates.add(probe);
                     }
                 }
             }
         }
+        // Distance order matters twice over: the wall takes only as many panels as it has tiles, and a
+        // panel further away than that belongs to somebody else's controller rather than to this one.
+        candidates.sort(java.util.Comparator.comparingDouble(this::worldDistance)
+                .thenComparing(pos -> pos.getX())
+                .thenComparing(pos -> pos.getZ()));
+        int slots = Math.max(1, tilesWide) * Math.max(1, tilesHigh);
+        for (BlockPos panel : candidates) {
+            if (screens.size() >= Math.min(MAX_SCREENS, slots)) {
+                break;
+            }
+            screens.add(panel);
+        }
         setChanged();
         return screens.size();
+    }
+
+    private double worldDistance(BlockPos pos) {
+        return worldPosition.distSqr(pos);
     }
 
     private boolean isScreen(BlockPos pos) {

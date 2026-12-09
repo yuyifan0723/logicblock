@@ -188,8 +188,13 @@ public class TextRenderGameTests {
                     new Segment(Segment.KIND_MEMORY, bank.toString(), 0, 64));
             controller.bindDisplay(segments, Framebuffer.Format.TEXT, 0L, 2, 1, 1, 15, 1);
             helper.assertTrue(controller.hasDisplay(), "the controller now owns a wall");
+            // A controller takes only as many panels as the wall has tiles, nearest first, so a panel
+            // belonging to a neighbour's wall cannot be pulled into this one and shuffle the slices.
             helper.assertTrue(controller.attachScreens() == 2,
-                    "both panels within range attach, got " + controller.screens().size());
+                    "the wall takes exactly its two tiles, got " + controller.screens());
+            helper.assertTrue(controller.screens().contains(helper.absolutePos(panelOne))
+                            && controller.screens().contains(helper.absolutePos(panelTwo)),
+                    "and they are the two panels placed here, got " + controller.screens());
 
             controller.pushFrames(helper.getLevel());
             helper.assertTrue(left.isLit(), "the left panel has ink");
