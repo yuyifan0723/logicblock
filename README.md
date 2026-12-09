@@ -72,8 +72,10 @@ separate helmet of its own, which still carries the lens. Both combinations take
 `logicblock:goggles` or `logicblock:aviation_goggles` tag, so any pack can add to them, and both
 recipes are gated on Create being present and vanish without it.
 
-Recipes follow the tables in the design document item by item, and a test asserts that every one of
-them loads without a parse error.
+Recipes follow the tables in the design document item by item. A test loads each one, fills a grid from
+its own ingredients and checks that the result is the item and the count the document names, which is a
+stronger claim than the files merely parsing: forty eight capacitors, eight cable boxes, four cells per
+cable width and a single 128 bit harness are all asserted.
 
 ## Operator commands
 
