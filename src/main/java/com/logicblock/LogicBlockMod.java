@@ -151,6 +151,20 @@ public class LogicBlockMod {
                     .of(RepeaterBlockEntity::new, REPEATER.get())
                     .build(null));
 
+    public static final DeferredBlock<ShiftRegisterBlock> SHIFT_REGISTER = BLOCKS.register("shift_register",
+            () -> new ShiftRegisterBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0F, 9.0F)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredItem<BlockItem> SHIFT_REGISTER_ITEM = ITEMS.register("shift_register",
+            () -> new BlockItem(SHIFT_REGISTER.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShiftRegisterBlockEntity>> SHIFT_REGISTER_ENTITY =
+            BLOCK_ENTITIES.register("shift_register", () -> BlockEntityType.Builder
+                    .of(ShiftRegisterBlockEntity::new, SHIFT_REGISTER.get())
+                    .build(null));
+
     public static final DeferredItem<CrystalItem> CRYSTAL_BLANK = ITEMS.register("crystal_blank",
             () -> new CrystalItem(new Item.Properties().stacksTo(16)));
 
@@ -186,6 +200,7 @@ public class LogicBlockMod {
                         output.accept(GLASS_CUTTER.get());
                         output.accept(OSCILLATOR.get());
                         output.accept(REPEATER.get());
+                        output.accept(SHIFT_REGISTER.get());
                         for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
                             output.accept(item.get());
                         }

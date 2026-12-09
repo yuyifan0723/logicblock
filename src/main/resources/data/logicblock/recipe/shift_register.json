@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "D": {
+      "item": "minecraft:repeater"
+    },
+    "P": {
+      "item": "minecraft:sticky_piston"
+    },
+    "C": {
+      "item": "logicblock:logic_circuit"
+    }
+  },
+  "pattern": [
+    " R ",
+    "RDR",
+    "PCP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:shift_register"
+  }
+}

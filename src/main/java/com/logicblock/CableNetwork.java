@@ -156,6 +156,9 @@ public final class CableNetwork {
         if (neighbour instanceof RepeaterBlockEntity repeater) {
             return repeater.emittedValueForFace(face.getOpposite().ordinal(), type.bits);
         }
+        if (neighbour instanceof ShiftRegisterBlockEntity register) {
+            return register.emittedValueForFace(face.getOpposite().ordinal(), type.bits);
+        }
         return null;
     }
 
@@ -168,7 +171,8 @@ public final class CableNetwork {
                 result.add(direction);
             } else if (other instanceof CircuitBlockEntity chip && chip.hasPaintedFace(direction.getOpposite().ordinal())) {
                 result.add(direction);
-            } else if (other instanceof CableBoxBlockEntity || other instanceof RepeaterBlockEntity) {
+            } else if (other instanceof CableBoxBlockEntity || other instanceof RepeaterBlockEntity
+                    || other instanceof ShiftRegisterBlockEntity) {
                 result.add(direction);
             }
         }

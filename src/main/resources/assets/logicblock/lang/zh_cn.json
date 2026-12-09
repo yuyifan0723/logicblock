@@ -110,5 +110,19 @@
   "message.logicblock.repeater_bits": "%s 位",
   "message.logicblock.repeater_target": "中继器校准位数：%s",
   "advancement.logicblock.repeater.title": "信号完整性",
-  "advancement.logicblock.repeater.description": "放置一个信号中继器"
+  "advancement.logicblock.repeater.description": "放置一个信号中继器",
+  "block.logicblock.shift_register": "移位寄存器",
+  "item.logicblock.shift_register": "移位寄存器",
+  "message.logicblock.register_info": "寄存器：容量 %s 位，进线面 %s / 出线面 %s",
+  "message.logicblock.register_input": "寄存器进线面：%s",
+  "message.logicblock.register_output": "寄存器出线面：%s",
+  "message.logicblock.set_cable_loss": "有损线缆现在每 %s 格损失 1 点",
+  "message.logicblock.set_register_capacity": "新寄存器容量设为 %s 位",
+  "message.logicblock.set_stick_size": "新内存条容量设为 %s KB",
+  "message.logicblock.set_disk_size": "新磁盘容量设为 %s MB",
+  "message.logicblock.set_heap_memory": "堆内存预算设为 %s MB",
+  "message.logicblock.set_virtual_memory": "虚拟内存预算设为 %s MB",
+  "message.logicblock.set_terminal_limit": "终端上传上限设为 %s MB",
+  "advancement.logicblock.register.title": "存入硅中",
+  "advancement.logicblock.register.description": "放置一个移位寄存器"
 }

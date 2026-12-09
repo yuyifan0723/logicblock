@@ -110,5 +110,19 @@
   "message.logicblock.repeater_bits": "%s-bit",
   "message.logicblock.repeater_target": "Repeater calibration: %s",
   "advancement.logicblock.repeater.title": "Signal Integrity",
-  "advancement.logicblock.repeater.description": "Place a signal repeater"
+  "advancement.logicblock.repeater.description": "Place a signal repeater",
+  "block.logicblock.shift_register": "Shift Register",
+  "item.logicblock.shift_register": "Shift Register",
+  "message.logicblock.register_info": "Register: %s bits, in %s / out %s",
+  "message.logicblock.register_input": "Register input face: %s",
+  "message.logicblock.register_output": "Register output face: %s",
+  "message.logicblock.set_cable_loss": "Lossy cables now lose one point every %s blocks",
+  "message.logicblock.set_register_capacity": "New registers will hold %s bits",
+  "message.logicblock.set_stick_size": "New memory sticks will hold %s KB",
+  "message.logicblock.set_disk_size": "New disks will hold %s MB",
+  "message.logicblock.set_heap_memory": "Heap memory budget is now %s MB",
+  "message.logicblock.set_virtual_memory": "Virtual memory budget is now %s MB",
+  "message.logicblock.set_terminal_limit": "Terminal uploads are capped at %s MB",
+  "advancement.logicblock.register.title": "Latched in Silicon",
+  "advancement.logicblock.register.description": "Place a shift register"
 }

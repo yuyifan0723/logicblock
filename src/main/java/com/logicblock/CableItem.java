@@ -114,7 +114,8 @@ public class CableItem extends BlockItem {
                 result.add(direction);
             } else if (entity instanceof CircuitBlockEntity chip && chip.hasPaintedFace(direction.getOpposite().ordinal())) {
                 result.add(direction);
-            } else if (entity instanceof CableBoxBlockEntity || entity instanceof RepeaterBlockEntity) {
+            } else if (entity instanceof CableBoxBlockEntity || entity instanceof RepeaterBlockEntity
+                    || entity instanceof ShiftRegisterBlockEntity) {
                 result.add(direction);
             }
         }
