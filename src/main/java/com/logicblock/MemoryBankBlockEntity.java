@@ -322,6 +322,20 @@ public class MemoryBankBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * Forget the pages this bank is holding. Another machine can write the same image through shared
+     * storage, and a cache that was correct when it was filled is simply out of date afterwards.
+     */
+    public void invalidateCache() {
+        if (store != null) {
+            store.close();
+            store = null;
+        }
+        if (level != null) {
+            showPage(viewOffset);
+        }
+    }
+
     public void onConfigurationChanged() {
         setChanged();
         if (level != null && !level.isClientSide) {

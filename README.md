@@ -180,6 +180,13 @@ is placed or removed *and* when a rack's disks change, because the rack is adver
 buffer live across drives, be written by whichever compute cluster produced it, and be read by a screen
 on its own clock without either side knowing about the other.
 
+Writing is the mirror image, and it lives on the input controller: press the capture button once per
+device the wide bus can see and the last one turns capturing off. Each new word arriving on its input
+face is then logged eight bytes at a time into that region, with the cursor walking forward rather than
+stamping one place, and a full target stops rather than overwriting what is already stored. Because a
+bank keeps its own page cache, a bank near the controller is told to forget the region it just lost, so
+what the panel shows afterwards is what the input actually wrote instead of what was cached before it.
+
 ### Tiled screens
 
 A panel can be bound to a framebuffer instead of a bus word: a segment list, a format, a byte offset,

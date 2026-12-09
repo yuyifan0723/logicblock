@@ -22,6 +22,7 @@ public class ControllerMenu extends AbstractContainerMenu {
     public static final int CYCLE_INPUT_FACE = 12;
     public static final int CYCLE_MEDIA = 13;
     public static final int TOGGLE_ENCODING = 14;
+    public static final int CYCLE_CAPTURE = 15;
 
     private final BlockPos pos;
     private final Role role;
@@ -99,6 +100,10 @@ public class ControllerMenu extends AbstractContainerMenu {
             }
             if (id == CYCLE_INPUT_FACE) {
                 input.cycleInputFace();
+                return true;
+            }
+            if (id == CYCLE_CAPTURE) {
+                input.cycleCaptureTarget(level);
                 return true;
             }
         }

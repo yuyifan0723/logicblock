@@ -63,9 +63,12 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
                 Component.translatable("gui.logicblock.controller_clear").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CLEAR_BINDING));
         if (menu.role() == ControllerMenu.Role.INPUT) {
-            EditorUi.button(graphics, font, hits, x + 8, y + 86, 190, 18,
+            EditorUi.button(graphics, font, hits, x + 8, y + 86, 96, 18,
                     Component.translatable("gui.logicblock.controller_face", inputFaceName()).getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_INPUT_FACE));
+            EditorUi.button(graphics, font, hits, x + 106, y + 86, 96, 18,
+                    Component.translatable("gui.logicblock.controller_capture", captureName()).getString(),
+                    EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_CAPTURE));
         } else {
             EditorUi.button(graphics, font, hits, x + 8, y + 86, 190, 18,
                     Component.translatable("gui.logicblock.controller_sources").getString(),
@@ -95,6 +98,15 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
             face = input.inputFace();
         }
         return Component.translatable("gui.logicblock.face." + face.getName()).getString();
+    }
+
+    private String captureName() {
+        var level = Minecraft.getInstance().level;
+        if (level != null && level.getBlockEntity(menu.getPos())
+                instanceof InputControllerBlockEntity input) {
+            return input.captureLabel();
+        }
+        return "off";
     }
 
     private void act(int action) {

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Player;
@@ -112,6 +113,107 @@ public class PipelineGameTests {
                 helper.fail("cleanup problem: " + e);
             }
         }
+        helper.succeed();
+    }
+
+    /**
+     * The other half of the shared storage story: an input decides where its data is written, so a bus
+     * word arriving at an input controller has to land in a memory bank or a disk rather than only being
+     * forwarded down a cable. This runs the world, not a helper method.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void anInputLogsIntoSharedStorage(GameTestHelper helper) {
+        BlockPos here = new BlockPos(2, 1, 2);
+        helper.setBlock(here, LogicBlockMod.INPUT_CONTROLLER.get());
+        InputControllerBlockEntity controller = helper.getBlockEntity(here);
+        helper.setBlock(here.north(), LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(here.north());
+        bank.installStick(MemoryStickItem.withSize(16 * 1024));
+        StorageBus.invalidate();
+
+        var server = (net.minecraft.server.level.ServerLevel) helper.getLevel();
+        helper.assertTrue(controller.cycleCaptureTarget(server) == 0,
+                "the first press must pick the bank the controller can see");
+        helper.assertTrue(!controller.captureTarget().isEmpty(), "and a target is named");
+        helper.assertTrue(controller.captureLabel().startsWith("mem:")
+                        && controller.captureLabel().contains("@0+"),
+                "which the panel can describe, got " + controller.captureLabel());
+
+        // Fifteen on the input face is the incoming word.
+        while (controller.inputFace() != Direction.UP) {
+            controller.cycleInputFace();
+        }
+        helper.setBlock(here.above(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK);
+
+        helper.startSequence()
+                .thenExecuteAfter(4, () -> {
+                    helper.assertTrue(controller.capturedBytes() == 8L,
+                            "one word is eight bytes, got " + controller.capturedBytes());
+                    try {
+                        helper.assertTrue(bank.debugReadInt(0) == 15,
+                                "the word must be in the bank's image, got " + bank.debugReadInt(0));
+                    } catch (IOException e) {
+                        helper.fail("io problem: " + e);
+                    }
+                })
+                .thenExecute(() -> helper.setBlock(here.above(),
+                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()))
+                .thenExecuteAfter(4, () -> {
+                    helper.assertTrue(controller.captureCursor() == 16L,
+                            "the cursor walks instead of stamping one spot, got "
+                                    + controller.captureCursor());
+                    helper.assertTrue(controller.capturedBytes() == 16L,
+                            "two words logged, got " + controller.capturedBytes());
+                })
+                .thenSucceed();
+    }
+
+    /** Negative leg: with no capture target an input must not touch storage at all. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void anInputWithoutATargetWritesNothing(GameTestHelper helper) {
+        BlockPos here = new BlockPos(2, 1, 2);
+        helper.setBlock(here, LogicBlockMod.INPUT_CONTROLLER.get());
+        InputControllerBlockEntity controller = helper.getBlockEntity(here);
+        helper.setBlock(here.north(), LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(here.north());
+        bank.installStick(MemoryStickItem.withSize(16 * 1024));
+        while (controller.inputFace() != Direction.UP) {
+            controller.cycleInputFace();
+        }
+        helper.setBlock(here.above(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK);
+        helper.assertTrue(controller.captureTarget().isEmpty(), "nothing is configured");
+
+        helper.startSequence()
+                .thenExecuteAfter(10, () -> {
+                    helper.assertTrue(controller.capturedBytes() == 0L,
+                            "an unconfigured input writes nowhere, got " + controller.capturedBytes());
+                    try {
+                        helper.assertTrue(bank.debugReadInt(0) == 0, "and the image stays empty");
+                    } catch (IOException e) {
+                        helper.fail("io problem: " + e);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** The capture target is a configuration, so it has to survive a chunk reload. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theCaptureTargetSurvivesASave(GameTestHelper helper) {
+        BlockPos here = new BlockPos(2, 1, 2);
+        helper.setBlock(here, LogicBlockMod.INPUT_CONTROLLER.get());
+        InputControllerBlockEntity controller = helper.getBlockEntity(here);
+        java.util.UUID id = java.util.UUID.randomUUID();
+        controller.setCapture(java.util.List.of(
+                new Segment(Segment.KIND_MEMORY, id.toString(), 0, 128)));
+
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        controller.saveAdditional(tag, helper.getLevel().registryAccess());
+        InputControllerBlockEntity reloaded = new InputControllerBlockEntity(
+                helper.absolutePos(here), LogicBlockMod.INPUT_CONTROLLER.get().defaultBlockState());
+        reloaded.loadAdditional(tag, helper.getLevel().registryAccess());
+        helper.assertTrue(reloaded.captureTarget().size() == 1, "the target reloads");
+        helper.assertTrue(reloaded.captureLabel().contains(id.toString().substring(0, 8)),
+                "and still names the same image, got " + reloaded.captureLabel());
         helper.succeed();
     }
 
