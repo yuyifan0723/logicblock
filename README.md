@@ -140,11 +140,18 @@ front end keeps running. A read miss answers BUSY and the processor retries.
 
 ### Memory bank bus
 
-One shared 32-bit line: `31-30` opcode (NOP, READ, WRITE, REFRESH), `25` idle strobe, `24` enable,
-`23-0` byte address in a 16 MB space where the top two bits pick one of four sticks. A write
+One shared 32-bit line: `31-30` opcode (NOP, READ, WRITE, REFRESH), `29-26` spare, `25` idle strobe,
+`24` enable, `23-0` byte address in a 16 MB space where the top two bits pick one of four sticks. A write
 commits on the following cycle, whose word is the pure payload; a read returns on the fourth
 cycle. The bank accepts no more than five cycles a second and idles on NOP. Contents live in a
 sparse file under `config/logicblock/memory`, so a bank that never gets written costs nothing.
+
+One spare bit is spent on the design's bit select: with `26` set, a write takes the word after its value
+as a bit mask and commits a read-modify-write, so a single bit of memory can be changed without reading
+the word back over the bus first. The design's original sketch listed row, column, sector and bit fields
+summing to thirty three bits behind a "32 bit input" heading, which cannot fit; byte addressing plus this
+mask is what closes the gap, and any other field layout an operator prefers is a program on the input
+face rather than a change here.
 
 ## Shared storage over the wide bus
 

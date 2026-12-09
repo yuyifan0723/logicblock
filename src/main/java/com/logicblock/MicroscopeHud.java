@@ -13,15 +13,18 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 
 /**
- * The microscope overlay. It draws the diagnostic reading for whatever the crosshair is on, in the
- * bottom left where the debug text is not, and only while the instrument is actually being worn or
- * held: an always on readout would be noise.
+ * The microscope overlay. It draws the diagnostic reading for whatever the crosshair is on, on the
+ * right hand side as the design asks - the left is where the chat, the hotbar labels and the F3 column
+ * already live - and only while the instrument is actually being worn or held: an always on readout
+ * would be noise.
  */
 @EventBusSubscriber(modid = LogicBlockMod.MODID, value = Dist.CLIENT)
 public final class MicroscopeHud {
     private static final int MARGIN = 4;
     private static final int LINE_HEIGHT = 10;
     private static final int MAX_LINES = 9;
+    /** Enough room for the widest reading, so the text never runs off the screen edge. */
+    private static final int BLOCK_WIDTH = 190;
 
     private MicroscopeHud() {
     }
@@ -38,9 +41,14 @@ public final class MicroscopeHud {
             return;
         }
         GuiGraphics graphics = event.getGuiGraphics();
+        int right = graphics.guiWidth() - MARGIN;
         int y = graphics.guiHeight() - MARGIN - lines.size() * LINE_HEIGHT;
+        graphics.fill(right - BLOCK_WIDTH, y - 4, right, y + lines.size() * LINE_HEIGHT + 2, 0x900B1220);
         for (Component line : lines) {
-            graphics.drawString(minecraft.font, line, MARGIN, y, 0xFFE4EEF8, true);
+            String text = line.getString();
+            int width = minecraft.font.width(text);
+            graphics.drawString(minecraft.font, line, right - Math.min(BLOCK_WIDTH, width), y,
+                    0xFFE4EEF8, true);
             y += LINE_HEIGHT;
         }
     }

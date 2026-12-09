@@ -24,6 +24,47 @@ public class MemoryGameTests {
         return MemoryBankBlockEntity.command(MemoryBankBlockEntity.OPCODE_NOP, 0, true, strobe);
     }
 
+    /**
+     * The design's memory word has no room for both a full address and a bit select, so the bit level
+     * write is a third cycle instead: value, then mask. Only the masked bits may move.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void maskedWriteChangesOnlyTheSelectedBits(GameTestHelper helper) {
+        MemoryBankBlockEntity bank = bank(helper);
+        int address = 0x140;
+        bank.cycle(MemoryBankBlockEntity.command(
+                MemoryBankBlockEntity.OPCODE_WRITE, address, true, 0));
+        bank.cycle(MemoryBankBlockEntity.dataWord(0xFFFFFFFF));
+        try {
+            helper.assertTrue(bank.debugReadInt(address) == 0xFFFFFFFF, "the seed write must land");
+
+            BigInteger maskCommand = MemoryBankBlockEntity.maskedWriteCommand(address, true);
+            helper.assertTrue(maskCommand.testBit(26), "the command must ask for a mask phase, got "
+                    + maskCommand.toString(16));
+            bank.cycle(maskCommand);
+            helper.assertTrue(bank.awaitingWriteData(), "a masked write also waits for its payload");
+            bank.cycle(MemoryBankBlockEntity.dataWord(0x00000000));
+            helper.assertTrue(bank.debugReadInt(address) == 0xFFFFFFFF,
+                    "the value cycle alone must not commit anything, got "
+                            + Integer.toHexString(bank.debugReadInt(address)));
+            bank.cycle(MemoryBankBlockEntity.dataWord(0x0000F0F0));
+            helper.assertTrue(bank.debugReadInt(address) == 0xFFFF0F0F,
+                    "only the masked nibbles should clear, got "
+                            + Integer.toHexString(bank.debugReadInt(address)));
+            helper.assertTrue(!bank.awaitingWriteData(), "and the transaction must close");
+
+            // The plain path has to be untouched by the new phase.
+            bank.cycle(MemoryBankBlockEntity.command(
+                    MemoryBankBlockEntity.OPCODE_WRITE, address, true, 0));
+            bank.cycle(MemoryBankBlockEntity.dataWord(0x12345678));
+            helper.assertTrue(bank.debugReadInt(address) == 0x12345678,
+                    "a plain write still replaces the whole word");
+        } catch (IOException e) {
+            helper.fail("io problem: " + e);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void writeTransactionCommitsOnTheNextCycle(GameTestHelper helper) {
         MemoryBankBlockEntity bank = bank(helper);

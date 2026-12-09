@@ -47,6 +47,13 @@ public class MemoryBankBlockEntity extends BlockEntity {
     public static final int OPCODE_READ = 1;
     public static final int OPCODE_WRITE = 2;
     public static final int OPCODE_REFRESH = 3;
+    /**
+     * Spare command bit that turns a write into a read modify write: the word after the value carries
+     * the bit mask, so one bit of memory can be changed without a read back through the bus. This is the
+     * bit select field the design sketch asked for, which does not fit in the thirty two bit word
+     * alongside a full address.
+     */
+    public static final int BIT_MASK_PHASE = 26;
 
     private final List<ItemStack> sticks = new ArrayList<>();
     private UUID storeId = UUID.randomUUID();
@@ -66,6 +73,9 @@ public class MemoryBankBlockEntity extends BlockEntity {
     private int refreshes;
     private int lastAddress = -1;
     private int pendingWriteAddress = -1;
+    /** 0 idle, 1 awaiting a data word, 2 awaiting a data word that is followed by a mask, 3 awaiting a mask. */
+    private int writePhase;
+    private int pendingValue;
     private int cycleNumber;
     /** Reads waiting for their answer cycle, oldest first; {@code releaseCycle} is absolute. */
     private final int[] readAddresses = new int[READ_LATENCY_CYCLES];
@@ -113,9 +123,29 @@ public class MemoryBankBlockEntity extends BlockEntity {
     /** One bus cycle: the controller presented a new word. */
     void cycle(BigInteger word) {
         cycleNumber++;
-        if (pendingWriteAddress >= 0) {
-            writeWord(pendingWriteAddress, word.and(BigInteger.valueOf(0xFFFFFFFFL)).intValue());
+        int payload = word.and(BigInteger.valueOf(0xFFFFFFFFL)).intValue();
+        if (writePhase == 1) {
+            writeWord(pendingWriteAddress, payload);
             pendingWriteAddress = -1;
+            writePhase = 0;
+            drainReads();
+            publish();
+            return;
+        }
+        if (writePhase == 2) {
+            // The value arrived; the mask is the next cycle, and until then nothing is committed.
+            pendingValue = payload;
+            writePhase = 3;
+            drainReads();
+            publish();
+            return;
+        }
+        if (writePhase == 3) {
+            int kept = readWord(pendingWriteAddress);
+            writeWord(pendingWriteAddress, (kept & ~payload) | (pendingValue & payload));
+            pendingWriteAddress = -1;
+            pendingValue = 0;
+            writePhase = 0;
             drainReads();
             publish();
             return;
@@ -140,6 +170,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
             }
             case OPCODE_WRITE -> {
                 pendingWriteAddress = address;
+                writePhase = word.testBit(BIT_MASK_PHASE) ? 2 : 1;
                 lastAddress = address;
             }
             case OPCODE_REFRESH -> refreshes++;
@@ -384,11 +415,25 @@ public class MemoryBankBlockEntity extends BlockEntity {
     }
 
     /** Command word: opcode, enable, the idle strobe that marks a live cycle, and the address. */
+    /** A write whose second word is a bit mask, changing only the bits the mask selects. */
+    public static BigInteger maskedWriteCommand(int address, boolean enable) {
+        return command(OPCODE_WRITE, address, enable, 0, 1);
+    }
+
     public static BigInteger command(int opcode, int address, boolean enable, int strobe) {
+        return command(opcode, address, enable, strobe, 0);
+    }
+
+    /**
+     * The wire format: two opcode bits, four spare bits above the enable, a strobe, the enable and a
+     * twenty four bit address. {@code extra} fills the spare nibble, which is where the mask phase lives.
+     */
+    public static BigInteger command(int opcode, int address, boolean enable, int strobe, int extra) {
         long value = ((long) (opcode & 0x3) << 30)
                 | (address & 0xFFFFFFL)
                 | (enable ? 1L << 24 : 0L)
-                | ((strobe & 1L) << 25);
+                | ((strobe & 1L) << 25)
+                | ((long) (extra & 0xF) << BIT_MASK_PHASE);
         return BigInteger.valueOf(value & 0xFFFFFFFFL);
     }
 
@@ -510,6 +555,8 @@ public class MemoryBankBlockEntity extends BlockEntity {
         tag.putInt("Operations", operations);
         tag.putInt("Refreshes", refreshes);
         tag.putInt("PendingWrite", pendingWriteAddress);
+        tag.putInt("WritePhase", writePhase);
+        tag.putInt("PendingValue", pendingValue);
         tag.putInt("CycleNumber", cycleNumber);
         program.save(tag);
         int[] pending = new int[outstandingReads * 2];
@@ -545,6 +592,8 @@ public class MemoryBankBlockEntity extends BlockEntity {
         operations = tag.getInt("Operations");
         refreshes = tag.getInt("Refreshes");
         pendingWriteAddress = tag.contains("PendingWrite") ? tag.getInt("PendingWrite") : -1;
+        writePhase = Math.max(0, Math.min(3, tag.getInt("WritePhase")));
+        pendingValue = tag.getInt("PendingValue");
         cycleNumber = tag.getInt("CycleNumber");
         program.load(tag);
         outstandingReads = 0;

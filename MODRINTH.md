@@ -41,7 +41,8 @@ state disks and a wall of screens.
   4 tick 与内存集做一次 32 位事务，从而把 20 Hz 前端与 5 Hz 后端解耦。移位支持逻辑/算术/循环，
   一次 64 位以内一个 tick 完成。
 - **内存集**：最多 4 根内存条，共用一条 32 位复用总线（24 位地址 + 读写命令 + 数据相位），**最高
-  5 Hz**，读操作流水化以便寄存器一次挂多个请求。
+  5 Hz**，读操作流水化以便寄存器一次挂多个请求。写入分整字与**按位掩码**两种，后者多用一拍传掩码，
+  于是不必先读回就能只改一个位。
 - **内存条 / 内存颗粒 / 陶瓷电容**：陶瓷电容 → 内存颗粒 → 内存条（默认 16 KB，可用指令调到 1 KB–4 MB）
   → 内存集。内容按 1024 字节分页写入服务端文件，**没碰过的页不落盘**，所以再大的地址空间也不会吃穿堆。
 - **闪存颗粒 / 存储单元 / 固态磁盘 / 磁盘架**：见「存储体系」。磁盘架有 8 个盘位，带 HEX 查看与逐字节
@@ -249,7 +250,9 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   services as one 32-bit transaction every 4 ticks, which is what decouples the fast front end from the
   5 Hz main memory. Shifts are logical, arithmetic or rotate, up to 64 bits in one tick.
 - **Memory bank**: up to 4 sticks behind one 32-bit multiplexed bus (24 address bits plus a write
-  phase), at most **5 Hz**, with pipelined reads so a register can keep several requests in flight.
+  phase), at most **5 Hz**, with pipelined reads so a register can keep several requests in flight. A
+  write is either a whole word or a bit mask, which costs one extra cycle and saves having to read the
+  word back before changing a single bit.
 - **Memory stick / die / ceramic capacitor**: capacitors make dies, dies make sticks (16 KB by default,
   1 KB to 4 MB by command), sticks make a bank. Contents live in 1024-byte pages in server-side files
   and **untouched pages are never written**, so a large address space does not eat the Java heap.
