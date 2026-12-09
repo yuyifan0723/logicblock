@@ -95,10 +95,11 @@ per-block redstone delay. Port widths of 1, 2 or 4 bits map 0-15 redstone streng
 to values (1 bit: 0/1, 2 bit: four segments, 4 bit: raw strength).
 
 Storage blocks read whatever machine faces them, so pointing two configured faces at each other
-is enough to move a bus; cables are for reaching across distance. A lossy cable loses one unit of
-value every two blocks by default (`/logicblock cable loss <1-64>`), only along a continuous run
-of the same type, and a cable box restarts the count. A narrower signal still rides a wider cable
-— the width decides what fits, not whether it can be sent.
+is enough to move a bus; cables are for reaching across distance. On a lossy cable every four-bit
+lane loses one redstone level every two blocks by default (`/logicblock cable loss <1-64>`), only
+along a continuous run of the same type, and a cable box restarts the count. Because the decay is
+per lane, an eight bit payload on a 32-bit lossy cable dies at thirty blocks just like a four bit
+one: the width decides what fits, not how far it travels.
 
 The resolver walks a network once per change rather than once per block, covers a thousand cables
 per resolve so a huge grid settles over several ticks, and leaves a cable that touches an unloaded

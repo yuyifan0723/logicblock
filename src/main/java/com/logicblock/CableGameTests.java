@@ -127,4 +127,36 @@ public class CableGameTests {
                 })
                 .thenSucceed();
     }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void lossEatsEveryLaneSoReachFollowsStrength(GameTestHelper helper) {
+        // Four bits: one level every two blocks, full strength gone after thirty.
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(15), 4, 2, 0).intValue() == 15,
+                "distance zero keeps the level");
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(15), 4, 2, 2).intValue() == 14,
+                "two blocks cost one level");
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(15), 4, 2, 28).intValue() == 1,
+                "twenty eight blocks leave a single level");
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(15), 4, 2, 30).signum() == 0,
+                "thirty blocks distort the bus completely");
+
+        // Eight bits fades both nibbles together, so the reach stays thirty rather than five ten.
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(0xFF), 8, 2, 2).intValue() == 0xEE,
+                "each nibble loses one level, got "
+                        + Integer.toHexString(CableNetwork.applyLoss(BigInteger.valueOf(0xFF), 8, 2, 2).intValue()));
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(0xFF), 8, 2, 30).signum() == 0,
+                "an eight bit payload must die at thirty blocks");
+
+        // Width decides what fits, not how far it goes.
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(0xFF), 32, 2, 28).intValue() == 0x11,
+                "the same payload on a 32-bit cable must fade identically");
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(0xFF), 32, 2, 30).signum() == 0,
+                "and die at the same distance");
+
+        // A dead nibble must not borrow from its neighbour.
+        helper.assertTrue(CableNetwork.applyLoss(BigInteger.valueOf(0xF0), 8, 2, 2).intValue() == 0xE0,
+                "the empty low nibble stays empty, got "
+                        + Integer.toHexString(CableNetwork.applyLoss(BigInteger.valueOf(0xF0), 8, 2, 2).intValue()));
+        helper.succeed();
+    }
 }

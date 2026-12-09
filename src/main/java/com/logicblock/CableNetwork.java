@@ -85,8 +85,7 @@ public final class CableNetwork {
         }
 
         int blocksPerLoss = CableSettings.blocksPerLossPoint();
-        Map<BlockPos, BigInteger> resolved = new HashMap<>();
-        while (!queue.isEmpty()) {
+        Map<BlockPos, BigInteger> resolved = new HashMap<>();        while (!queue.isEmpty()) {
             State state = queue.poll();
             if (resolved.containsKey(state.pos)) {
                 continue;
@@ -108,11 +107,7 @@ public final class CableNetwork {
                 int distance = state.distance + 1;
                 BigInteger value = state.sourceValue;
                 if (node.getCableType().lossy) {
-                    int lost = distance / blocksPerLoss;
-                    value = lost <= 0 ? state.sourceValue : state.sourceValue.subtract(BigInteger.valueOf(lost));
-                    if (value.signum() < 0) {
-                        value = BigInteger.ZERO;
-                    }
+                    value = applyLoss(state.sourceValue, node.getCableType().bits, blocksPerLoss, distance);
                 }
                 queue.add(new State(next, value, state.sourceValue, distance));
             }
@@ -135,6 +130,33 @@ public final class CableNetwork {
             level.sendBlockUpdated(cable.getBlockPos(), cable.getBlockState(), cable.getBlockState(),
                     net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
         }
+    }
+
+    /**
+     * Attenuation on a lossy run. Each nibble of the bus is a four level redstone lane, so noise
+     * eats one level from every lane at once rather than subtracting from the whole number: a
+     * lane whose value falls to nothing is gone, and no lane survives more than fifteen lost
+     * levels. That is why an eight bit payload on a wide lossy cable dies at thirty blocks with
+     * the default two blocks per level, whatever the cable width.
+     */
+    public static BigInteger applyLoss(BigInteger value, int bits, int blocksPerLoss, int distance) {
+        int lost = Math.max(0, distance / Math.max(1, blocksPerLoss));
+        if (lost == 0) {
+            return value;
+        }
+        if (lost >= 16) {
+            return BigInteger.ZERO;
+        }
+        int lanes = Math.max(1, (bits + 3) / 4);
+        BigInteger result = BigInteger.ZERO;
+        BigInteger nibble = BigInteger.valueOf(15);
+        for (int lane = 0; lane < lanes; lane++) {
+            int level = value.shiftRight(lane * 4).and(nibble).intValue();
+            if (level > lost) {
+                result = result.or(BigInteger.valueOf(level - lost).shiftLeft(lane * 4));
+            }
+        }
+        return result;
     }
 
     private static boolean fullyLoaded(ServerLevel level, BlockPos pos) {
