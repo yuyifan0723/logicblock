@@ -153,6 +153,13 @@ public final class DiagnosticView {
             lines.add(Component.translatable("gui.logicblock.diag.keyboard",
                     keyboard.isHeld() ? keyboard.lastCode() : -1, keyboard.keysSent(),
                     keyboard.outputFace().getName()));
+        } else if (entity instanceof OscillatorBlockEntity oscillator) {
+            lines.add(Component.translatable("gui.logicblock.diag.oscillator",
+                    oscillator.getPeriod(), oscillator.phase(), oscillator.getOutputStrength(),
+                    oscillator.isRunning() ? 1 : 0));
+            if (!oscillator.isRunning()) {
+                lines.add(Component.translatable("gui.logicblock.diag.not_kicked"));
+            }
         } else if (entity instanceof MouseBlockEntity mouse) {
             lines.add(Component.translatable("gui.logicblock.diag.mouse",
                     mouse.isHeld() ? mouse.lastCode() : -1, mouse.keysSent(),
@@ -195,6 +202,7 @@ public final class DiagnosticView {
                 || entity instanceof DiskRackBlockEntity || entity instanceof ScreenBlockEntity
                 || entity instanceof ControllerBlockEntity || entity instanceof CableBoxBlockEntity
                 || entity instanceof RepeaterBlockEntity || entity instanceof KeyboardBlockEntity
-                || entity instanceof MouseBlockEntity || entity instanceof TerminalBlockEntity;
+                || entity instanceof MouseBlockEntity || entity instanceof TerminalBlockEntity
+                || entity instanceof OscillatorBlockEntity;
     }
 }

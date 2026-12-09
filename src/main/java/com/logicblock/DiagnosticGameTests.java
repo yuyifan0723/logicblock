@@ -225,6 +225,27 @@ public class DiagnosticGameTests {
         helper.succeed();
     }
 
+    /** The clock family was the one machine the microscope stayed silent about. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void anOscillatorReportsItsPeriodAndPhase(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.OSCILLATOR.get());
+        OscillatorBlockEntity oscillator = helper.getBlockEntity(HERE);
+        oscillator.setPeriod(64);
+        helper.assertTrue(DiagnosticView.isReadable(oscillator),
+                "the microscope must claim to know an oscillator");
+        boolean hasLine = false;
+        for (net.minecraft.network.chat.Component line : DiagnosticView.inspect(oscillator)) {
+            if (line.toString().contains("diag.oscillator")) {
+                hasLine = true;
+            }
+        }
+        helper.assertTrue(hasLine, "and must show its reading, got " + DiagnosticView.inspect(oscillator));
+        helper.assertTrue(DiagnosticView.inspect(oscillator).stream()
+                        .anyMatch(line -> line.toString().contains("diag.not_kicked")),
+                "an oscillator without a start pulse must say so");
+        helper.succeed();
+    }
+
     private static final class PlayerProbe {
         boolean wearingNothing() {
             return MicroscopeItem.wornBy(null) || MicroscopeItem.activeFor(null);

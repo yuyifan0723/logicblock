@@ -358,5 +358,7 @@
   "gui.logicblock.diag.severity.warn": "信号在衰减",
   "gui.logicblock.diag.severity.fatal": "信号丢失或被截断",
   "gui.logicblock.picker_pixels": "图式：%s",
-  "gui.logicblock.diag.mouse": "鼠标：%s   已发 %s 次   出面 %s"
+  "gui.logicblock.diag.mouse": "鼠标：%s   已发 %s 次   出面 %s",
+  "gui.logicblock.diag.oscillator": "晶振：周期 %s tick  相位 %s  输出 %s  运行 %s",
+  "gui.logicblock.diag.not_kicked": "背面还在等一个起振脉冲"
 }
