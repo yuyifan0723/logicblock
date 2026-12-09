@@ -429,11 +429,18 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Verified without Create: the reduction arithmetic (which lives in `CrystalItem.grind`, not in the
-compat class, so it is reachable by a test), the line extraction, and that all three Create-only
-resources plus the compat serializer stay invisible while Create is absent. Not yet verified: a live
-millstone and a live linker, because Create 6 for 1.21.1 needs Flywheel and Ponder, and neither is
-obtainable from the reachable mirrors - so that check waits for those jars to be placed in `libs/`.
+Both sides are tested. The ordinary build runs 215 legs with no Create and confirms the three gated
+resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 it carries inside its own jar, and runs 217: the
+grinding table is taken out of the recipe manager and asked to match and roll a real blank (128 becomes
+124, a blank already at the floor is refused), and the display source Create finds for an output manager
+is ours and names itself without reaching for a registry id it does not own.
+
+Compat classes extend Create's types, and NeoForge lists every class in a mod file reflectively when it
+gathers game tests and event handlers - reading a signature that mentions `DisplaySource` is enough to
+throw - so one switch decides both halves: `-PwithCreate` compiles `src/compat/java` and puts Create on
+the run classpath, and the plain build ships a jar with no Create reference in it at all. The compat
+variant is meant to be published as a second file beside the main one.
 
 ## Build
 
