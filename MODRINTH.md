@@ -67,7 +67,9 @@ state disks and a wall of screens.
 TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次写有 0.05% 概率让某一页的损坏加一级**
 （最多 8 级）；损坏越深，读回偏差的概率越高、一次翻掉的位也越多——不是整页归零，而是零星几个字节悄悄
 变化，与真实坏块一致。页可以逐页查看与修补；每页都坏到不可用时磁盘判定报废，并解锁对应成就。
-磁盘本身有超级块、FAT、目录页与查找表，使用前需格式化。
+磁盘本身有超级块、FAT、目录页与查找表，使用前需格式化。盘片还可切成最多 4 个具名分区（记录在超级块里）：
+写进某个分区的文件不会越过边界去占邻居的簇，写失败会把已经占下的簇交还，装有文件的分区不允许删除，
+而在没有分区表的旧镜像上仍然按整盘一块使用。
 
 ### 输入输出与显示
 
@@ -289,7 +291,11 @@ chance of deepening one page's damage by one level** (up to 8). The deeper the d
 chance a read is wrong and the more bits it flips, so a failing drive returns a few quietly changed
 bytes rather than a zeroed page, which is what real bad blocks do. Pages can be inspected and repaired
 one at a time; a drive whose every page is dead is beyond saving and unlocks the matching trophy. A disk
-carries a superblock, an allocation table, a directory and a lookup table, and has to be formatted first.
+carries a superblock, an allocation table, a directory and a lookup table, and has to be formatted
+first. It can also be carved into up to four named partitions recorded in the superblock: a file written
+into one cannot allocate past its edge, a write that runs out of room gives back what it claimed, an
+extent holding a file cannot be removed, and an image without a table still reports one whole disk
+extent so it stays usable.
 
 ### Input, output and displays
 

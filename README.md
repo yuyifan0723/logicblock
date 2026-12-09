@@ -125,6 +125,11 @@ cable width and a single 128 bit harness are all asserted.
 - Files: save/load `.logicblock` JSON under `config/logicblock/circuits`.
   The format is compatible with the standalone HTML editor.
 
+Disk images are structured the way the design lists it: a superblock, a cluster allocation table, a
+directory of files with their byte sizes, and a partition table of up to four named extents. Writing into a
+partition cannot cross its edge, a failed write releases the clusters it had taken, and a partition holding a
+file cannot be removed.
+
 ## State and storage
 
 Every design carries one **memory cell** that cannot be deleted. It has `d[8]`, `ld` and `clk`
