@@ -287,8 +287,35 @@ public class RegisterGameTests {
         BigInteger narrow = register.emittedValueForFace(Direction.EAST.ordinal(), 32);
         helper.assertTrue(narrow != null && narrow.longValue() == (PATTERN & 0xFFFFFFFFL),
                 "a 32-bit cable sees the low half, got " + narrow);
-        BigInteger quiet = register.emittedValueForFace(Direction.WEST.ordinal(), 64);
-        helper.assertTrue(quiet == null, "only the downlink and the bus out face emit");
+        helper.assertTrue(register.emittedValueForFace(Direction.WEST.ordinal(), 64) == null,
+                "only the downlink and the bus out face emit");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void configuredFacesTalkWithoutACable(GameTestHelper helper) {
+        BlockPos here = new BlockPos(2, 1, 2);
+        helper.setBlock(here, LogicBlockMod.SHIFT_REGISTER.get());
+        ShiftRegisterBlockEntity register = helper.getBlockEntity(here);
+        helper.setBlock(here.east(), LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(here.east());
+
+        // The bank listens on its west face, the register answers on its east face: no cable.
+        register.beat(ShiftRegisterBlockEntity.frame(
+                ShiftRegisterBlockEntity.OP_WRITE, 0, 0, 0), NONE);
+        register.beat(BigInteger.valueOf(0x0000000013579BDFL), NONE);
+        runTo(register, 3);
+
+        // The level itself wants absolute coordinates, unlike the helper's relative ones.
+        BlockPos bankPos = helper.absolutePos(here.east());
+        BigInteger seen = CableNetwork.machineValueAt(helper.getLevel(), bankPos, Direction.WEST, 32);
+        helper.assertTrue(seen != null, "the register must drive the face it was given");
+        helper.assertTrue(bank.getFaceStrength(Direction.EAST.ordinal()) == 0,
+                "a bank with nothing to say keeps its output quiet");
+
+        BigInteger full = register.emittedValueForFace(Direction.EAST.ordinal(), 64);
+        helper.assertTrue(full != null && full.longValue() != 0L,
+                "the acknowledgement should be visible on the face, got " + full);
         helper.succeed();
     }
 }

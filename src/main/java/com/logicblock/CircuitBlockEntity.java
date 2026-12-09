@@ -96,7 +96,7 @@ public class CircuitBlockEntity extends BlockEntity {
                     : CircuitSimulator.rawToBits(raw, node.bits));
         }
 
-        Map<Integer, Map<String, int[]>> values = CircuitSimulator.evaluate(circuit, nodeInputs);
+        Map<Integer, Map<String, int[]>> values = CircuitSimulator.evaluateStep(circuit, nodeInputs);
         nodeValues = values;
 
         int[] newOutputs = new int[FACES];
@@ -206,6 +206,28 @@ public class CircuitBlockEntity extends BlockEntity {
 
     public CircuitDef getCircuit() {
         return circuit;
+    }
+
+    /** The identity a programmed design carries, printed by the wrench and the commands. */
+    public String identity() {
+        circuit.ensureIdentity();
+        return circuit.identity();
+    }
+
+    /** Contents of the built-in memory cell, for inspection. */
+    public int memoryCell() {
+        int value = 0;
+        for (CircuitDef.Node node : circuit.nodes) {
+            if (CircuitDef.MEMORY_TYPE.equals(node.type)) {
+                int[] bits = node.cellBits();
+                for (int i = 0; i < bits.length; i++) {
+                    if (bits[i] != 0) {
+                        value |= 1 << i;
+                    }
+                }
+            }
+        }
+        return value;
     }
 
     public void setCircuit(CircuitDef circuit) {

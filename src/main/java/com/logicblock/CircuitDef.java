@@ -25,15 +25,22 @@ public final class CircuitDef {
     public String format = FORMAT;
     public int version = VERSION;
     public String name = "Circuit";
+    /** Identity of the programmed design, which is what a placed block reports. */
+    public String uuid;
     public List<Port> inputs = new ArrayList<>();
     public List<Port> outputs = new ArrayList<>();
     public List<Node> nodes = new ArrayList<>();
     public List<Wire> wires = new ArrayList<>();
     public int nextId = 1;
 
+    /** Every design carries exactly one of these, and it cannot be deleted. */
+    public static final String MEMORY_TYPE = "MEM";
+    public static final int MEMORY_BITS = 8;
+
     public static CircuitDef blank(String name) {
         CircuitDef def = new CircuitDef();
         def.name = name;
+        def.normalize(true);
         return def;
     }
 
@@ -42,7 +49,7 @@ public final class CircuitDef {
         if (def == null) {
             throw new JsonSyntaxException("empty circuit");
         }
-        def.normalize();
+        def.normalize(true);
         return def;
     }
 
@@ -55,7 +62,7 @@ public final class CircuitDef {
         return fromJson(GSON.toJson(this));
     }
 
-    private void normalize() {
+    private void normalize(boolean root) {
         if (inputs == null) {
             inputs = new ArrayList<>();
         }
@@ -84,13 +91,47 @@ public final class CircuitDef {
                 node.bits = 1;
             }
             if (node.chip != null) {
-                node.chip.normalize();
+                node.chip.normalize(false);
             }
         }
         nextId = Math.max(nextId, maxId + 1);
         // Drop wires pointing at nodes that no longer exist.
         wires.removeIf(w -> w == null || w.from == null || w.to == null
                 || findNode(w.from.node) == null || findNode(w.to.node) == null);
+        if (root) {
+            ensureMemoryCell();
+            ensureIdentity();
+        } else {
+            // A nested chip keeps its own memory cell only if the author wired one in.
+            for (Node node : nodes) {
+                if (MEMORY_TYPE.equals(node.type)) {
+                    node.builtin = false;
+                }
+            }
+        }
+    }
+
+    /** Adds the memory cell when an older file has none, and never twice. */
+    public void ensureMemoryCell() {
+        for (Node node : nodes) {
+            if (MEMORY_TYPE.equals(node.type)) {
+                node.builtin = true;
+                return;
+            }
+        }
+        Node cell = addNode(MEMORY_TYPE, "MEM", 250, 210, CircuitColors.DEFAULT, 1);
+        cell.builtin = true;
+    }
+
+    /** Programs get an identity, which is how a placed block is referenced by commands. */
+    public void ensureIdentity() {
+        if (uuid == null || uuid.isBlank()) {
+            uuid = java.util.UUID.randomUUID().toString();
+        }
+    }
+
+    public String identity() {
+        return uuid == null ? "-" : uuid;
     }
 
     public Node findNode(int id) {
@@ -116,8 +157,40 @@ public final class CircuitDef {
     }
 
     public void removeNode(int id) {
+        Node node = findNode(id);
+        if (node != null && node.builtin) {
+            // The memory cell is part of the design, not a component the player can throw away.
+            return;
+        }
         nodes.removeIf(n -> n.id == id);
         wires.removeIf(w -> w.from.node == id || w.to.node == id);
+    }
+
+    /** True when the end is a driven pin rather than a receiving one. */
+    public boolean isOutput(End end) {
+        Node node = findNode(end.node);
+        return node != null && ports(node).outs().contains(end.port);
+    }
+
+    /**
+     * Pairs two pin lists in order and wires every pair output to input, which is what a bus
+     * drop needs: the caller picks one side then the other and the bit order does the rest.
+     * Self loops and pairs that cannot be oriented are skipped. Returns how many wires joined.
+     */
+    public int connectBus(List<End> a, List<End> b) {
+        int wired = 0;
+        for (int i = 0; i < Math.min(a.size(), b.size()); i++) {
+            End first = a.get(i);
+            End second = b.get(i);
+            End source = isOutput(first) ? first : second;
+            End sink = source == first ? second : first;
+            if (source.node == sink.node || !isOutput(source) || isOutput(sink)) {
+                continue;
+            }
+            connect(source, sink);
+            wired++;
+        }
+        return wired;
     }
 
     public Wire connect(End from, End to) {
@@ -191,6 +264,16 @@ public final class CircuitDef {
             case "OUTPUT" -> {
                 ins.add("a");
                 bits.put("a", node.bits);
+            }
+            case "MEM" -> {
+                ins.add("d");
+                ins.add("ld");
+                ins.add("clk");
+                outs.add("q");
+                bits.put("d", MEMORY_BITS);
+                bits.put("ld", 1);
+                bits.put("clk", 1);
+                bits.put("q", MEMORY_BITS);
             }
             case "NOT" -> {
                 ins.add("a");
@@ -267,8 +350,20 @@ public final class CircuitDef {
         public String color = CircuitColors.hex(CircuitColors.DEFAULT);
         public int bits = 1;
         public CircuitDef chip;
+        /** True for the memory cell every design must have; it cannot be deleted. */
+        public boolean builtin;
+        /** The memory cell's stored bits and the clock level last seen, so an edge commits once. */
+        public int[] cell;
+        public boolean cellClock;
         /** Debug input levels, editor only (never serialized). */
         public transient int[] debugValues;
+
+        public int[] cellBits() {
+            if (cell == null || cell.length != MEMORY_BITS) {
+                cell = new int[MEMORY_BITS];
+            }
+            return cell;
+        }
 
         public int[] debugValues() {
             int size = Math.max(1, bits);
@@ -288,6 +383,9 @@ public final class CircuitDef {
             node.color = color;
             node.bits = bits;
             node.chip = chip == null ? null : chip.copy();
+            node.builtin = builtin;
+            node.cell = cell == null ? null : cell.clone();
+            node.cellClock = cellClock;
             return node;
         }
     }

@@ -1,5 +1,8 @@
 package com.logicblock;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -150,5 +153,38 @@ public class CircuitGameTests {
                 .thenExecuteAfter(3, () -> helper.assertTrue(blockEntity.getOutput(Direction.SOUTH) == 0,
                         "no input should emit 0, got " + blockEntity.getOutput(Direction.SOUTH)))
                 .thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void busPairingWiresPinsInOrder(GameTestHelper helper) {
+        CircuitDef def = CircuitDef.blank("Bus");
+        CircuitDef.Node in = def.addNode("INPUT", "A", 0, 0, 3, 4);
+        CircuitDef.Node out = def.addNode("OUTPUT", "Y", 200, 0, 2, 4);
+
+        List<CircuitDef.End> sources = new ArrayList<>();
+        List<CircuitDef.End> sinks = new ArrayList<>();
+        for (int bit = 0; bit < 4; bit++) {
+            sources.add(CircuitDef.End.of(in.id, "y", bit));
+            sinks.add(CircuitDef.End.of(out.id, "a", bit));
+        }
+
+        // The order may be given the wrong way round; the pairing still has to drive outputs.
+        helper.assertTrue(def.connectBus(sinks, sources) == 4, "four pins should join as one bus");
+        helper.assertTrue(def.wires.size() == 4, "four wires, got " + def.wires.size());
+        for (int bit = 0; bit < 4; bit++) {
+            CircuitDef.End from = def.wires.get(bit).from;
+            helper.assertTrue(from.node == in.id && from.idx == bit,
+                    "wire " + bit + " should start at input bit " + bit + ", got " + from.idx);
+        }
+
+        sinks.remove(3);
+        helper.assertTrue(def.connectBus(sources, sinks) == 3, "a repeated bus drop rewires the same pins");
+        helper.assertTrue(def.wires.size() == 4,
+                "rewiring replaces rather than piles up, got " + def.wires.size());
+        def.wires.clear();
+        helper.assertTrue(def.connectBus(sources.subList(0, 2), sinks) == 2,
+                "unequal pair counts wire the common prefix only");
+        helper.assertTrue(def.wires.size() == 2, "two pins joined, got " + def.wires.size());
+        helper.succeed();
     }
 }

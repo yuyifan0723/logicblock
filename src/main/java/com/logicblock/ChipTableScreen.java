@@ -68,6 +68,9 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     private int canvasBottom;
 
     private Mode mode = Mode.NONE;
+    /** Pins picked for a bus: outputs on one side, inputs on the other, wired in click order. */
+    private final List<CircuitDef.End> busFrom = new ArrayList<>();
+    private final List<CircuitDef.End> busTo = new ArrayList<>();
     private double dragOffX;
     private double dragOffY;
     private CircuitDef.End wireFrom;
@@ -262,6 +265,28 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
 
         for (CircuitDef.Node node : circuit.nodes) {
             drawNode(graphics, node);
+        }
+
+        for (CircuitDef.End end : busFrom) {
+            markPin(graphics, end, 0xFFFFB020);
+        }
+        for (CircuitDef.End end : busTo) {
+            markPin(graphics, end, 0xFF34D399);
+        }
+        if (!busFrom.isEmpty() || !busTo.isEmpty()) {
+            graphics.drawString(font, Component.translatable("gui.logicblock.status.bus_pending",
+                            busFrom.size(), busTo.size()).getString(),
+                    canvasLeft + 6, canvasBottom - 14, EditorUi.WARN, false);
+        } else {
+            graphics.drawString(font, Component.translatable("gui.logicblock.bus_hint").getString(),
+                    canvasLeft + 6, canvasBottom - 14, EditorUi.TEXT_FAINT, false);
+        }
+    }
+
+    private void markPin(GuiGraphics graphics, CircuitDef.End end, int color) {
+        double[] at = pinPosition(end);
+        if (at != null) {
+            graphics.fill((int) at[0] - 4, (int) at[1] - 4, (int) at[0] + 4, (int) at[1] + 4, color);
         }
     }
 
@@ -625,10 +650,20 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             y += 11;
         }
 
+        graphics.drawString(font, Component.translatable("gui.logicblock.design_identity",
+                circuit.identity()), x, y, EditorUi.TEXT_FAINT, false);
+        y += 11;
+
         y += 6;
         if (selectedNode != null) {
             graphics.drawString(font, Component.translatable("gui.logicblock.selected", selectedNode.type),
                     x, y, TEXT_DIM, false);
+            y += 11;
+            if (selectedNode.builtin) {
+                graphics.drawString(font, Component.translatable("gui.logicblock.mem_locked").getString(),
+                        x, y, EditorUi.TEXT_FAINT, false);
+                y += 11;
+            }
             y += 12;
             labelBox.setX(x);
             labelBox.setY(y);
@@ -745,6 +780,9 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         if (fileOverlay || mouseX < canvasLeft || mouseX >= canvasRight || mouseY < canvasTop) {
             return false;
         }
+        if (button == 1) {
+            return busPick(mouseX, mouseY);
+        }
 
         Pin pin = pinAt(mouseX, mouseY);
         if (pin != null) {
@@ -839,6 +877,75 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         return node != null && CircuitDef.ports(node).outs().contains(end.port);
     }
 
+    /**
+     * Right click builds a bus. Pins picked first form one side; the opposite direction on another
+     * component forms the other, and every pair is routed as soon as the counts match. Clicking a
+     * component body instead of a pin pairs the whole waiting bus with that side in bit order, so
+     * an eight bit bundle is two clicks rather than sixteen.
+     */
+    private boolean busPick(double mouseX, double mouseY) {
+        Pin pin = pinAt(mouseX, mouseY);
+        if (pin != null) {
+            CircuitDef.End end = CircuitDef.End.of(pin.nodeId, pin.port, pin.idx);
+            if (busFrom.isEmpty()) {
+                busFrom.add(end);
+                say(Component.translatable("gui.logicblock.status.bus_start", 1).getString());
+            } else if (pinDir(busFrom.get(0)).equals(pinDir(end)) && sameComponent(end, busFrom.get(0))) {
+                busFrom.add(end);
+                say(Component.translatable("gui.logicblock.status.bus_start", busFrom.size()).getString());
+            } else {
+                busTo.add(end);
+                commitBus();
+            }
+            return true;
+        }
+        CircuitDef.Node node = nodeAt(mouseX, mouseY);
+        if (node != null && !busFrom.isEmpty()) {
+            String wanted = pinDir(busFrom.get(0)).equals("out") ? "in" : "out";
+            for (Pin candidate : pins) {
+                if (candidate.nodeId == node.id && candidate.dir.equals(wanted) && busTo.size() < busFrom.size()) {
+                    busTo.add(CircuitDef.End.of(candidate.nodeId, candidate.port, candidate.idx));
+                }
+            }
+            commitBus();
+            return true;
+        }
+        clearBus();
+        return true;
+    }
+
+    private String pinDir(CircuitDef.End end) {
+        return pinIsOutput(end) ? "out" : "in";
+    }
+
+    private boolean sameComponent(CircuitDef.End a, CircuitDef.End b) {
+        return a.node == b.node;
+    }
+
+    private void commitBus() {
+        if (busFrom.isEmpty() || busFrom.size() != busTo.size()) {
+            if (!busFrom.isEmpty()) {
+                say(Component.translatable("gui.logicblock.status.bus_pending",
+                        busFrom.size(), busTo.size()).getString());
+            }
+            return;
+        }
+        int wired = circuit.connectBus(busFrom, busTo);
+        clearBus();
+        recompute();
+        say(Component.translatable("gui.logicblock.status.bus_wired", wired).getString());
+    }
+
+    private void clearBus() {
+        busFrom.clear();
+        busTo.clear();
+    }
+
+    private void say(String message) {
+        status = message;
+        statusTicks = 100;
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (mouseX >= canvasLeft && mouseX < canvasRight) {
@@ -866,6 +973,11 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         if (keyCode == GLFW.GLFW_KEY_DELETE || keyCode == GLFW.GLFW_KEY_BACKSPACE) {
             if (getFocused() != null) {
                 return false;
+            }
+            if (!busFrom.isEmpty() || !busTo.isEmpty()) {
+                clearBus();
+                say(Component.translatable("gui.logicblock.status.bus_cleared").getString());
+                return true;
             }
             if (selectedNode != null) {
                 circuit.removeNode(selectedNode.id);
@@ -968,6 +1080,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         selectedNode = null;
         selectedWire = null;
         selectedWireIndex = -1;
+        clearBus();
         recompute();
     }
 
@@ -1096,6 +1209,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             selectedNode = null;
             selectedWire = null;
             selectedWireIndex = -1;
+            clearBus();
             fileOverlay = false;
             recompute();
             status("file_loaded");

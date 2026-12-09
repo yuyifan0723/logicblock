@@ -217,18 +217,11 @@ public class MemoryBankBlockEntity extends BlockEntity {
 
     private BigInteger readInputWord() {
         Direction direction = Direction.values()[inputFace];
-        BlockPos source = worldPosition.relative(direction);
-        if (level.getBlockEntity(source) instanceof CableBlockEntity cable) {
-            return cable.getValue();
+        BigInteger machine = CableNetwork.machineValueAt(level, worldPosition, direction, 32);
+        if (machine != null) {
+            return machine.and(BigInteger.valueOf(0xFFFFFFFFL));
         }
-        if (level.getBlockEntity(source) instanceof ShiftRegisterBlockEntity register) {
-            // A register wired straight to the bank drives the command side of the bus.
-            BigInteger value = register.busCommand();
-            if (value != null) {
-                return value;
-            }
-        }
-        return BigInteger.valueOf(level.getSignal(source, direction));
+        return BigInteger.valueOf(level.getSignal(worldPosition.relative(direction), direction));
     }
 
     private void publish() {

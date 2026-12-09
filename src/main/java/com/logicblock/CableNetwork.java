@@ -173,6 +173,35 @@ public final class CableNetwork {
         return result;
     }
 
+    /**
+     * Value the machine touching {@code from} on side {@code face} pushes into it, or null when
+     * nothing is driving that side. The storage blocks use this as well as cables, so configuring
+     * two faces at each other is enough to move a bus.
+     */
+    public static BigInteger machineValueAt(Level level, BlockPos from, Direction face, int bits) {
+        BlockEntity neighbour = level.getBlockEntity(from.relative(face));
+        int outward = face.getOpposite().ordinal();
+        if (neighbour instanceof CableBlockEntity cable) {
+            return cable.getValue();
+        }
+        if (neighbour instanceof CircuitBlockEntity chip) {
+            return chip.emittedValueForFace(outward, bits);
+        }
+        if (neighbour instanceof CableBoxBlockEntity box) {
+            return box.publishedForFace(outward, bits);
+        }
+        if (neighbour instanceof RepeaterBlockEntity repeater) {
+            return repeater.emittedValueForFace(outward, bits);
+        }
+        if (neighbour instanceof ShiftRegisterBlockEntity register) {
+            return register.emittedValueForFace(outward, bits);
+        }
+        if (neighbour instanceof MemoryBankBlockEntity bank) {
+            return bank.emittedValueForFace(outward, bits);
+        }
+        return null;
+    }
+
     /** Value a neighbouring machine pushes into the cable at {@code face} of {@code from}. */
     private static BigInteger sourceValueAt(ServerLevel level, BlockPos from, Direction face, CableType type) {
         BlockEntity neighbour = level.getBlockEntity(from.relative(face));

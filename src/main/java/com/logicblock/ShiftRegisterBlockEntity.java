@@ -411,23 +411,14 @@ public class ShiftRegisterBlockEntity extends BlockEntity {
     }
 
     private BigInteger readWordAt(Direction face, int bits) {
-        BlockPos source = worldPosition.relative(face);
         if (level == null) {
             return BigInteger.ZERO;
         }
-        if (level.getBlockEntity(source) instanceof CableBlockEntity cable) {
-            return mask(cable.getValue(), bits);
+        BigInteger machine = CableNetwork.machineValueAt(level, worldPosition, face, bits);
+        if (machine != null) {
+            return mask(machine, bits);
         }
-        if (level.getBlockEntity(source) instanceof CircuitBlockEntity chip) {
-            BigInteger value = chip.emittedValueForFace(face.getOpposite().ordinal(), bits);
-            if (value != null) {
-                return mask(value, bits);
-            }
-        }
-        if (face == busInFace && level.getBlockEntity(source) instanceof MemoryBankBlockEntity bank) {
-            return mask(bank.outputWord(), bits);
-        }
-        return mask(BigInteger.valueOf(level.getSignal(source, face)), bits);
+        return mask(BigInteger.valueOf(level.getSignal(worldPosition.relative(face), face)), bits);
     }
 
     private static BigInteger mask(BigInteger value, int bits) {

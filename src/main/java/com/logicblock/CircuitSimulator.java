@@ -20,12 +20,28 @@ public final class CircuitSimulator {
      * nodes without an entry read zero.
      */
     public static Map<Integer, Map<String, int[]>> evaluate(CircuitDef circuit, Map<Integer, int[]> inputsByNode) {
+        return settle(circuit, inputsByNode, buildWireMap(circuit));
+    }
+
+    /**
+     * One clock of the circuit: settle combinationally, then let every memory cell latch on a
+     * rising clock edge while its load pin is high. The new value appears on the next call, which
+     * is what a real register does and keeps the fixed point free of a second stable state.
+     */
+    public static Map<Integer, Map<String, int[]>> evaluateStep(CircuitDef circuit,
+            Map<Integer, int[]> inputsByNode) {
         Map<String, CircuitDef.End> wireMap = buildWireMap(circuit);
+        Map<Integer, Map<String, int[]>> values = settle(circuit, inputsByNode, wireMap);
+        commitMemoryCells(circuit, wireMap, values);
+        return values;
+    }
+
+    private static Map<Integer, Map<String, int[]>> settle(CircuitDef circuit, Map<Integer, int[]> inputsByNode,
+            Map<String, CircuitDef.End> wireMap) {
         Map<Integer, Map<String, int[]>> values = new HashMap<>();
         for (CircuitDef.Node node : circuit.nodes) {
             values.put(node.id, new HashMap<>());
         }
-
         for (int iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
             String before = signature(values);
             Map<Integer, Map<String, int[]>> next = new HashMap<>();
@@ -38,6 +54,23 @@ public final class CircuitSimulator {
             }
         }
         return values;
+    }
+
+    private static void commitMemoryCells(CircuitDef circuit, Map<String, CircuitDef.End> wireMap,
+            Map<Integer, Map<String, int[]>> values) {
+        for (CircuitDef.Node node : circuit.nodes) {
+            if (!CircuitDef.MEMORY_TYPE.equals(node.type)) {
+                continue;
+            }
+            CircuitDef.Ports ports = CircuitDef.ports(node);
+            int clock = first(readIn(node, "clk", ports, wireMap, values));
+            int load = first(readIn(node, "ld", ports, wireMap, values));
+            int[] data = readIn(node, "d", ports, wireMap, values);
+            if (clock == 1 && !node.cellClock && load == 1) {
+                node.cell = Arrays.copyOf(data, CircuitDef.MEMORY_BITS);
+            }
+            node.cellClock = clock == 1;
+        }
     }
 
     /** Ports of a top-level OUTPUT node by label, taken from the evaluation result. */
@@ -90,6 +123,7 @@ public final class CircuitSimulator {
         switch (node.type) {
             case "INPUT" -> out.put("y", pad(inputsByNode.get(node.id), Math.max(1, node.bits)));
             case "OUTPUT" -> out.put("a", readIn(node, "a", ports, wireMap, values));
+            case "MEM" -> out.put("q", pad(node.cellBits(), CircuitDef.MEMORY_BITS));
             case "CHIP" -> {
                 if (node.chip != null) {
                     Map<String, int[]> chipIn = new HashMap<>();
