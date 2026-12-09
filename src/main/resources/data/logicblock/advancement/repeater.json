@@ -1,0 +1,30 @@
+{
+  "parent": "logicblock:circuit",
+  "display": {
+    "icon": {
+      "id": "logicblock:signal_repeater"
+    },
+    "title": {
+      "translate": "advancement.logicblock.repeater.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.repeater.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "place": {
+      "trigger": "minecraft:placed_block",
+      "conditions": {
+        "location": [
+          {
+            "condition": "minecraft:block_state_property",
+            "block": "logicblock:signal_repeater"
+          }
+        ]
+      }
+    }
+  }
+}

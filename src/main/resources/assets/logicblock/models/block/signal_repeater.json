@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "logicblock:block/signal_repeater_top",
+    "side": "logicblock:block/signal_repeater"
+  }
+}

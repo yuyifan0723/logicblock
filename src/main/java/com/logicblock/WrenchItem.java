@@ -66,6 +66,20 @@ public class WrenchItem extends Item {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
+        if (level.getBlockEntity(pos) instanceof RepeaterBlockEntity repeater) {
+            if (!level.isClientSide) {
+                repeater.cycleTargetBits();
+                if (player != null) {
+                    int target = repeater.getTargetBits();
+                    player.displayClientMessage(Component.translatable("message.logicblock.repeater_target",
+                            target == RepeaterBlockEntity.AUTO
+                                    ? Component.translatable("message.logicblock.repeater_auto")
+                                    : Component.translatable("message.logicblock.repeater_bits", target)), true);
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         if (level.getBlockEntity(pos) instanceof CircuitBlockEntity circuit) {
             int color = getColor(stack);
             if (level.isClientSide) {

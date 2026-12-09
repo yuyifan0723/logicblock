@@ -105,15 +105,23 @@ public class LogicBlockMod {
     public static final DeferredItem<WrenchItem> LOGIC_WRENCH = ITEMS.register("logic_wrench",
             () -> new WrenchItem(new Item.Properties().stacksTo(1)));
 
-    // Materials for display panels (see the liquid crystal chain in the recipes).
-    public static final DeferredItem<Item> LIQUID_CRYSTAL_BASE = ITEMS.register("liquid_crystal_base",
-            () -> new Item(new Item.Properties()));
+    // Materials for display panels. The chain is deliberately magical rather than chemical:
+    // redstone + glowstone makes glittering dust, and brewing it with a strong healing
+    // potion yields a liquid crystal bottle (see ModBrewing).
+    public static final DeferredBlock<GlitteringRedstoneBlock> GLITTERING_REDSTONE = BLOCKS.register("glittering_redstone",
+            () -> new GlitteringRedstoneBlock(BlockBehaviour.Properties.of()
+                    .noCollission()
+                    .strength(0.1F)
+                    .sound(SoundType.SAND)
+                    .noOcclusion()));
 
-    public static final DeferredItem<Item> NEMATIC_PRECURSOR = ITEMS.register("nematic_precursor",
-            () -> new Item(new Item.Properties()));
+    public static final DeferredItem<BlockItem> GLITTERING_REDSTONE_DUST = ITEMS.register("glittering_redstone_dust",
+            () -> new BlockItem(GLITTERING_REDSTONE.get(), new Item.Properties()));
 
-    public static final DeferredItem<Item> LIQUID_CRYSTAL = ITEMS.register("liquid_crystal",
-            () -> new Item(new Item.Properties()));
+    public static final DeferredItem<LiquidCrystalBottleItem> LIQUID_CRYSTAL_BOTTLE = ITEMS.register("liquid_crystal_bottle",
+            () -> new LiquidCrystalBottleItem(new Item.Properties()
+                    .stacksTo(16)
+                    .rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
 
     public static final DeferredBlock<OscillatorBlock> OSCILLATOR = BLOCKS.register("oscillator",
             () -> new OscillatorBlock(BlockBehaviour.Properties.of()
@@ -127,6 +135,20 @@ public class LogicBlockMod {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<OscillatorBlockEntity>> OSCILLATOR_ENTITY =
             BLOCK_ENTITIES.register("oscillator", () -> BlockEntityType.Builder
                     .of(OscillatorBlockEntity::new, OSCILLATOR.get())
+                    .build(null));
+
+    public static final DeferredBlock<RepeaterBlock> REPEATER = BLOCKS.register("signal_repeater",
+            () -> new RepeaterBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
+                    .mapColor(net.minecraft.world.level.material.MapColor.COLOR_ORANGE)
+                    .strength(2.0F, 6.0F)
+                    .sound(net.minecraft.world.level.block.SoundType.STONE)));
+
+    public static final DeferredItem<BlockItem> REPEATER_ITEM = ITEMS.register("signal_repeater",
+            () -> new BlockItem(REPEATER.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RepeaterBlockEntity>> REPEATER_ENTITY =
+            BLOCK_ENTITIES.register("signal_repeater", () -> BlockEntityType.Builder
+                    .of(RepeaterBlockEntity::new, REPEATER.get())
                     .build(null));
 
     public static final DeferredItem<CrystalItem> CRYSTAL_BLANK = ITEMS.register("crystal_blank",
@@ -158,12 +180,12 @@ public class LogicBlockMod {
                         output.accept(LOGIC_CIRCUIT.get());
                         output.accept(LOGIC_WRENCH.get());
                         output.accept(CABLE_BOX.get());
-                        output.accept(LIQUID_CRYSTAL_BASE.get());
-                        output.accept(NEMATIC_PRECURSOR.get());
-                        output.accept(LIQUID_CRYSTAL.get());
+                        output.accept(GLITTERING_REDSTONE_DUST.get());
+                        output.accept(LIQUID_CRYSTAL_BOTTLE.get());
                         output.accept(CRYSTAL_BLANK.get());
                         output.accept(GLASS_CUTTER.get());
                         output.accept(OSCILLATOR.get());
+                        output.accept(REPEATER.get());
                         for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
                             output.accept(item.get());
                         }

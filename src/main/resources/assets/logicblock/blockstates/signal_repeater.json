@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "logicblock:block/signal_repeater"
+    },
+    "facing=south": {
+      "model": "logicblock:block/signal_repeater",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "logicblock:block/signal_repeater",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "logicblock:block/signal_repeater",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "logicblock:block/signal_repeater",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "logicblock:block/signal_repeater",
+      "x": 90
+    }
+  }
+}

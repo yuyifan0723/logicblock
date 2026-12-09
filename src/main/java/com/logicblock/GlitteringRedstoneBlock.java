@@ -1,0 +1,97 @@
+package com.logicblock;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * Glittering redstone dust: a magical conductor. It carries a signal like dust but always
+ * glows - brightness 10 at rest, 14 when it carries full strength. The brewing stand turns
+ * it together with a strong healing potion into a liquid crystal bottle.
+ */
+public class GlitteringRedstoneBlock extends Block {
+    public static final IntegerProperty POWER = BlockStateProperties.POWER;
+    private static final VoxelShape SHAPE = box(0.0F, 0.0F, 0.0F, 16.0F, 1.0F, 16.0F);
+
+    public GlitteringRedstoneBlock(Properties properties) {
+        super(properties);
+        this.registerDefaultState(this.stateDefinition.any().setValue(POWER, 0));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(POWER);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
+
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return state.getValue(POWER) > 0;
+    }
+
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        // Conducts to every neighbour except the block it rests on.
+        return direction == Direction.DOWN ? 0 : state.getValue(POWER);
+    }
+
+    @Override
+    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        // Glittering dust only powers weakly, so a chain of it loses one point per block.
+        return 0;
+    }
+
+    @Override
+    public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
+        return state.getValue(POWER) >= 15 ? 14 : 10;
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
+        if (!level.isClientSide && !state.is(oldState.getBlock())) {
+            level.scheduleTick(pos, this, 2);
+        }
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbourBlock,
+            BlockPos neighbourPos, boolean moving) {
+        if (!level.isClientSide) {
+            level.scheduleTick(pos, this, 2);
+        }
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        int strongest = 0;
+        for (Direction direction : Direction.values()) {
+            BlockPos source = pos.relative(direction);
+            int incoming = level.getSignal(source, direction);
+            if (incoming <= 0) {
+                continue;
+            }
+            // Real sources drive the dust at full strength; dust chains lose one point per block.
+            boolean fromDust = level.getBlockState(source).is(this);
+            strongest = Math.max(strongest, fromDust ? incoming - 1 : incoming);
+        }
+        strongest = Math.max(0, Math.min(15, strongest));
+
+        if (state.getValue(POWER) != strongest) {
+            level.setBlock(pos, state.setValue(POWER, strongest), Block.UPDATE_ALL);
+        }
+    }
+}

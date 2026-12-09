@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "item": "minecraft:smooth_stone"
+    },
+    {
+      "item": "logicblock:logic_circuit"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "id": "logicblock:signal_repeater"
+  }
+}

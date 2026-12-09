@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "logicblock:item/nematic_precursor"
+    "layer0": "logicblock:item/liquid_crystal_bottle"
   }
 }
