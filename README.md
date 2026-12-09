@@ -61,6 +61,11 @@ divider; a rack's bad page count; a terminal's upload progress.
 The warnings are the reason to wear it. A narrower signal on a wider cable is fine and never
 warns; a signal wider than the cable is reported as clipped; and a lossy run is reported dead once
 it has eaten the lane, which the reach rule computes from lane strength rather than cable width.
+Both numbers come from the resolver itself, which already walks the run with a distance and a source
+value, so the cable records how wide its driver really speaks and how many hops in it sits at no extra
+cost per tick. The driver's width is probed without the cable's mask on purpose: a masked reading is by
+construction never too wide for the cable, which would have made the clipping warning impossible to
+reach.
 
 With Create installed the microscope merges with the engineer's goggles or the aviation goggles into a
 separate helmet of its own, which still carries the lens. Both combinations take their goggles from a

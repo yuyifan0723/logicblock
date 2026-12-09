@@ -17,6 +17,9 @@ public class CableBlockEntity extends BlockEntity {
     private CableType type = CableType.LOSSY_4;
     private BigInteger value = BigInteger.ZERO;
     private long networkEpoch = -1L;
+    /** What the last resolve learned about the drive side, for the microscope. */
+    private int sourceBits;
+    private int hopsFromSource;
 
     public CableBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.CABLE_BLOCK_ENTITY.get(), pos, state);
@@ -35,6 +38,8 @@ public class CableBlockEntity extends BlockEntity {
     public void setType(CableType type) {
         this.type = type;
         this.networkEpoch = -1L;
+        this.sourceBits = 0;
+        this.hopsFromSource = 0;
         setChanged();
         if (level != null) {
             CableNetwork.bump(level);
@@ -43,6 +48,26 @@ public class CableBlockEntity extends BlockEntity {
 
     public BigInteger getValue() {
         return value;
+    }
+
+    /** Bits the machine on the far side emits, which can be more than this cable carries. */
+    public int sourceBits() {
+        return sourceBits;
+    }
+
+    /** How many cables in from the driver this one sits, so attenuation can be stated as a distance. */
+    public int hopsFromSource() {
+        return hopsFromSource;
+    }
+
+    /** Recorded by the resolver on the same walk that computes the value, so it costs no extra pass. */
+    void setDiagnosed(int bits, int hops) {
+        if (this.sourceBits == bits && this.hopsFromSource == hops) {
+            return;
+        }
+        this.sourceBits = bits;
+        this.hopsFromSource = hops;
+        setChanged();
     }
 
     public long getNetworkEpoch() {
@@ -69,6 +94,8 @@ public class CableBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.putString("CableType", type.serializedName());
         tag.putByteArray("CableValue", value.toByteArray());
+        tag.putShort("SourceBits", (short) Math.min(Short.MAX_VALUE, sourceBits));
+        tag.putShort("SourceHops", (short) Math.min(Short.MAX_VALUE, hopsFromSource));
     }
 
     @Override
@@ -78,6 +105,8 @@ public class CableBlockEntity extends BlockEntity {
         type = loaded == null ? CableType.LOSSY_4 : loaded;
         byte[] bytes = tag.getByteArray("CableValue");
         value = bytes.length == 0 ? BigInteger.ZERO : new BigInteger(bytes);
+        sourceBits = Math.max(0, tag.getShort("SourceBits"));
+        hopsFromSource = Math.max(0, tag.getShort("SourceHops"));
         networkEpoch = -1L;
     }
 

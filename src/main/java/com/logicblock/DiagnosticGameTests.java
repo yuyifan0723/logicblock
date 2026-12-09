@@ -142,6 +142,58 @@ public class DiagnosticGameTests {
         helper.succeed();
     }
 
+    /**
+     * The warnings are only worth having if they come from what is actually driving the cable, so this
+     * runs the resolver against a live thirty two bit source and reads the report back.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theCableReportsWhatFeedsIt(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(HERE);
+        bank.installStick(MemoryStickItem.withSize(16 * 1024));
+        // A bank points east by default, and the cable goes east of it, so no face to move.
+        bank.cycle(MemoryBankBlockEntity.command(MemoryBankBlockEntity.OPCODE_WRITE, 0x40, true, 0));
+        bank.cycle(MemoryBankBlockEntity.dataWord(0xDEADBEEF));
+        bank.cycle(MemoryBankBlockEntity.command(MemoryBankBlockEntity.OPCODE_READ, 0x40, true, 0));
+        for (int idle = 0; idle < MemoryBankBlockEntity.READ_LATENCY_CYCLES; idle++) {
+            bank.cycle(MemoryBankBlockEntity.command(MemoryBankBlockEntity.OPCODE_NOP, 0, true, 0));
+        }
+        helper.assertTrue(bank.outputWord().intValue() == 0xDEADBEEF,
+                "the bank must be holding a wide word, got " + bank.outputWord());
+
+        helper.setBlock(HERE.east(), LogicBlockMod.CABLE_BLOCK.get());
+        CableBlockEntity fourBit = helper.getBlockEntity(HERE.east());
+        fourBit.setType(CableType.LOSSY_4);
+        var server = (net.minecraft.server.level.ServerLevel) helper.getLevel();
+        // The world knows the cable only by its real position; the helper's are relative to the test.
+        BlockPos cable = fourBit.getBlockPos();
+        helper.assertTrue(CableNetwork.sourceWidthAt(server, cable, net.minecraft.core.Direction.WEST) == 32,
+                "the probe must see thirty two bits through a four bit cable, got "
+                        + CableNetwork.sourceWidthAt(server, cable, net.minecraft.core.Direction.WEST));
+        CableNetwork.resolve(server, fourBit);
+        helper.assertTrue(fourBit.sourceBits() == 32, "and the resolver records it, got "
+                + fourBit.sourceBits());
+        helper.assertTrue(fourBit.hopsFromSource() == 0, "the first cable is zero hops away, got "
+                + fourBit.hopsFromSource());
+        helper.assertTrue(has(DiagnosticView.inspect(fourBit), "gui.logicblock.diag.truncated"),
+                "so the microscope warns about the width");
+
+        // The same source into a cable wide enough for it must stay quiet, or the warning is noise.
+        helper.setBlock(HERE.above(), LogicBlockMod.CABLE_BLOCK.get());
+        CableBlockEntity wide = helper.getBlockEntity(HERE.above());
+        wide.setType(CableType.LOSSY_32);
+        while (bank.getOutputFace() != net.minecraft.core.Direction.UP.ordinal()) {
+            bank.cycleOutputFace();
+        }
+        CableNetwork.resolve(server, wide);
+        helper.assertTrue(wide.sourceBits() == 32, "the wide cable sees the same word, got "
+                + wide.sourceBits());
+        helper.assertTrue(!has(DiagnosticView.inspect(wide), "gui.logicblock.diag.truncated"),
+                "and does not complain about it");
+        MemoryStore.delete(bank.storeId());
+        helper.succeed();
+    }
+
     private static final class PlayerProbe {
         boolean wearingNothing() {
             return MicroscopeItem.wornBy(null) || MicroscopeItem.activeFor(null);

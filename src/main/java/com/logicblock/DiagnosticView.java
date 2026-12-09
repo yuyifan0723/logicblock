@@ -77,7 +77,9 @@ public final class DiagnosticView {
             CableType type = cable.getCableType();
             lines.add(Component.translatable("gui.logicblock.diag.cable",
                     type.bits, type.lossy ? 1 : 0, cable.getValue().bitLength(), type.maxLaneValue()));
-            lines.addAll(cableWarnings(type, type.bits, 1, CableSettings.blocksPerLossPoint()));
+            // The driver's own width, not this cable's: a masked reading could never be too wide.
+            lines.addAll(cableWarnings(type, Math.max(cable.sourceBits(), cable.getValue().bitLength()),
+                    cable.hopsFromSource(), CableSettings.blocksPerLossPoint()));
         } else if (entity instanceof ShiftRegisterBlockEntity register) {
             lines.add(Component.translatable("gui.logicblock.diag.register",
                     register.capacityBytes() * 8, register.dmaQueueDepth(), register.dmaInFlightDepth(),

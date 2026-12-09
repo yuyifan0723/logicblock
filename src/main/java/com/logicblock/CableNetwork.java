@@ -80,25 +80,29 @@ public final class CableNetwork {
             for (Direction direction : Direction.values()) {
                 BigInteger source = sourceValueAt(level, cable.getBlockPos(), direction, cable.getCableType());
                 if (source != null && source.signum() > 0) {
-                    queue.add(new State(cable.getBlockPos(), source, source, 0));
+                    // The width is asked for unmasked: a forty bit word into a four bit cable is what the
+                    // microscope is supposed to notice, and the masked value can never show that.
+                    queue.add(new State(cable.getBlockPos(), source, source, 0,
+                            sourceWidthAt(level, cable.getBlockPos(), direction)));
                 }
             }
         }
 
         int blocksPerLoss = CableSettings.blocksPerLossPoint();
-        Map<BlockPos, BigInteger> resolved = new HashMap<>();        while (!queue.isEmpty()) {
+        Map<BlockPos, State> winners = new HashMap<>();
+        while (!queue.isEmpty()) {
             State state = queue.poll();
-            if (resolved.containsKey(state.pos)) {
+            if (winners.containsKey(state.pos)) {
                 continue;
             }
-            resolved.put(state.pos, state.value);
+            winners.put(state.pos, state);
             CableBlockEntity node = byPos.get(state.pos);
             if (node == null) {
                 continue;
             }
             for (Direction direction : Direction.values()) {
                 BlockPos next = state.pos.relative(direction);
-                if (resolved.containsKey(next)) {
+                if (winners.containsKey(next)) {
                     continue;
                 }
                 CableBlockEntity neighbour = byPos.get(next);
@@ -110,13 +114,15 @@ public final class CableNetwork {
                 if (node.getCableType().lossy) {
                     value = applyLoss(state.sourceValue, node.getCableType().bits, blocksPerLoss, distance);
                 }
-                queue.add(new State(next, value, state.sourceValue, distance));
+                queue.add(new State(next, value, state.sourceValue, distance, state.sourceBits));
             }
         }
 
         List<CableBlockEntity> changed = new ArrayList<>();
         for (CableBlockEntity cable : window) {
-            BigInteger value = resolved.getOrDefault(cable.getBlockPos(), BigInteger.ZERO);
+            State from = winners.get(cable.getBlockPos());
+            cable.setDiagnosed(from == null ? 0 : from.sourceBits, from == null ? 0 : from.distance);
+            BigInteger value = from == null ? BigInteger.ZERO : from.value;
             // Cables that touch an unloaded chunk stay dirty so they settle once it arrives.
             if (fullyLoaded(level, cable.getBlockPos())) {
                 cable.markEpoch(epoch);
@@ -246,6 +252,20 @@ public final class CableNetwork {
     }
 
     /** Value a neighbouring machine pushes into the cable at {@code face} of {@code from}. */
+    /**
+     * How wide the machine on that face actually speaks, asked without the cable's mask. The signal
+     * itself is still carried at the cable's width; this number exists so a diagnostic can say that
+     * forty bits went into four.
+     */
+    public static int sourceWidthAt(ServerLevel level, BlockPos from, Direction face) {
+        BlockEntity neighbour = level.getBlockEntity(from.relative(face));
+        BigInteger wide = valueFrom(neighbour, face.getOpposite().ordinal(), DIAG_BITS);
+        return wide == null ? 0 : wide.bitLength();
+    }
+
+    /** Wide enough for every bus in the mod, and the cap on a diagnostic probe. */
+    public static final int DIAG_BITS = 128;
+
     private static BigInteger sourceValueAt(ServerLevel level, BlockPos from, Direction face, CableType type) {
         BlockEntity neighbour = level.getBlockEntity(from.relative(face));
         // The cable touches the machine at the opposite face of that machine.
@@ -323,12 +343,14 @@ public final class CableNetwork {
         final BigInteger value;
         final BigInteger sourceValue;
         final int distance;
+        final int sourceBits;
 
-        State(BlockPos pos, BigInteger value, BigInteger sourceValue, int distance) {
+        State(BlockPos pos, BigInteger value, BigInteger sourceValue, int distance, int sourceBits) {
             this.pos = pos;
             this.value = value;
             this.sourceValue = sourceValue;
             this.distance = distance;
+            this.sourceBits = sourceBits;
         }
     }
 }
