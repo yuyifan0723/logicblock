@@ -268,6 +268,84 @@ public class DiskRackGameTests {
         helper.succeed();
     }
 
+    /**
+     * Both rack behaviours are driven by the block's ticker, and a ticker that is not wired to the block
+     * would still pass a test that calls the method by hand. These two run the world instead.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void thePumpRunsFromTheWorldNotFromATestCall(GameTestHelper helper) {
+        helper.setBlock(POS, LogicBlockMod.DISK_RACK.get());
+        DiskRackBlockEntity rack = helper.getBlockEntity(POS);
+        helper.setBlock(POS.above(), LogicBlockMod.SHIFT_REGISTER.get());
+        ShiftRegisterBlockEntity register = helper.getBlockEntity(POS.above());
+        rack.insertDisk(SolidStateDiskItem.create(FlashGrade.MLC, 4 * DiskStore.PAGE_SIZE));
+        byte[] header = MediaFormat.header(MediaFormat.MAGIC_TEXT, 1, 1, 1, 0, false);
+        for (int index = 0; index < header.length; index++) {
+            rack.writeByte(null, index, header[index] & 0xFF);
+        }
+        rack.writeByte(null, 40, 'A');
+        rack.showPage(DiskStore.PAGE_SIZE);
+        rack.writeByte(null, 40, 'B');
+        rack.showPage(0);
+
+        helper.assertTrue(rack.togglePump(), "the pump must start");
+        // Four ticks per page on a four page disk, so the trajectory below is fixed: ship at one, five,
+        // nine and thirteen, and the page index wraps past the end rather than stopping there.
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(register.readByte(40) == 'A',
+                            "the world must have shipped page zero, got " + (char) register.readByte(40));
+                    helper.assertTrue(rack.viewOffset() == DiskStore.PAGE_SIZE,
+                            "and stepped off it, at " + rack.viewOffset());
+                })
+                .thenExecuteAfter(4, () -> {
+                    helper.assertTrue(rack.windowsShipped() == 2L,
+                            "two pages by now, got " + rack.windowsShipped());
+                    helper.assertTrue(rack.viewOffset() == 2 * DiskStore.PAGE_SIZE,
+                            "on the second page of the clip, got " + rack.viewOffset());
+                })
+                // Sequence steps count from the previous one, so this is eighteen ticks in: ships at
+                // one, five, nine, thirteen and seventeen, the fifth having come back around to page zero.
+                .thenExecuteAfter(12, () -> {
+                    helper.assertTrue(rack.windowsShipped() == 5L,
+                            "five pages by now, got " + rack.windowsShipped());
+                    helper.assertTrue(register.readByte(40) == 'A',
+                            "having wrapped past the last page it shows the first again, got "
+                                    + (char) register.readByte(40));
+                    helper.assertTrue(rack.viewOffset() == DiskStore.PAGE_SIZE,
+                            "and is stepping into page one, got " + rack.viewOffset());
+                    helper.assertTrue(rack.isPumping(), "a reachable store keeps the pump running");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void aBusWordSeeksTheRackWithoutBeingTouched(GameTestHelper helper) {
+        helper.setBlock(POS, LogicBlockMod.DISK_RACK.get());
+        DiskRackBlockEntity rack = helper.getBlockEntity(POS);
+        helper.setBlock(POS.west(), LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(POS.west());
+        bank.installStick(MemoryStickItem.withSize(16 * 1024));
+        rack.insertDisk(SolidStateDiskItem.create(FlashGrade.TLC, 4 * DiskStore.PAGE_SIZE));
+
+        // Put the number three on the bank's output line, which is the page the rack should go to.
+        bank.cycle(MemoryBankBlockEntity.command(MemoryBankBlockEntity.OPCODE_WRITE, 0x80, true, 0));
+        bank.cycle(MemoryBankBlockEntity.dataWord(3));
+        bank.cycle(MemoryBankBlockEntity.command(MemoryBankBlockEntity.OPCODE_READ, 0x80, true, 0));
+        for (int idle = 0; idle < MemoryBankBlockEntity.READ_LATENCY_CYCLES; idle++) {
+            bank.cycle(MemoryBankBlockEntity.command(MemoryBankBlockEntity.OPCODE_NOP, 0, true, 0));
+        }
+        helper.assertTrue(bank.outputWord().intValue() == 3,
+                "the bank must be driving three, got " + bank.outputWord());
+        helper.assertTrue(rack.viewOffset() == 0, "the rack starts on the first page");
+
+        helper.startSequence()
+                .thenExecuteAfter(4, () -> helper.assertTrue(rack.viewOffset() == 3 * DiskStore.PAGE_SIZE,
+                        "the rack must follow the bus without anybody editing it, got "
+                                + rack.viewOffset()))
+                .thenSucceed();
+    }
+
     /** The trophies added for the storage and display arc must load and decode their events. */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void theLaterTrophiesLoadAndCarryTheirEvents(GameTestHelper helper) {
