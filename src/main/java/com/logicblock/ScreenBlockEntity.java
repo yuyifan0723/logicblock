@@ -1,7 +1,9 @@
 package com.logicblock;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import javax.annotation.Nullable;
 
@@ -9,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -38,6 +41,17 @@ public class ScreenBlockEntity extends BlockEntity implements BusSink {
     private final byte[] pixels = new byte[PIXELS];
     private Direction inputFace = Direction.WEST;
     private Direction displayFace = Direction.NORTH;
+
+    /** The wall this panel belongs to, and where in it it sits. */
+    private int tilesWide = 1;
+    private int tileX;
+    private int tileY;
+    private long frameBase;
+    private Framebuffer.Format format = Framebuffer.Format.INDEX4;
+    private List<Segment> segments = List.of();
+    private int refreshTicks = 4;
+    private int refreshCountdown;
+    private int framesPulled;
     private BigInteger lastFrame = BigInteger.ZERO;
     private int frames;
     private int syncCountdown;
@@ -167,6 +181,86 @@ public class ScreenBlockEntity extends BlockEntity implements BusSink {
         return frames;
     }
 
+    /** Fetch this panel's tile from the shared framebuffer. */
+    public void pullTile() {
+        if (segments.isEmpty()) {
+            return;
+        }
+        byte[] tile = Framebuffer.tile(segments, format, frameBase, tilesWide, tileX, tileY);
+        System.arraycopy(tile, 0, pixels, 0, Math.min(tile.length, pixels.length));
+        framesPulled++;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** Bind a framebuffer: a segment list, a format, and where this panel sits in the wall. */
+    public void bindFramebuffer(List<Segment> list, Framebuffer.Format chosen, long base,
+            int wide, int x, int y, int everyTicks) {
+        segments = SegmentStore.normalise(list);
+        format = chosen == null ? Framebuffer.Format.INDEX4 : chosen;
+        frameBase = Math.max(0L, base);
+        tilesWide = Math.max(1, wide);
+        tileX = Math.max(0, x);
+        tileY = Math.max(0, y);
+        refreshTicks = Math.max(1, everyTicks);
+        refreshCountdown = 0;
+        setChanged();
+        if (segments.isEmpty()) {
+            Arrays.fill(pixels, (byte) 0);
+        }
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    public void clearFramebuffer() {
+        bindFramebuffer(List.of(), Framebuffer.Format.INDEX4, 0L, 1, 0, 0, refreshTicks);
+    }
+
+    public boolean isBound() {
+        return !segments.isEmpty();
+    }
+
+    public int framesPulled() {
+        return framesPulled;
+    }
+
+    public Framebuffer.Format format() {
+        return format;
+    }
+
+    public int tilesWide() {
+        return tilesWide;
+    }
+
+    public int tileX() {
+        return tileX;
+    }
+
+    public int tileY() {
+        return tileY;
+    }
+
+    public List<Segment> segments() {
+        return segments;
+    }
+
+    public int refreshTicks() {
+        return refreshTicks;
+    }
+
+    public void cycleRefreshTicks() {
+        refreshTicks = refreshTicks <= 1 ? 4 : refreshTicks <= 4 ? 10 : 1;
+        setChanged();
+    }
+
+    /** Wall geometry from a panel's point of view, used by the panel and the microscope. */
+    public int wallPixelsWide() {
+        return tilesWide * SIDE;
+    }
+
     public Direction inputFace() {
         return inputFace;
     }
@@ -211,6 +305,18 @@ public class ScreenBlockEntity extends BlockEntity implements BusSink {
         super.saveAdditional(tag, registries);
         tag.putByteArray("Pixels", pixels);
         tag.putInt("InputFace", inputFace.ordinal());
+        tag.putInt("TilesWide", tilesWide);
+        tag.putInt("TileX", tileX);
+        tag.putInt("TileY", tileY);
+        tag.putLong("FrameBase", frameBase);
+        tag.putString("Format", format.name());
+        tag.putInt("RefreshTicks", refreshTicks);
+        tag.putInt("FramesPulled", framesPulled);
+        ListTag segmentList = new ListTag();
+        for (Segment segment : segments) {
+            segmentList.add(net.minecraft.nbt.StringTag.valueOf(segment.toString()));
+        }
+        tag.put("Segments", segmentList);
         tag.putInt("DisplayFace", displayFace.ordinal());
         tag.putInt("Frames", frames);
         tag.putByteArray("LastFrame", lastFrame.toByteArray());
@@ -226,6 +332,21 @@ public class ScreenBlockEntity extends BlockEntity implements BusSink {
             Arrays.fill(pixels, (byte) 0);
         }
         inputFace = Direction.values()[Math.abs(tag.getInt("InputFace")) % Direction.values().length];
+        tilesWide = Math.max(1, tag.getInt("TilesWide"));
+        tileX = Math.max(0, tag.getInt("TileX"));
+        tileY = Math.max(0, tag.getInt("TileY"));
+        frameBase = Math.max(0L, tag.getLong("FrameBase"));
+        format = Framebuffer.Format.byName(tag.getString("Format"));
+        refreshTicks = Math.max(1, tag.contains("RefreshTicks") ? tag.getInt("RefreshTicks") : 4);
+        framesPulled = tag.getInt("FramesPulled");
+        List<Segment> parsed = new ArrayList<>();
+        for (net.minecraft.nbt.Tag raw : tag.getList("Segments", net.minecraft.nbt.Tag.TAG_STRING)) {
+            Segment segment = SegmentStore.parse(((net.minecraft.nbt.StringTag) raw).getAsString());
+            if (segment != null) {
+                parsed.add(segment);
+            }
+        }
+        segments = List.copyOf(parsed);
         displayFace = Direction.values()[Math.abs(tag.contains("DisplayFace")
                 ? tag.getInt("DisplayFace") : 2) % Direction.values().length];
         frames = tag.getInt("Frames");

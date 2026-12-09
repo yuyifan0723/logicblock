@@ -156,6 +156,21 @@ is placed or removed *and* when a rack's disks change, because the rack is adver
 buffer live across drives, be written by whichever compute cluster produced it, and be read by a screen
 on its own clock without either side knowing about the other.
 
+### Tiled screens
+
+A panel can be bound to a framebuffer instead of a bus word: a segment list, a format, a byte offset,
+and where it sits in the wall. It then pulls its own 16 by 16 tile every few ticks and draws it, while
+the compute side writes pixels into shared storage and never addresses a screen at all.
+
+Two preset formats, because the design does not want players writing renderers. `INDEX4` is a byte per
+pixel into the sixteen colour palette, which is exactly what a panel can show. `RGB565` is two bytes a
+pixel and gets expanded and quantised to the nearest palette entry, which is the cheap way to carry a
+picture over a wide cable and give up the difference at the last step.
+
+A four by four wall is 64 by 64 pixels, which is 4096 bytes a frame indexed, or 8192 in true colour.
+The bus never sees any of it: the numbers that made realtime rendering impractical simply stop
+mattering once the picture lives in storage.
+
 ## Preset recognition
 
 `CircuitSignature` reduces a design to its truth table, with input and output ports ordered by name,
@@ -201,7 +216,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 113 headless game tests, exits on its own
+gradlew runGameTestServer      # 118 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 
