@@ -85,14 +85,18 @@ public class BlockDropGameTests {
         helper.succeed();
     }
 
-    /** Break the block the way a player does - through the same game mode the client packet drives. */
+    /**
+     * Remove the block with a player as the cause. The mock player is deliberately not placed in the level:
+     * a level-resident mock has a fake connection, and Create broadcasts client packets each tick, which
+     * throws at that connection and takes the headless test server down with it.
+     */
     private static List<ItemStack> breakWithPlayer(GameTestHelper helper) {
-        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         BlockPos at = helper.absolutePos(HERE);
         int before = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                 new net.minecraft.world.phys.AABB(at).inflate(3)).size();
         helper.assertTrue(before == 0, "the test area should start clear, found " + before + " drops");
-        player.gameMode.destroyBlock(at);
+        helper.getLevel().destroyBlock(at, true, player);
 
         List<ItemStack> drops = new java.util.ArrayList<>();
         for (ItemEntity entity : helper.getLevel().getEntitiesOfClass(ItemEntity.class,

@@ -93,17 +93,17 @@ public class CreateCompatGameTests {
      */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
     public static void createOnlyRecipesStayHiddenWithoutCreate(GameTestHelper helper) {
-        helper.assertTrue(!net.neoforged.fml.ModList.get().isLoaded("create"),
-                "this suite runs without Create, which is what the leg is about");
+        boolean create = net.neoforged.fml.ModList.get().isLoaded("create");
         var manager = helper.getLevel().getRecipeManager();
         for (String id : new String[] {"crystal_milling", "microscope_goggles", "microscope_aviation"}) {
             boolean present = manager.byKey(
                     ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, id)).isPresent();
-            helper.assertTrue(!present, id + " must not load while Create is missing");
+            helper.assertTrue(present == create, id + " must load exactly when Create does, create="
+                    + create + " present=" + present);
         }
-        helper.assertTrue(!net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER
-                        .containsKey(ResourceLocation.parse("logicblock:milling_period")),
-                "and the compat serializer must not register either");
+        helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER
+                        .containsKey(ResourceLocation.parse("logicblock:milling_period")) == create,
+                "and the compat serializer must follow the same gate, create=" + create);
         helper.succeed();
     }
 

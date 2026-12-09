@@ -75,13 +75,27 @@ tasks.register('fetchCreate') {
     }
 }
 
-def createCompatAvailable = createJarFile.exists() && sha1Of(createJarFile) == createExpectedSha1
+// One switch covers both halves: the compat classes are compiled into the jar and Create is put on the run
+// classpath together, because a jar that contains classes extending Create's types cannot ship to players
+// who lack them - NeoForge's game test and event scanning loads every class in the mod file reflectively,
+// which throws NoClassDefFoundError for a Create type long before any compat code would have been skipped.
+def createCompatAvailable = project.hasProperty('withCreate') && createJarFile.exists()
+        && sha1Of(createJarFile) == createExpectedSha1
 if (createCompatAvailable) {
     sourceSets.main.java.srcDir('src/compat/java')
     dependencies { compileOnly files(createJarFile) }
-    logger.lifecycle("Logic Block: compiling the Create compat layer against ${createJarName}")
+    logger.lifecycle("Logic Block: building the Create compat variant against ${createJarName}")
 } else {
-    logger.lifecycle("Logic Block: Create compat layer skipped (run ./gradlew fetchCreate to build it)")
+    logger.lifecycle("Logic Block: building without the Create compat layer (use -PwithCreate to add it)")
+}
+
+def createOnRunClasspath = createCompatAvailable
+if (createOnRunClasspath) {
+    // Create carries flywheel and ponder as jar-in-jar, so the create jar alone is enough.
+    def extraMods = files(createJarFile)
+    def target = configurations.findByName('localRuntime') ?: configurations.findByName('runtimeOnly')
+    dependencies.add(target.name, extraMods)
+    logger.lifecycle("Logic Block: Create will load in the game test run (via ${target.name})")
 }
 
 base {
