@@ -474,10 +474,12 @@ the network, so reading them costs nothing extra.
   the operator picked and capped to the rows a board has; a picture offers nothing rather than a wall of glyphs.
 - **Both sides are tested.** The ordinary build runs 215 legs without Create and confirms the three gated resources
   and the compat serializer are absent; `./gradlew runGameTestServer -PwithCreate` boots Create 6.0.10 with
-  the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar and runs 217 legs - the grinding table is pulled out
-  of the recipe manager and asked to match and roll a real blank (128 becomes 124, a blank already at the floor is
-  refused), and the display source Create finds for an output manager is ours and names itself without reaching for
-  a registry id it does not own.
+  the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar and runs 218 legs - the grinding table is fetched the
+  way the millstone fetches it (`AllRecipeTypes.MILLING`, cast to `MillingRecipe`, matched, timed, rolled), so a 256
+  tick blank comes back at 252 and one already at the floor is refused, and the display source Create finds for an
+  output manager is ours and names itself without reaching for a registry id it does not own. The machine itself is
+  not driven: a millstone in a test template holds speed zero until it joins a kinetic network, and rotation is
+  Create's own tested code.
 - The compat classes extend Create's types, and NeoForge lists every class in a mod file reflectively while collecting
   game tests and event handlers - reading a signature that mentions `DisplaySource` is enough to throw - so one switch
   covers both halves: `-PwithCreate` compiles the compat sources and puts Create on the run classpath, while the plain
