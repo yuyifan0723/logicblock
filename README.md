@@ -72,6 +72,11 @@ a single helmet; both recipes are gated on that mod being present and vanish wit
 - `cable loss <1-64>` – blocks per level lost on a lossy run.
 - `storage registerCapacity|stickSize|diskSize|heapMemory|virtualMemory|terminalUpload`.
 - `disk list` – every image on the drive with its real size; each id is clickable.
+- `chip list`, `chip info <uuid>`, `chip delete <uuid>` and `chip unused <days>` – the ledger of
+  programmed designs. A placed chip records its UUID, dimension, position, size and the last moment
+  it evaluated, in `config/logicblock/chips.json`, so a design in a chunk nobody visits any more can
+  still be found, described and forgotten. `unused` lists the ones nobody has touched in a while,
+  oldest first, and every UUID in the output is clickable.
 - `disk info <uuid>` and `disk delete <uuid>` – both tab complete against the installed images.
 
 ## Editor
@@ -126,6 +131,21 @@ commits on the following cycle, whose word is the pure payload; a read returns o
 cycle. The bank accepts no more than five cycles a second and idles on NOP. Contents live in a
 sparse file under `config/logicblock/memory`, so a bank that never gets written costs nothing.
 
+## Preset recognition
+
+`CircuitSignature` reduces a design to its truth table, with input and output ports ordered by name,
+so two drawings of the same function produce the same string. The editor shows what it recognises
+next to the design's UUID, saving a design that turns out to be a known building block marks the
+player, and the built-in set covers an AND demo, a half adder, a full adder and a 2 to 4 decoder.
+
+## Evaluation cost
+
+The evaluator compiles a design once into integer subscripts and evaluates it with one bit per
+signal packed into longs, instead of allocating an array per port per pass and formatting the whole
+state to decide whether to stop. A design whose memory cell or nested chip is actually read falls
+back to the general path, and a test sweeps every preset over every input combination comparing the
+two, so the fast path cannot change a result.
+
 ## Inspection and debugging
 
 All three storage panels show their contents as a **hex dump**: the register renders its whole
@@ -156,7 +176,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 88 headless game tests, exits on its own
+gradlew runGameTestServer      # 98 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

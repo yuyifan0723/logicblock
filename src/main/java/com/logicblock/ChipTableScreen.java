@@ -653,6 +653,12 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         graphics.drawString(font, Component.translatable("gui.logicblock.design_identity",
                 circuit.identity()), x, y, EditorUi.TEXT_FAINT, false);
         y += 11;
+        String recognised = CircuitSignature.match(circuit);
+        if (recognised != null) {
+            graphics.drawString(font, Component.translatable("gui.logicblock.recognised", recognised),
+                    x, y, EditorUi.OK, false);
+            y += 11;
+        }
 
         y += 6;
         if (selectedNode != null) {

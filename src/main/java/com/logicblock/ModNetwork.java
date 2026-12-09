@@ -70,6 +70,10 @@ public final class ModNetwork {
                 }
                 CircuitItem.set(stack, circuit, CircuitItem.getFaces(stack));
                 player.getInventory().setChanged();
+                // Saving a design that turns out to be a known block is worth marking.
+                if (CircuitSignature.match(circuit) != null) {
+                    LogicBlockMod.STORAGE_EVENT.get().fire(player, StorageEventTrigger.RECOGNISE_PRESET);
+                }
             });
         }
     }

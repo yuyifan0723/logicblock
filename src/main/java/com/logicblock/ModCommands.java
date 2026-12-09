@@ -83,6 +83,19 @@ public final class ModCommands {
                                                     StorageSettings.setTerminalUploadMb(value);
                                                     return "message.logicblock.set_terminal_limit";
                                                 })))))
+                .then(Commands.literal("chip")
+                        .then(Commands.literal("list").executes(ModCommands::listChips))
+                        .then(Commands.literal("info")
+                                .then(Commands.argument("uuid", StringArgumentType.word())
+                                        .suggests(ModCommands::suggestChips)
+                                        .executes(ModCommands::chipInfo)))
+                        .then(Commands.literal("delete")
+                                .then(Commands.argument("uuid", StringArgumentType.word())
+                                        .suggests(ModCommands::suggestChips)
+                                        .executes(ModCommands::deleteChip)))
+                        .then(Commands.literal("unused")
+                                .then(Commands.argument("days", IntegerArgumentType.integer(1, 3650))
+                                        .executes(ModCommands::unusedChips))))
                 .then(Commands.literal("disk")
                         .then(Commands.literal("list").executes(ModCommands::listDisks))
                         .then(Commands.literal("info")
@@ -115,7 +128,7 @@ public final class ModCommands {
                 }
                 long size = DiskStore.sizeOf(id);
                 context.getSource().sendSystemMessage(Component.translatable("message.logicblock.disk_row",
-                        clickable(id), size, DiskStore.PAGE_SIZE));
+                        clickable(id, "disk info"), size, DiskStore.PAGE_SIZE));
             }
             return ids.size();
         } catch (IOException e) {
@@ -177,11 +190,90 @@ public final class ModCommands {
         return builder.buildFuture();
     }
 
-    private static Component clickable(String id) {
+
+    /** Every programmed circuit the server remembers, oldest activity last. */
+    private static int listChips(CommandContext<CommandSourceStack> context) {
+        ChipRegistry.load();
+        java.util.List<ChipRegistry.Entry> entries = ChipRegistry.all();
+        context.getSource().sendSuccess(
+                () -> Component.translatable("message.logicblock.chip_list", entries.size()), false);
+        int shown = 0;
+        for (ChipRegistry.Entry entry : entries) {
+            if (shown++ >= 40) {
+                context.getSource().sendSystemMessage(
+                        Component.translatable("message.logicblock.chip_more", entries.size() - shown + 1));
+                break;
+            }
+            context.getSource().sendSystemMessage(Component.translatable("message.logicblock.chip_row",
+                    clickable(entry.uuid(), "chip info"), entry.name(), entry.dimension(),
+                    entry.nodes(), entry.wires(), entry.lastUsed()));
+        }
+        return entries.size();
+    }
+
+    private static int chipInfo(CommandContext<CommandSourceStack> context) {
+        ChipRegistry.load();
+        String uuid = StringArgumentType.getString(context, "uuid");
+        ChipRegistry.Entry entry = ChipRegistry.find(uuid);
+        if (entry == null) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.chip_missing", uuid));
+            return 0;
+        }
+        context.getSource().sendSuccess(() -> Component.translatable("message.logicblock.chip_info",
+                uuid, entry.name(), entry.dimension(), entry.x(), entry.y(), entry.z(),
+                entry.nodes(), entry.wires(), ageSeconds(entry.lastUsed())), false);
+        return 1;
+    }
+
+    private static int deleteChip(CommandContext<CommandSourceStack> context) {
+        ChipRegistry.load();
+        String uuid = StringArgumentType.getString(context, "uuid");
+        if (!ChipRegistry.forget(uuid)) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.chip_missing", uuid));
+            return 0;
+        }
+        ChipRegistry.flush();
+        context.getSource().sendSuccess(() -> Component.translatable("message.logicblock.chip_deleted", uuid), true);
+        LogicBlockMod.LOGGER.info("Chip {} forgotten by {}", uuid, context.getSource().getTextName());
+        return 1;
+    }
+
+    /** Designs nobody has touched for a while, which is what a cleanup pass needs. */
+    private static int unusedChips(CommandContext<CommandSourceStack> context) {
+        ChipRegistry.load();
+        int days = IntegerArgumentType.getInteger(context, "days");
+        java.util.List<ChipRegistry.Entry> stale = ChipRegistry.unusedFor(days);
+        context.getSource().sendSuccess(
+                () -> Component.translatable("message.logicblock.chip_unused", stale.size(), days), false);
+        for (ChipRegistry.Entry entry : stale) {
+            context.getSource().sendSystemMessage(Component.translatable("message.logicblock.chip_row",
+                    clickable(entry.uuid(), "chip info"), entry.name(), entry.dimension(),
+                    entry.nodes(), entry.wires(), entry.lastUsed()));
+        }
+        return stale.size();
+    }
+
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions>
+            suggestChips(CommandContext<CommandSourceStack> context,
+            com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        ChipRegistry.load();
+        String rest = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
+        for (String uuid : ChipRegistry.uuids()) {
+            if (uuid.toLowerCase(java.util.Locale.ROOT).startsWith(rest)) {
+                builder.suggest(uuid);
+            }
+        }
+        return builder.buildFuture();
+    }
+
+    private static long ageSeconds(long timestamp) {
+        return Math.max(0L, (System.currentTimeMillis() - timestamp) / 1000L);
+    }
+    private static Component clickable(String id, String subcommand) {
         return Component.literal(id).withStyle(style -> style
                 .withClickEvent(new net.minecraft.network.chat.ClickEvent(
                         net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
-                        "/logicblock disk info " + id))
+                        "/logicblock " + subcommand + " " + id))
                 .withColor(net.minecraft.ChatFormatting.AQUA));
     }
 

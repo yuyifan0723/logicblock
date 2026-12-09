@@ -179,4 +179,18 @@ public class PresetGameTests {
                 "an inverter is not one of the presets, got " + CircuitSignature.match(gatesOnly));
         helper.succeed();
     }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theRecognitionTrophyIsLoaded(GameTestHelper helper) {
+        var holder = helper.getLevel().getServer().getAdvancements().get(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "recognised"));
+        helper.assertTrue(holder != null, "the recognition trophy must load from its json");
+        Object instance = holder.value().criteria().get("recognise").triggerInstance();
+        helper.assertTrue(instance instanceof StorageEventTrigger.Instance
+                        && StorageEventTrigger.RECOGNISE_PRESET
+                                .equals(((StorageEventTrigger.Instance) instance).event()),
+                "its criterion must decode to the recognition event, got " + instance);
+        helper.assertTrue(holder.value().parent().isPresent(), "and it must hang off the circuit line");
+        helper.succeed();
+    }
 }

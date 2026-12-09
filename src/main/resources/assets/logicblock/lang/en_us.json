@@ -279,5 +279,15 @@
   "gui.logicblock.diag.terminal": "upload %s/%s bytes  %s  target %s  refusals %s",
   "gui.logicblock.diag.box": "box roles %s  bus %s bit",
   "gui.logicblock.diag.repeater": "repeater target %s bit  active %s  value %s",
-  "gui.logicblock.diag.unknown": "no bus data: %s"
+  "gui.logicblock.diag.unknown": "no bus data: %s",
+  "message.logicblock.chip_list": "%s programmed circuits remembered",
+  "message.logicblock.chip_row": "%s  %s  in %s  (%s nodes, %s wires, %ss ago)",
+  "message.logicblock.chip_more": "... and %s more",
+  "message.logicblock.chip_info": "Chip %s: %s in %s at %s %s %s, %s nodes, %s wires, active %ss ago",
+  "message.logicblock.chip_deleted": "Circuit %s forgotten",
+  "message.logicblock.chip_missing": "No remembered circuit called %s",
+  "message.logicblock.chip_unused": "%s circuit(s) untouched for %s days",
+  "gui.logicblock.recognised": "Recognised as: %s",
+  "advancement.logicblock.recognised.title": "That Is Just An Adder",
+  "advancement.logicblock.recognised.description": "Save a design that turns out to be a known building block"
 }

@@ -254,6 +254,8 @@ public class CircuitBlockEntity extends BlockEntity {
     private void onConfigurationChanged() {
         setChanged();
         if (level != null && !level.isClientSide) {
+            ChipRegistry.touch(circuit.identity(), circuit.name, level, worldPosition,
+                    circuit.nodes.size(), circuit.wires.size());
             int changed = compute();
             if ((changed & Changed.OUTPUTS) != 0) {
                 level.updateNeighborsAt(worldPosition, getBlockState().getBlock());

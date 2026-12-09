@@ -1,0 +1,26 @@
+{
+  "parent": "logicblock:circuit",
+  "hidden": true,
+  "display": {
+    "icon": {
+      "id": "logicblock:chip_table"
+    },
+    "title": {
+      "translate": "advancement.logicblock.recognised.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.recognised.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "recognise": {
+      "trigger": "logicblock:storage_event",
+      "conditions": {
+        "event": "recognise_preset"
+      }
+    }
+  }
+}

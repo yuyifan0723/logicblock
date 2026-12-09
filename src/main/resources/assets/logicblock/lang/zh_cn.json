@@ -279,5 +279,15 @@
   "gui.logicblock.diag.terminal": "上传 %s/%s 字节　%s　目标 %s　拒绝 %s",
   "gui.logicblock.diag.box": "线缆箱角色 %s　总线 %s 位",
   "gui.logicblock.diag.repeater": "中继器目标 %s 位　实际 %s　值 %s",
-  "gui.logicblock.diag.unknown": "该方块无总线信息：%s"
+  "gui.logicblock.diag.unknown": "该方块无总线信息：%s",
+  "message.logicblock.chip_list": "记住了 %s 个已编程电路",
+  "message.logicblock.chip_row": "%s　%s　位于 %s（%s 控件，%s 根线，%s 秒前）",
+  "message.logicblock.chip_more": "……还有 %s 个",
+  "message.logicblock.chip_info": "电路 %s：%s，在 %s 的 %s %s %s，%s 控件，%s 根线，%s 秒前还在动",
+  "message.logicblock.chip_deleted": "已忘记电路 %s",
+  "message.logicblock.chip_missing": "找不到名为 %s 的电路",
+  "message.logicblock.chip_unused": "有 %s 个电路超过 %s 天没被动过",
+  "gui.logicblock.recognised": "识别为：%s",
+  "advancement.logicblock.recognised.title": "这不就是个加法器吗",
+  "advancement.logicblock.recognised.description": "保存出一个与已知模块等价的电路"
 }

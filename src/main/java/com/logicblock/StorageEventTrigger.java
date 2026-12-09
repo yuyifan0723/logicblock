@@ -20,6 +20,7 @@ import net.minecraft.world.entity.player.Player;
 public class StorageEventTrigger extends SimpleCriterionTrigger<StorageEventTrigger.Instance> {
     public static final String CRAFT_CHEAP_DISK = "craft_cheap_disk";
     public static final String BREAK_DISK = "break_disk";
+    public static final String RECOGNISE_PRESET = "recognise_preset";
 
     private static final Codec<Instance> CODEC = RecordCodecBuilder.create(builder -> builder.group(
             ContextAwarePredicate.CODEC.optionalFieldOf("player").forGetter(Instance::player),
