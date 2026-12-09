@@ -114,6 +114,11 @@ public class RecipeGameTests {
      */
     @javax.annotation.Nullable
     private static ItemStack firstStackThatFits(Ingredient ingredient) {
+        ItemStack[] known = ingredient.getItems();
+        if (known.length > 0) {
+            return new ItemStack(known[0].getItem());
+        }
+        // A tag based ingredient may resolve nothing until it is asked against the registry.
         for (Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
             ItemStack stack = new ItemStack(item);
             if (!stack.isEmpty() && ingredient.test(stack)) {
