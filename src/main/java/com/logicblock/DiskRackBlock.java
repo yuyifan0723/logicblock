@@ -85,7 +85,8 @@ public class DiskRackBlock extends BaseEntityBlock {
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof DiskRackBlockEntity rack) {
+        if (!state.is(newState.getBlock()) && !moving
+                && level.getBlockEntity(pos) instanceof DiskRackBlockEntity rack) {
             rack.dropContents(null);
         }
         super.onRemove(state, level, pos, newState, moving);

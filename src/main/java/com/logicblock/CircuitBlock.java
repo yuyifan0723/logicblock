@@ -85,12 +85,18 @@ public class CircuitBlock extends BaseEntityBlock {
         return level.getBlockEntity(pos) instanceof CircuitBlockEntity circuit ? circuit.getOutput(face) : 0;
     }
 
+    /**
+     * The design lives in the block entity, so the chip item has to be produced there rather than by a
+     * loot table. It goes out through onRemove rather than playerDestroy, because a hand break runs
+     * playerWillDestroy and then onRemove and never reaches playerDestroy - which meant a broken chip took
+     * its design out of the world with it.
+     */
     @Override
-    public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
-            @Nullable BlockEntity blockEntity, net.minecraft.world.item.ItemStack tool) {
-        super.playerDestroy(level, player, pos, state, blockEntity, tool);
-        if (!level.isClientSide && blockEntity instanceof CircuitBlockEntity circuit) {
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && !moving && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof CircuitBlockEntity circuit) {
             net.minecraft.world.level.block.Block.popResource(level, pos, circuit.createItem());
         }
+        super.onRemove(state, level, pos, newState, moving);
     }
 }

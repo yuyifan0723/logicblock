@@ -47,23 +47,22 @@ public class CableBlock extends BaseEntityBlock {
         };
     }
 
+    /**
+     * A cable holds nothing but its own type, so it is dropped here rather than by a loot table, and here
+     * rather than in {@code playerDestroy}: the hand break path runs playerWillDestroy then onRemove, and
+     * never reaches playerDestroy, which left broken cables vanishing from the world.
+     */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!state.is(newState.getBlock())) {
             CableNetwork.bump(level);
-        }
-        super.onRemove(state, level, pos, newState, moving);
-    }
-
-    @Override
-    public void playerDestroy(Level level, net.minecraft.world.entity.player.Player player, BlockPos pos,
-            BlockState state, @Nullable BlockEntity blockEntity, ItemStack tool) {
-        super.playerDestroy(level, player, pos, state, blockEntity, tool);
-        if (!level.isClientSide && blockEntity instanceof CableBlockEntity cable) {
-            ItemStack drop = LogicBlockMod.cableItemStack(cable.getCableType());
-            if (drop != null) {
-                net.minecraft.world.level.block.Block.popResource(level, pos, drop);
+            if (!moving && !level.isClientSide && level.getBlockEntity(pos) instanceof CableBlockEntity cable) {
+                ItemStack drop = LogicBlockMod.cableItemStack(cable.getCableType());
+                if (drop != null) {
+                    net.minecraft.world.level.block.Block.popResource(level, pos, drop);
+                }
             }
         }
+        super.onRemove(state, level, pos, newState, moving);
     }
 }
