@@ -8,6 +8,8 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -115,6 +117,99 @@ public class ResourceGameTests {
                 "big endian swaps pairs and keeps an odd tail, got "
                         + java.util.Arrays.toString(big.ordered(raw)));
         helper.succeed();
+    }
+
+    /**
+     * The design asks the controller to search for storage when its panel opens, and that search lives in
+     * the menu's server side construction, so the way to test it is to open the menu.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void openingThePanelSearchesTheBus(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.OUTPUT_CONTROLLER.get());
+        OutputControllerBlockEntity controller = helper.getBlockEntity(HERE);
+        helper.setBlock(HERE.north(), LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(HERE.north());
+        bank.installStick(MemoryStickItem.withSize(16 * 1024));
+        StorageBus.invalidate();
+        helper.assertTrue(controller.scanCount() == 0L, "nothing has looked yet");
+
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        new ControllerMenu(0, player.getInventory(), helper.absolutePos(HERE), ControllerMenu.Role.OUTPUT);
+
+        helper.assertTrue(controller.scanCount() == 1L,
+                "opening the panel must search once, got " + controller.scanCount());
+        boolean sawBank = false;
+        for (ResourceSource source : controller.availableSources()) {
+            if (source.kind() == ResourceSource.KIND_MEMORY && source.deviceId().equals(bank.storeId())) {
+                sawBank = true;
+            }
+        }
+        helper.assertTrue(sawBank, "and the neighbour bank must be on the list, got "
+                + controller.availableSources());
+
+        // The input half has no bus to search, so opening it must not disturb the output side.
+        new ControllerMenu(1, player.getInventory(), helper.absolutePos(HERE), ControllerMenu.Role.INPUT);
+        helper.assertTrue(controller.scanCount() == 1L,
+                "an input panel searches nothing, got " + controller.scanCount());
+        MemoryStore.delete(bank.storeId());
+        helper.succeed();
+    }
+
+    /** The video loop is driven by the block's own tick, so this runs the world and watches it play. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void theWallPlaysAStreamByItself(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.OUTPUT_CONTROLLER.get());
+        OutputControllerBlockEntity controller = helper.getBlockEntity(HERE);
+        BlockPos panelPos = HERE.north(2);
+        helper.setBlock(panelPos, LogicBlockMod.SCREEN.get());
+        ScreenBlockEntity panel = helper.getBlockEntity(panelPos);
+
+        UUID bank = UUID.randomUUID();
+        int frames = 3;
+        int stride = DiskRackBlockEntity.WINDOW_BYTES;
+        byte[] header = MediaFormat.header(MediaFormat.MAGIC_VIDEO, 1, 1, frames, stride, false);
+        try (MemoryStore store = MemoryStore.open(bank, 4096)) {
+            for (int index = 0; index < header.length; index++) {
+                store.writeByte(index, header[index] & 0xFF);
+            }
+            for (int frame = 0; frame < frames; frame++) {
+                store.writeByte(header.length + frame * stride, 1 + frame);
+            }
+            store.flush();
+            helper.assertTrue(store.readByte(20) == 1 && store.readByte(532) == 3,
+                    "the clip must hold its own frames");
+        } catch (IOException e) {
+            helper.fail("io problem: " + e);
+            return;
+        }
+
+        // The image stays on disk after the store closes, which is the point: a controller reads it later,
+        // on its own clock, so nothing here can hold the handle open across the sequence.
+        ResourceSource source = ResourceSource.range(ResourceSource.KIND_MEMORY, bank, 0L,
+                header.length + (long) frames * stride, ResourceSource.ORDER_LITTLE);
+        helper.assertTrue(controller.bindSource(source), "the clip binds");
+        helper.assertTrue(controller.mediaKind() == MediaFormat.Kind.VIDEO,
+                "and is recognised as video, got " + controller.mediaKind());
+        helper.assertTrue(controller.media().frames() == frames, "with its declared frame count");
+        helper.assertTrue(controller.attachScreens() == 1, "the panel joins the wall");
+
+        helper.startSequence()
+                .thenExecuteAfter(14, () -> {
+                    helper.assertTrue(controller.framesPushed() >= 3L,
+                            "the controller must push on its own, got " + controller.framesPushed());
+                    // pushTile counts as a pulled frame; framesPainted counts bus words painted.
+                    helper.assertTrue(panel.framesPulled() >= 3,
+                            "and the panel must take them, got " + panel.framesPulled());
+                    helper.assertTrue(controller.frameIndex() > 0L,
+                            "a multi frame stream advances its index, still at "
+                                    + controller.frameIndex());
+                    int shown = panel.pixelAt(0, 0);
+                    helper.assertTrue(shown >= 1 && shown <= frames,
+                            "the first pixel must carry a frame's own value, got " + shown
+                                    + " at frame " + controller.frameIndex());
+                    MemoryStore.delete(bank);
+                })
+                .thenSucceed();
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
