@@ -2,7 +2,7 @@
   "parent": "logicblock:circuit",
   "display": {
     "icon": {
-      "id": "logicblock:circuit_block"
+      "id": "logicblock:logic_circuit"
     },
     "title": {
       "translate": "advancement.logicblock.place_circuit.title"
