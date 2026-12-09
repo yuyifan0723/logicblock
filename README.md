@@ -168,6 +168,11 @@ pixel and gets expanded and quantised to the nearest palette entry, which is the
 picture over a wide cable and give up the difference at the last step.
 
 A four by four wall is 64 by 64 pixels, which is 4096 bytes a frame indexed, or 8192 in true colour.
+
+The glyph atlas is a real monospaced face rasterised into six by eight cells and committed as base64,
+because the block that produces the pixels runs on a dedicated server, where there is no font, no
+renderer, and no client to ask. Latin-1 is covered; anything else, including a byte sequence cut in
+the middle of a character, draws a hollow box so a broken encoding is visible rather than silent.
 The bus never sees any of it: the numbers that made realtime rendering impractical simply stop
 mattering once the picture lives in storage.
 
@@ -216,7 +221,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 118 headless game tests, exits on its own
+gradlew runGameTestServer      # 124 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

@@ -18,7 +18,12 @@ import java.util.List;
  */
 public final class Framebuffer {
     public enum Format {
-        INDEX4, RGB565;
+        /** A byte per pixel, low nibble being the palette index. */
+        INDEX4,
+        /** Two bytes per pixel, five six five, quantised down to the panel palette. */
+        RGB565,
+        /** UTF-8 text drawn from the built in atlas, which is the cheap way to show a message. */
+        TEXT;
 
         public static Format byName(String name) {
             for (Format format : values()) {
@@ -40,6 +45,11 @@ public final class Framebuffer {
         return format == Format.RGB565 ? 2 : 1;
     }
 
+    /** True for the formats that consume a byte stream rather than a pixel array. */
+    public static boolean isText(Format format) {
+        return format == Format.TEXT;
+    }
+
     /** Bytes along one row of the whole wall. */
     public static int rowStride(Format format, int tilesWide) {
         return TILE * Math.max(1, tilesWide) * bytesPerPixel(format);
@@ -56,8 +66,35 @@ public final class Framebuffer {
      */
     public static byte[] tile(List<Segment> segments, Format format, long base, int tilesWide,
             int tileX, int tileY) {
+        return tile(segments, format, base, tilesWide, tileX, tileY, 1, 1);
+    }
+
+    /**
+     * The tile for one panel, with the text options applied when the format is text. Colour is a
+     * palette index and scale multiplies each atlas pixel, so a two by two wall at scale one shows
+     * a different amount of message than a single panel does.
+     */
+    public static byte[] tile(List<Segment> segments, Format format, long base, int tilesWide,
+            int tileX, int tileY, int textScale, int textColour) {
         byte[] out = new byte[TILE * TILE];
         if (segments == null || segments.isEmpty()) {
+            return out;
+        }
+        if (format == Format.TEXT) {
+            // Text is drawn into the whole wall and then cut, so a message can cross panel borders.
+            int wallTiles = Math.max(1, tilesWide) * Math.max(1, tileHeightHint(tilesWide));
+            byte[] wall = new byte[Math.max(1, tilesWide) * TILE * wallTiles * TILE];
+            byte[] stream = SegmentStore.read(segments, base, SegmentStore.MAX_REQUEST_BYTES);
+            TextRenderer.draw(wall, Math.max(1, tilesWide) * TILE, wallTiles * TILE,
+                    0, 0, Math.max(1, textScale), textColour, stream, 0, stream.length,
+                    TextRenderer.NO_WRAP);
+            int stride = Math.max(1, tilesWide) * TILE;
+            for (int row = 0; row < TILE; row++) {
+                int from = (tileY * TILE + row) * stride + tileX * TILE;
+                if (from >= 0 && from + TILE <= wall.length) {
+                    System.arraycopy(wall, from, out, row * TILE, TILE);
+                }
+            }
             return out;
         }
         int bpp = bytesPerPixel(format);
@@ -116,6 +153,14 @@ public final class Framebuffer {
             }
         }
         return best;
+    }
+
+    /**
+     * Walls are square in the panel, which keeps the stride maths honest without a second
+     * dimension in the binding.
+     */
+    private static int tileHeightHint(int tilesWide) {
+        return Math.max(1, tilesWide);
     }
 
     /** Where a tile sits inside a wall, in pixels. */

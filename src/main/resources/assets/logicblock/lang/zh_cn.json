@@ -311,5 +311,8 @@
   "message.logicblock.chip_opened": "正在打开 %s（%s）",
   "message.logicblock.chip_ambiguous": "找不到 %s，或该名称不唯一",
   "message.logicblock.chip_no_file": "没有 %s 的存档设计文件",
-  "message.logicblock.needs_player": "该指令需要一个玩家来打开面板"
+  "message.logicblock.needs_player": "该指令需要一个玩家来打开面板",
+  "gui.logicblock.format_text": "文本",
+  "gui.logicblock.format_index": "索引色",
+  "gui.logicblock.format_rgb": "真彩"
 }

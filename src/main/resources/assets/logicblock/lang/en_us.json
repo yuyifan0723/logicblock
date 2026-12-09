@@ -311,5 +311,8 @@
   "message.logicblock.chip_opened": "Opening %s (%s)",
   "message.logicblock.chip_ambiguous": "No circuit matches %s, or the name is not unique",
   "message.logicblock.chip_no_file": "No saved design file for %s",
-  "message.logicblock.needs_player": "That command needs a player to open a panel for"
+  "message.logicblock.needs_player": "That command needs a player to open a panel for",
+  "gui.logicblock.format_text": "text",
+  "gui.logicblock.format_index": "indexed",
+  "gui.logicblock.format_rgb": "true colour"
 }

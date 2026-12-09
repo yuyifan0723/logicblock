@@ -181,6 +181,23 @@ public class ScreenBlockEntity extends BlockEntity implements BusSink {
         return frames;
     }
 
+    /**
+     * Accept a finished tile from the controller that owns the display. This is the push half of the
+     * arrangement: the panel does not need to know which devices hold the image, only that someone
+     * has already cut out its sixteen by sixteen piece.
+     */
+    public void pushTile(byte[] tile) {
+        if (tile == null) {
+            return;
+        }
+        System.arraycopy(tile, 0, pixels, 0, Math.min(tile.length, pixels.length));
+        framesPulled++;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
     /** Fetch this panel's tile from the shared framebuffer. */
     public void pullTile() {
         if (segments.isEmpty()) {

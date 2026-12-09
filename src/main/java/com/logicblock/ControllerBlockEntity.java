@@ -137,9 +137,16 @@ public abstract class ControllerBlockEntity extends BlockEntity {
         }
     }
 
-    @Override
+    /** Subclasses may add their own state; the base only knows about the binding. */
+    protected void saveDisplay(CompoundTag tag) {
+    }
+
+    protected void loadDisplay(CompoundTag tag) {
+    }
+
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        saveDisplay(tag);
         if (bound != null) {
             tag.putInt("BoundX", bound.getX());
             tag.putInt("BoundY", bound.getY());
@@ -153,6 +160,7 @@ public abstract class ControllerBlockEntity extends BlockEntity {
         bound = tag.contains("BoundX") && tag.contains("BoundY") && tag.contains("BoundZ")
                 ? new BlockPos(tag.getInt("BoundX"), tag.getInt("BoundY"), tag.getInt("BoundZ"))
                 : null;
+        loadDisplay(tag);
     }
 
     @Override
