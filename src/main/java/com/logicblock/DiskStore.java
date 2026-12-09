@@ -27,6 +27,11 @@ public final class DiskStore implements AutoCloseable {
     public static final int DIRECTORY_PAGE = 2;
     public static final int FIRST_DATA_PAGE = 3;
     public static final int MAX_ENTRIES = 40;
+    /** The partitions the design asks for: named extents recorded in the superblock. */
+    public static final int MAX_PARTITIONS = 4;
+    public static final String WHOLE_DISK = "ALL";
+    private static final int PARTITION_TABLE = 24;
+    private static final int PARTITION_RECORD = 20;
     private static final String MAGIC = "LBDISK1";
 
     private final Path file;
@@ -145,10 +150,152 @@ public final class DiskStore implements AutoCloseable {
         buffer.putInt(PAGE_SIZE);
         buffer.putInt(pageCount);
         buffer.putInt(clusterCount());
+        writePartitionTableAt(superblock, java.util.List.of(new Partition(WHOLE_DISK, 0, clusterCount())));
         writePage(SUPERBLOCK_PAGE, superblock);
 
         writePage(FAT_PAGE, new byte[PAGE_SIZE]);
         writePage(DIRECTORY_PAGE, new byte[PAGE_SIZE]);
+    }
+
+    private static void writeAscii(ByteBuffer buffer, String text, int width) {
+        byte[] raw = new byte[width];
+        byte[] bytes = text.getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(bytes, 0, raw, 0, Math.min(width, bytes.length));
+        buffer.put(raw);
+    }
+
+    /**
+     * The partition table. An image formatted before partitions existed reports one whole disk extent,
+     * because reading a zeroed table as no partitions at all would make every older disk unwriteable.
+     */
+    public List<Partition> partitions() throws IOException {
+        List<Partition> found = new ArrayList<>();
+        byte[] superblock = readPage(SUPERBLOCK_PAGE);
+        ByteBuffer buffer = ByteBuffer.wrap(superblock, PARTITION_TABLE, PARTITION_RECORD * MAX_PARTITIONS + 4);
+        int count = buffer.getInt();
+        for (int index = 0; index < MAX_PARTITIONS && index < count; index++) {
+            byte[] name = new byte[12];
+            buffer.get(name);
+            String label = new String(name, StandardCharsets.US_ASCII).trim();
+            int first = buffer.getInt();
+            int clusters = buffer.getInt();
+            if (!label.isEmpty() && clusters > 0) {
+                found.add(new Partition(label, first, clusters));
+            }
+        }
+        if (found.isEmpty()) {
+            found.add(new Partition(WHOLE_DISK, 0, clusterCount()));
+        }
+        return found;
+    }
+
+    public Partition partition(String name) throws IOException {
+        for (Partition candidate : partitions()) {
+            if (candidate.name().equalsIgnoreCase(name)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /** Which extent a cluster sits in, which is how the partition of a file is derived. */
+    public Partition partitionOfCluster(int cluster) throws IOException {
+        for (Partition candidate : partitions()) {
+            if (WHOLE_DISK.equals(candidate.name())) {
+                continue;
+            }
+            if (cluster >= candidate.firstCluster() && cluster < candidate.firstCluster() + candidate.clusters()) {
+                return candidate;
+            }
+        }
+        return partition(WHOLE_DISK);
+    }
+
+    /**
+     * Carve a new extent. It has to fit, must not overlap another one, and has to be empty, because
+     * taking over a range that already holds clusters would strand whatever lives there.
+     */
+    public boolean addPartition(String name, int firstCluster, int clusters) throws IOException {
+        if (!isFormatted() || name == null || name.isBlank() || name.trim().length() > 11
+                || WHOLE_DISK.equalsIgnoreCase(name.trim()) || clusters <= 0) {
+            return false;
+        }
+        String label = name.trim();
+        List<Partition> existing = partitions();
+        if (existing.size() > MAX_PARTITIONS || partition(label) != null) {
+            return false;
+        }
+        int first = Math.max(1, firstCluster);
+        int last = first + clusters - 1;
+        if (last >= clusterCount()) {
+            return false;
+        }
+        for (Partition other : existing) {
+            if (WHOLE_DISK.equals(other.name())) {
+                continue;
+            }
+            if (first <= other.firstCluster() + other.clusters() - 1 && other.firstCluster() <= last) {
+                return false;
+            }
+        }
+        for (int cluster = first; cluster <= last; cluster++) {
+            if (readFat(cluster) != 0) {
+                return false;
+            }
+        }
+        List<Partition> written = new ArrayList<>();
+        for (Partition keep : existing) {
+            if (!WHOLE_DISK.equals(keep.name())) {
+                written.add(keep);
+            }
+        }
+        written.add(new Partition(label, first, clusters));
+        byte[] superblock = readPage(SUPERBLOCK_PAGE);
+        writePartitionTableAt(superblock, written);
+        writePage(SUPERBLOCK_PAGE, superblock);
+        return true;
+    }
+
+    /** Drop an extent, refusing while clusters inside it are still allocated. */
+    public boolean removePartition(String name) throws IOException {
+        Partition target = partition(name);
+        if (target == null || WHOLE_DISK.equals(target.name())) {
+            return false;
+        }
+        for (int cluster = target.firstCluster(); cluster < target.firstCluster() + target.clusters(); cluster++) {
+            if (readFat(cluster) != 0) {
+                return false;
+            }
+        }
+        List<Partition> kept = new ArrayList<>();
+        for (Partition candidate : partitions()) {
+            if (!candidate.equals(target)) {
+                kept.add(candidate);
+            }
+        }
+        byte[] superblock = readPage(SUPERBLOCK_PAGE);
+        writePartitionTableAt(superblock, kept);
+        writePage(SUPERBLOCK_PAGE, superblock);
+        return true;
+    }
+
+    private static void writePartitionTableAt(byte[] superblock, List<Partition> entries) {
+        ByteBuffer buffer = ByteBuffer.wrap(superblock, PARTITION_TABLE, PARTITION_RECORD * MAX_PARTITIONS + 4);
+        buffer.putInt(entries.size());
+        for (int index = 0; index < MAX_PARTITIONS; index++) {
+            if (index < entries.size()) {
+                Partition entry = entries.get(index);
+                writeAscii(buffer, entry.name(), 12);
+                buffer.putInt(entry.firstCluster());
+                buffer.putInt(entry.clusters());
+            } else {
+                buffer.position(buffer.position() + PARTITION_RECORD);
+            }
+        }
+    }
+
+    /** A named region of the disk, as the design lists it alongside the file tree and the lookup table. */
+    public record Partition(String name, int firstCluster, int clusters) {
     }
 
     public boolean isFormatted() {
@@ -211,7 +358,15 @@ public final class DiskStore implements AutoCloseable {
 
     /** Cluster 0 doubles as the "free" marker in the FAT, so allocation starts at 1. */
     private int allocateCluster() throws IOException {
-        for (int cluster = 1; cluster < clusterCount(); cluster++) {
+        return allocateCluster(1, clusterCount());
+    }
+
+    /**
+     * Allocation inside one extent. A file may never spill into its neighbour, which is the entire
+     * reason to carve a disk up in the first place.
+     */
+    private int allocateCluster(int first, int limit) throws IOException {
+        for (int cluster = Math.max(1, first); cluster < limit; cluster++) {
             if (readFat(cluster) == 0) {
                 writeFat(cluster, -1);
                 return cluster;
@@ -248,9 +403,26 @@ public final class DiskStore implements AutoCloseable {
     }
 
     public void writeFile(String name, byte[] data) throws IOException {
+        writeFile(name, data, null);
+    }
+
+    /**
+     * Write a file inside one named extent. A file may not spill past its partition, so a full partition
+     * is an error rather than a quiet march into the neighbour's clusters.
+     */
+    public void writeFile(String name, byte[] data, String partitionName) throws IOException {
         if (!isFormatted()) {
             throw new IOException("disk is not formatted");
         }
+        Partition scope = null;
+        if (partitionName != null) {
+            scope = partition(partitionName);
+            if (scope == null) {
+                throw new IOException("no such partition " + partitionName);
+            }
+        }
+        int first = scope == null ? 1 : Math.max(1, scope.firstCluster());
+        int limit = scope == null ? clusterCount() : scope.firstCluster() + scope.clusters();
         byte[] page = readPage(DIRECTORY_PAGE);
         int entry = findEntry(name);
         if (entry < 0) {
@@ -280,11 +452,19 @@ public final class DiskStore implements AutoCloseable {
         if (start > 0) {
             truncateChain(start);
         }
+        List<Integer> claimed = new ArrayList<>();
         for (int i = 0; i < needed; i++) {
-            int cluster = allocateCluster();
+            int cluster = allocateCluster(first, limit);
             if (cluster < 0) {
-                throw new IOException("disk is full");
+                // A write that runs out of room must not leave the clusters it already claimed marked as
+                // used, or every failed attempt permanently shrinks the extent.
+                for (int leak : claimed) {
+                    writeFat(leak, 0);
+                }
+                throw new IOException(scope == null ? "disk is full"
+                        : "partition " + scope.name() + " is full");
             }
+            claimed.add(cluster);
             if (previous < 0) {
                 ByteBuffer.wrap(page, offset + 16, 4).putInt(cluster);
             } else {
@@ -307,6 +487,19 @@ public final class DiskStore implements AutoCloseable {
             writeFat(cluster, 0);
             cluster = next;
         }
+    }
+
+    /**
+     * The first cluster of a file, which is what decides the partition it belongs to. Returns -1 when the
+     * name is not in the directory.
+     */
+    public int firstClusterOf(String name) throws IOException {
+        int entry = findEntry(name);
+        if (entry < 0) {
+            return -1;
+        }
+        byte[] page = readPage(DIRECTORY_PAGE);
+        return ByteBuffer.wrap(page, entry * 24 + 16, 4).getInt();
     }
 
     public byte[] readFile(String name) throws IOException {

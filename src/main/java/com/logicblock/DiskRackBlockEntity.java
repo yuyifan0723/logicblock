@@ -41,6 +41,7 @@ public class DiskRackBlockEntity extends BlockEntity {
     private int viewOffset;
     private byte[] viewBytes = new byte[WINDOW_BYTES];
     private List<String> fileList = List.of();
+    private List<String> partitionList = List.of();
 
     /** The shipping side: where a page goes when the rack is asked to hand it over. */
     private Direction shipFace = Direction.UP;
@@ -103,6 +104,11 @@ public class DiskRackBlockEntity extends BlockEntity {
 
     public List<String> files() {
         return fileList;
+    }
+
+    /** The partition table of the selected disk, for the panel line the design calls for. */
+    public List<String> partitions() {
+        return partitionList;
     }
 
     public boolean insertDisk(ItemStack stack) {
@@ -171,6 +177,11 @@ public class DiskRackBlockEntity extends BlockEntity {
                 System.arraycopy(page, 0, viewBytes, i, Math.min(DiskStore.PAGE_SIZE, WINDOW_BYTES - i));
             }
             fileList = store.isFormatted() ? store.listFiles() : List.of();
+            List<String> parts = new ArrayList<>();
+            for (DiskStore.Partition partition : store.partitions()) {
+                parts.add(partition.name() + "@" + partition.firstCluster() + "+" + partition.clusters());
+            }
+            partitionList = List.copyOf(parts);
         } catch (IOException e) {
             LogicBlockMod.LOGGER.warn("Disk rack at {} could not read the selected disk", worldPosition, e);
         }
