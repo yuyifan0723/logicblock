@@ -226,9 +226,14 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
 - 纹理目前是占位图，后续会替换。
 - 多人服务器的电路、内存与磁盘文件保存在服务端本地目录。
 - 比 21.1.236 更旧的 NeoForge 未做验证，因此不声明兼容。
-- **Create 的「打磨晶体（−4 tick）」尚未实现**：Create 的配方无法按输入的 NBT 计算输出（周期要减 4），
-  要接上机械磨粉必须引入 Create 依赖并写自定义配方类型。
-- **作为 Create 显示链接器的取词来源尚未实现**：文本目前显示在自己的屏幕上，同样需要 Create 依赖。
+- Create 的两处机器级联动做成**可选编译层**：`src/compat/java` 只在 `libs/create-1.21.1-6.0.10.jar` 存在时
+  才进构建（`./gradlew fetchCreate` 按钉死的 sha1 取该文件），核心只用一次反射够到它，未装 Create 时一律不加载。
+  磨盘把晶体周期减 4 tick——Create 的磨盘会把匹配到的配方强转成它自己的 `MillingRecipe`，且配方 JSON 无法按输入
+  NBT 推导输出，因此必须自带序列化器；晶体其余的数据原样保留。显示链接器可直接向输出管理器取已解码文本，
+  按操作员选的编码给行，图片则不给文本而不是糊一屏乱码。
+- 上面两处**只验到 Create 缺席这一侧**：减 4 的算术、文本取行，以及三张 Create 专用资源与兼容序列化器在未装
+  Create 时不可见，都已有判据；真机磨盘与真机链接器还差 Flywheel 与 Ponder——这两个 Create 的硬依赖在当前网络
+  取不到，放进 `libs/` 后即可补做带 Create 的运行验证。
 - 「通用计算机」成就（跑通一段测试汇编程序）暂未实现，需要先定义那套指令集。
 
 ### 开源与反馈
@@ -450,14 +455,21 @@ the network, so reading them costs nothing extra.
 - Textures are placeholders and will be replaced.
 - Circuit, memory and disk files live in the server's own directory on multiplayer.
 - NeoForge older than 21.1.236 is untested, so it is not claimed as compatible.
-- **Create polishing for crystal blanks (-4 ticks) is not implemented**: Create recipes cannot derive an
-  output from an input's NBT, so wiring it to the millstone needs a Create dependency and a custom
-  recipe type.
+- Create's two machine-side hooks are an **optional compile layer**: `src/compat/java` joins the build only when
+  `libs/create-1.21.1-6.0.10.jar` is present (`./gradlew fetchCreate` pulls exactly that file and checks its pinned
+  sha1), the core reaches it through one reflective call, and nothing loads while Create is absent. Grinding a
+  crystal blank takes four ticks off its period - Create's millstone casts whatever it matched to its own
+  `MillingRecipe`, and its recipe JSON cannot derive an output from an input's NBT, which is why a serializer of
+  our own is needed. The blank keeps everything else about itself.
 - Reading a dropped item as a number or a label already covers items from other mods, Create included:
   the input controller's item source never checks which mod an item belongs to, and a test counts a block
   item from our own namespace to say so.
-- **Acting as a data source for Create's display linker is not implemented**: text renders on our own
-  screens today, and the same dependency applies.
+- The same layer lets Create's display linker pull decoded text straight from an output manager, in the encoding
+  the operator picked and capped to the rows a board has; a picture offers nothing rather than a wall of glyphs.
+- **Still unverified is a live millstone and a live linker**: Create 6 for 1.21.1 hard-depends on Flywheel and
+  Ponder, and neither is reachable from the mirrors available here, so that run check waits for those two jars in
+  `libs/`. Everything reachable without Create is covered by tests: the reduction arithmetic, the text lines, and
+  that the three Create-only resources plus the compat serializer stay invisible while Create is missing.
 - The optional *general purpose computer* trophy (running a test assembly program) needs that
   instruction set defined first.
 

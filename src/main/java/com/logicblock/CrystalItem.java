@@ -55,6 +55,28 @@ public class CrystalItem extends Item {
         return getPeriod(stack) - CUT_REDUCTION >= MIN_PERIOD;
     }
 
+    /** What one pass of Create's millstone takes off a blank, a quarter of what a cutter removes. */
+    public static final int GRIND_REDUCTION = 4;
+
+    /** Grinding needs a blank of ours, and one that still has somewhere to go. */
+    public static boolean canGrind(ItemStack stack) {
+        return stack.is(LogicBlockMod.CRYSTAL_BLANK.get())
+                && getPeriod(stack) - GRIND_REDUCTION >= MIN_PERIOD;
+    }
+
+    /**
+     * The ground blank. Everything the input carried stays on it except the period, so a blank tuned by
+     * merging keeps to be recognisable as the same piece of quartz rather than a fresh default.
+     */
+    public static ItemStack grind(ItemStack stack) {
+        if (!canGrind(stack)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack result = stack.copyWithCount(1);
+        setPeriod(result, getPeriod(stack) - GRIND_REDUCTION);
+        return result;
+    }
+
     public static int clamp(int period) {
         return Math.max(MIN_PERIOD, Math.min(MAX_PERIOD, period));
     }

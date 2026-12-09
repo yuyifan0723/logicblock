@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -103,6 +104,52 @@ public class CreateCompatGameTests {
         helper.assertTrue(!net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER
                         .containsKey(ResourceLocation.parse("logicblock:milling_period")),
                 "and the compat serializer must not register either");
+        helper.succeed();
+    }
+
+    /**
+     * The reduction itself lives in the core rather than in the compat class, because the compat class
+     * cannot be loaded at all while Create is absent. This is that table's arithmetic: a quarter of what
+     * a glass cutter takes, never past the minimum period, only ever on one of our blanks, and keeping
+     * whatever else the blank carried.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void grindingTakesFourTicksOffABlank(GameTestHelper helper) {
+        ItemStack defaultBlank = CrystalItem.withPeriod(CrystalItem.DEFAULT_PERIOD);
+        helper.assertTrue(CrystalItem.canGrind(defaultBlank), "a fresh blank can be ground");
+        helper.assertTrue(CrystalItem.getPeriod(CrystalItem.grind(defaultBlank))
+                        == CrystalItem.DEFAULT_PERIOD - 4,
+                "one pass takes four ticks off, got "
+                        + CrystalItem.getPeriod(CrystalItem.grind(defaultBlank)));
+        helper.assertTrue(4 * CrystalItem.GRIND_REDUCTION == CrystalItem.CUT_REDUCTION,
+                "which is a quarter of what the cutter removes");
+
+        ItemStack merged = CrystalItem.withPeriod(CrystalItem.DEFAULT_PERIOD * 2);
+        helper.assertTrue(CrystalItem.getPeriod(CrystalItem.grind(merged)) == 252,
+                "a merged blank grinds the same way, got "
+                        + CrystalItem.getPeriod(CrystalItem.grind(merged)));
+
+        ItemStack smallest = CrystalItem.withPeriod(CrystalItem.MIN_PERIOD);
+        helper.assertTrue(!CrystalItem.canGrind(smallest) && CrystalItem.grind(smallest).isEmpty(),
+                "but a blank at the floor refuses rather than clamping to the same period");
+        helper.assertTrue(!CrystalItem.canGrind(new ItemStack(net.minecraft.world.item.Items.APPLE)),
+                "and something that is not a blank is not grindable");
+
+        ItemStack marked = CrystalItem.withPeriod(300);
+        // Written through the same helper the period itself uses, because replacing the component outright
+        // would take the period down with it - which is how this leg first went red.
+        net.minecraft.world.item.component.CustomData.update(
+                net.minecraft.core.component.DataComponents.CUSTOM_DATA, marked,
+                tag -> tag.putInt("seed", 7));
+        helper.assertTrue(CrystalItem.getPeriod(marked) == 300,
+                "the extra data must not disturb the tuning, got " + CrystalItem.getPeriod(marked));
+        ItemStack ground = CrystalItem.grind(marked);
+        helper.assertTrue(CrystalItem.getPeriod(ground) == 296, "the period moves, got "
+                + CrystalItem.getPeriod(ground));
+        net.minecraft.world.item.component.CustomData carried =
+                ground.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        helper.assertTrue(carried != null && carried.copyTag().getInt("seed") == 7,
+                "and the blank is still the same piece of quartz, got " + carried);
         helper.succeed();
     }
 }

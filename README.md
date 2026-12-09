@@ -404,6 +404,30 @@ Both read the mod's own resources off the class path, since the server resource 
 packs and would report an empty set as success. The model gate was checked by deliberately pointing one
 blockstate at a file that does not exist and confirming it goes red by name.
 
+## Create compat
+
+The design's two Create-side requirements cannot be met from data alone, so they live in
+`src/compat/java`, a source directory that joins the build only when
+`libs/create-1.21.1-6.0.10.jar` is present. `./gradlew fetchCreate` downloads exactly that file from
+Modrinth's CDN and checks its pinned sha1; the jar is not committed and nothing here becomes a
+published dependency. A build without the jar is the same mod without these two features, and the
+core reaches the layer through one reflective call that does nothing unless Create is installed.
+
+- **Grinding a crystal blank** takes four ticks off its period, a quarter of what the glass cutter
+  removes. Create's millstone casts whatever it matched to its own `MillingRecipe`, so the recipe has
+  to be a subclass of it rather than an independent one, and Create's recipe JSON cannot derive an
+  output from an input's data, which is the whole reason a custom serializer exists here. The blank
+  keeps everything else about itself; only the period changes.
+- **Create's display linker** can pull the decoded text straight from an output manager, in whatever
+  encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
+  wall of glyphs.
+
+Verified without Create: the reduction arithmetic (which lives in `CrystalItem.grind`, not in the
+compat class, so it is reachable by a test), the line extraction, and that all three Create-only
+resources plus the compat serializer stay invisible while Create is absent. Not yet verified: a live
+millstone and a live linker, because Create 6 for 1.21.1 needs Flywheel and Ponder, and neither is
+obtainable from the reachable mirrors - so that check waits for those jars to be placed in `libs/`.
+
 ## Build
 
 ```

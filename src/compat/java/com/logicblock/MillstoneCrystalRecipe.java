@@ -25,9 +25,6 @@ import net.minecraft.util.RandomSource;
  * the blank it was given and changes only the period.
  */
 public class MillstoneCrystalRecipe extends MillingRecipe {
-    /** What the design says a grinding pass removes, which is a quarter of what a cutter takes off. */
-    public static final int MILL_REDUCTION = 4;
-
     /**
      * The blank seen by the last {@code matches} call. The millstone matches and then rolls inside one
      * synchronous pass over its own inventory, so this is read by the same thread that wrote it; the field
@@ -47,7 +44,7 @@ public class MillstoneCrystalRecipe extends MillingRecipe {
         }
         for (int slot = 0; slot < input.size(); slot++) {
             ItemStack stack = input.getItem(slot);
-            if (stack.is(LogicBlockMod.CRYSTAL_BLANK.get()) && canGrind(stack)) {
+            if (CrystalItem.canGrind(stack)) {
                 milled = stack.copyWithCount(1);
                 return true;
             }
@@ -57,19 +54,13 @@ public class MillstoneCrystalRecipe extends MillingRecipe {
 
     @Override
     public List<ItemStack> rollResults(RandomSource random) {
-        ItemStack seen = milled;
-        if (seen.isEmpty() || !canGrind(seen)) {
+        ItemStack ground = CrystalItem.grind(milled);
+        if (ground.isEmpty()) {
             return super.rollResults(random);
         }
-        ItemStack result = seen.copy();
-        CrystalItem.setPeriod(result, CrystalItem.getPeriod(seen) - MILL_REDUCTION);
-        return List.of(result);
+        return List.of(ground);
     }
 
-    /** Grinding has to leave a usable blank behind, exactly as a cut does. */
-    private static boolean canGrind(ItemStack stack) {
-        return CrystalItem.getPeriod(stack) - MILL_REDUCTION >= CrystalItem.MIN_PERIOD;
-    }
 
     public static class Serializer implements RecipeSerializer<MillstoneCrystalRecipe> {
         private static final MapCodec<MillstoneCrystalRecipe> CODEC = ProcessingRecipeParams.CODEC
