@@ -39,6 +39,12 @@ public final class ModNetwork {
                 OpenCircuitViewPayload::handle);
         registrar.playToServer(ViewClosedPayload.TYPE, ViewClosedPayload.STREAM_CODEC,
                 ViewClosedPayload::handle);
+        registrar.playToServer(SourcePeekRequestPayload.TYPE, SourcePeekRequestPayload.STREAM_CODEC,
+                SourcePeekRequestPayload::handle);
+        registrar.playToClient(SourcePeekPayload.TYPE, SourcePeekPayload.STREAM_CODEC,
+                SourcePeekPayload::handle);
+        registrar.playToServer(BindSourcePayload.TYPE, BindSourcePayload.STREAM_CODEC,
+                BindSourcePayload::handle);
     }
 
     private static CircuitDef parse(String json) {
@@ -449,6 +455,101 @@ public final class ModNetwork {
                 Player player = context.player();
                 if (player != null) {
                     DiskAccess.revoke(player.getUUID(), payload.imageId());
+                }
+            });
+        }
+    }
+
+    /**
+     * Asks an output controller for one hex page of a source it advertised. The controller answers
+     * only for sources its own scan found, so browsing cannot be aimed at a drive it is not wired to.
+     */
+    public record SourcePeekRequestPayload(net.minecraft.core.BlockPos controller, String source,
+            long start) implements CustomPacketPayload {
+        public static final Type<SourcePeekRequestPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "source_peek"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SourcePeekRequestPayload> STREAM_CODEC =
+                StreamCodec.composite(net.minecraft.core.BlockPos.STREAM_CODEC,
+                        SourcePeekRequestPayload::controller,
+                        ByteBufCodecs.STRING_UTF8, SourcePeekRequestPayload::source,
+                        ByteBufCodecs.VAR_LONG, SourcePeekRequestPayload::start,
+                        SourcePeekRequestPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(SourcePeekRequestPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                if (player == null || player.blockPosition().distSqr(payload.controller()) > 64.0D) {
+                    return;
+                }
+                if (!(player.level().getBlockEntity(payload.controller())
+                        instanceof OutputControllerBlockEntity output)) {
+                    return;
+                }
+                byte[] data = output.peek(ResourceSource.parse(payload.source()), payload.start());
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                        (net.minecraft.server.level.ServerPlayer) player,
+                        new SourcePeekPayload(payload.controller(), payload.source(), payload.start(), data));
+            });
+        }
+    }
+
+    /** The window the picker asked for. */
+    public record SourcePeekPayload(net.minecraft.core.BlockPos controller, String source, long start,
+            byte[] data) implements CustomPacketPayload {
+        public static final Type<SourcePeekPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "source_window"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SourcePeekPayload> STREAM_CODEC =
+                StreamCodec.composite(net.minecraft.core.BlockPos.STREAM_CODEC,
+                        SourcePeekPayload::controller,
+                        ByteBufCodecs.STRING_UTF8, SourcePeekPayload::source,
+                        ByteBufCodecs.VAR_LONG, SourcePeekPayload::start,
+                        ByteBufCodecs.byteArray(HexView.PAGE_BYTES), SourcePeekPayload::data,
+                        SourcePeekPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(SourcePeekPayload payload, IPayloadContext context) {
+            ClientPayloadRouter.route(payload, context);
+        }
+    }
+
+    /**
+     * Commits the boxed range: the identifier, the start and end the operator dragged over the hex
+     * view, and the byte order. The controller rechecks all of it against its own scan.
+     */
+    public record BindSourcePayload(net.minecraft.core.BlockPos controller, String source)
+            implements CustomPacketPayload {
+        public static final Type<BindSourcePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "bind_source"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, BindSourcePayload> STREAM_CODEC =
+                StreamCodec.composite(net.minecraft.core.BlockPos.STREAM_CODEC,
+                        BindSourcePayload::controller,
+                        ByteBufCodecs.STRING_UTF8, BindSourcePayload::source,
+                        BindSourcePayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(BindSourcePayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                if (player == null || player.blockPosition().distSqr(payload.controller()) > 64.0D) {
+                    return;
+                }
+                if (player.level().getBlockEntity(payload.controller())
+                        instanceof OutputControllerBlockEntity output) {
+                    output.bindResource(ResourceSource.parse(payload.source()));
+                    output.attachScreens();
                 }
             });
         }

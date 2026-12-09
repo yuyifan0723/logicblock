@@ -44,6 +44,12 @@ public final class LogicBlockClient {
         ClientPayloadRouter.bind(ModNetwork.OpenCircuitViewPayload.class,
                 (payload, context) -> Minecraft.getInstance()
                         .setScreen(new CircuitViewScreen(payload.uuid(), payload.json())));
+        ClientPayloadRouter.bind(ModNetwork.SourcePeekPayload.class,
+                (payload, context) -> {
+                    if (Minecraft.getInstance().screen instanceof ResourcePickerScreen picker) {
+                        picker.showWindow(payload.source(), payload.start(), payload.data());
+                    }
+                });
     }
 
     private static int tintCable(BlockState state, BlockAndTintGetter level, BlockPos pos, int tintIndex) {

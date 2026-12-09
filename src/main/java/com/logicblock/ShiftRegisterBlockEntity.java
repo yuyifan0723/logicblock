@@ -487,6 +487,14 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
         beat(uplink, level == null ? BigInteger.ZERO : readWordAt(busInFace, MEMORY_BITS));
     }
 
+    /** Bytes from the cache, addressed the way the hex editor shows them. */
+    public byte[] range(long from, int length) {
+        byte[] out = new byte[Math.max(0, Math.min(length, SegmentStore.MAX_REQUEST_BYTES))];
+        int base = (int) Math.max(0L, Math.min(data.length, from));
+        System.arraycopy(data, base, out, 0, Math.min(out.length, data.length - base));
+        return out;
+    }
+
     /** A copy of the slot cache for the hex view; it is at most 256 bytes. */
     public byte[] storageBytes() {
         return data.clone();

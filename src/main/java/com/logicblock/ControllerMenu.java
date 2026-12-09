@@ -28,6 +28,13 @@ public class ControllerMenu extends AbstractContainerMenu {
         super(LogicBlockMod.CONTROLLER_MENU.get(), containerId);
         this.pos = pos;
         this.role = role;
+        // Opening the panel is what triggers the search, which is the design's ask: the controller
+        // looks for storage itself rather than making the operator type an identifier in.
+        Player player = inventory.player;
+        if (role == Role.OUTPUT && player != null && !player.level().isClientSide()
+                && player.level().getBlockEntity(pos) instanceof OutputControllerBlockEntity output) {
+            output.scanResources(player.level());
+        }
     }
 
     public ControllerMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf data) {

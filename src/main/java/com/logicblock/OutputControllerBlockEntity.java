@@ -2,10 +2,12 @@ package com.logicblock;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.UUID;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -36,6 +38,22 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
     private final List<BlockPos> screens = new ArrayList<>();
     private long framesPushed;
 
+    /**
+     * The resource side: what the panels may read, found by walking the wide bus. A disk is only ever
+     * offered as a page, memory and registers as an address range, because a disk is a file cabinet and
+     * not video RAM.
+     */
+    private static final int MAX_SOURCES = 32;
+    private static final int MAX_PAGES_PER_DISK = 16;
+
+    private List<ResourceSource> available = List.of();
+    @Nullable
+    private ResourceSource boundSource;
+    private MediaFormat.Parsed media = MediaFormat.detect(null);
+    private boolean mediaStale;
+    private long frameIndex;
+    private long scanCount;
+
     public OutputControllerBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.OUTPUT_CONTROLLER_ENTITY.get(), pos, state);
     }
@@ -50,8 +68,11 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
             requestScan(target -> level.getBlockEntity(target) != null);
         }
         // A controller driving a wall pulls from shared storage rather than from a cable.
-        if (!segments.isEmpty() && --refreshCountdown <= 0) {
+        if ((boundSource != null || !segments.isEmpty()) && --refreshCountdown <= 0) {
             refreshCountdown = Math.max(1, refreshTicks);
+            if (media.kind() == MediaFormat.Kind.VIDEO && media.frames() > 1) {
+                frameIndex = (frameIndex + 1) % media.frames();
+            }
             pushFrames(level);
         }
         BigInteger read = readSource(level);
@@ -84,6 +105,11 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
      * so a controller that stops pushing simply leaves whatever the wiring was doing in place.
      */
     public void pushFrames(Level level) {
+        byte[] stream = boundSource == null ? null : readSourceBytes(level, boundSource);
+        if (stream != null && mediaStale) {
+            media = MediaFormat.detect(stream);
+            mediaStale = false;
+        }
         for (BlockPos panel : screens) {
             if (!(level.getBlockEntity(panel) instanceof ScreenBlockEntity screen)) {
                 continue;
@@ -94,12 +120,203 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
             if (tileY >= Math.max(1, tilesHigh)) {
                 continue;
             }
-            byte[] tile = Framebuffer.tile(segments, format, frameBase, tilesWide, tileX, tileY,
-                    textScale, textColour);
+            byte[] tile = stream == null
+                    ? Framebuffer.tile(segments, format, frameBase, tilesWide, tileX, tileY,
+                            textScale, textColour)
+                    : Framebuffer.tileOf(stream, media, frameIndex, tilesWide, tilesHigh, tileX, tileY,
+                            textScale, textColour);
             screen.pushTile(tile);
         }
         framesPushed++;
         setChanged();
+    }
+
+    /**
+     * Walk the wide bus and list what may be displayed. This is deliberately done when the panel is
+     * opened rather than every tick: the discovery itself is a cable flood fill, and the answer only
+     * changes when somebody rewires.
+     */
+    public int scanResources(Level level) {
+        scanCount++;
+        List<ResourceSource> found = new ArrayList<>();
+        if (level instanceof ServerLevel server) {
+            for (StorageBus.DeviceRef device : StorageBus.devices(server, worldPosition)) {
+                if (device.kind() == Segment.KIND_DISK) {
+                    int pages = (int) Math.max(1L, Math.min((long) MAX_PAGES_PER_DISK,
+                            Math.max(1L, device.sizeBytes() / DiskStore.PAGE_SIZE)));
+                    for (int page = 0; page < pages && found.size() < MAX_SOURCES; page++) {
+                        found.add(ResourceSource.diskPage(device.id(), page));
+                    }
+                    continue;
+                }
+                long span = Math.min(Math.max(1L, device.sizeBytes()), (long) ResourceSource.MAX_RANGE);
+                found.add(ResourceSource.range(ResourceSource.KIND_MEMORY, device.id(), 0L, span,
+                        ResourceSource.ORDER_LITTLE));
+                if (found.size() >= MAX_SOURCES) {
+                    break;
+                }
+            }
+        }
+        // A register touching this block is the common video memory case, and it answers from the
+        // block rather than from a file, so its identity is derived from where it stands.
+        for (Direction direction : Direction.values()) {
+            if (found.size() >= MAX_SOURCES) {
+                break;
+            }
+            if (level.getBlockEntity(worldPosition.relative(direction))
+                    instanceof ShiftRegisterBlockEntity register) {
+                found.add(ResourceSource.range(ResourceSource.KIND_REGISTER,
+                        registerIdentity(register.getBlockPos()), 0L, register.storageBytes().length,
+                        ResourceSource.ORDER_LITTLE));
+            }
+        }
+        available = List.copyOf(found);
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+        return available.size();
+    }
+
+    /**
+     * Point the wall at one of the scanned sources. The first read doubles as the media check, which
+     * is why a bind needs no separate format dropdown: a tagged stream says what it is.
+     */
+    public boolean bindSource(@Nullable ResourceSource source) {
+        byte[] sample = source == null || level == null ? null : readSourceBytes(level, source);
+        if (sample == null || sample.length == 0) {
+            media = MediaFormat.detect(null);
+            return false;
+        }
+        boundSource = source;
+        media = MediaFormat.detect(sample);
+        mediaStale = false;
+        if (media.tagged()) {
+            tilesWide = Math.max(1, media.tilesWide());
+            tilesHigh = Math.max(1, media.tilesHigh());
+        }
+        frameIndex = 0;
+        refreshCountdown = 0;
+        setChanged();
+        return true;
+    }
+
+    public void clearSource() {
+        bindSource(null);
+        boundSource = null;
+    }
+
+    /** Bytes behind a source, in the order the source declared. */
+    @Nullable
+    private byte[] readSourceBytes(Level level, ResourceSource source) {
+        ShiftRegisterBlockEntity register = source.kind() == ResourceSource.KIND_REGISTER
+                ? registerAt(level, source.deviceId())
+                : null;
+        return source.ordered(source.read(register));
+    }
+
+    /** The register answering {@code identity}, if one is still touching this block. */
+    @Nullable
+    private ShiftRegisterBlockEntity registerAt(Level level, UUID identity) {
+        for (Direction direction : Direction.values()) {
+            if (level.getBlockEntity(worldPosition.relative(direction))
+                    instanceof ShiftRegisterBlockEntity register
+                    && identity.equals(registerIdentity(register.getBlockPos()))) {
+                return register;
+            }
+        }
+        return null;
+    }
+
+    private static UUID registerIdentity(BlockPos pos) {
+        return UUID.nameUUIDFromBytes(("register:" + pos.asLong())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    public List<ResourceSource> availableSources() {
+        return available;
+    }
+
+    @Nullable
+    public ResourceSource boundSource() {
+        return boundSource;
+    }
+
+    /**
+     * Bind a source a player picked. Only what the last scan actually found is accepted, and a range
+     * has to sit inside the window that scan advertised, so a hand written packet cannot reach a drive
+     * in somebody else's base.
+     */
+    public boolean bindResource(ResourceSource requested) {
+        if (requested == null || !offers(requested)) {
+            return false;
+        }
+        ResourceSource clamped = requested.isDisk()
+                ? ResourceSource.diskPage(requested.deviceId(), requested.page())
+                : ResourceSource.range(requested.kind(), requested.deviceId(), requested.start(),
+                        requested.end(), requested.order());
+        return bindSource(clamped);
+    }
+
+    /** Whether this controller is willing to read that region, which is a question about the scan. */
+    public boolean offers(ResourceSource candidate) {
+        if (candidate == null) {
+            return false;
+        }
+        for (ResourceSource source : available) {
+            if (source.kind() != candidate.kind() || !source.deviceId().equals(candidate.deviceId())) {
+                continue;
+            }
+            if (source.isDisk()) {
+                if (source.page() == candidate.page()) {
+                    return true;
+                }
+            } else if (candidate.start() >= source.start() && candidate.end() <= source.end()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A hex window of a source, for the picker. At most one hex page, and only if it is offered. */
+    public byte[] peek(ResourceSource source, long from) {
+        if (!offers(source) || level == null) {
+            return new byte[0];
+        }
+        byte[] all = readSourceBytes(level, source);
+        if (all == null || all.length == 0) {
+            return new byte[0];
+        }
+        int start = (int) Math.max(0L, Math.min(from, all.length));
+        int length = Math.min(HexView.PAGE_BYTES, all.length - start);
+        byte[] out = new byte[length];
+        System.arraycopy(all, start, out, 0, length);
+        return out;
+    }
+
+    public MediaFormat.Kind mediaKind() {
+        return media.kind();
+    }
+
+    public MediaFormat.Parsed media() {
+        return media;
+    }
+
+    public long frameIndex() {
+        return frameIndex;
+    }
+
+    public long scanCount() {
+        return scanCount;
+    }
+
+    /** A short line for the panel: what is bound, what it turned out to be, and which frame. */
+    public String sourceSummary() {
+        if (boundSource == null) {
+            return "none";
+        }
+        return boundSource.label() + " " + media.kind()
+                + (media.frames() > 1 ? " frame " + (frameIndex % media.frames()) + "/" + media.frames() : "");
     }
 
     /** Attach the panels this controller should drive, nearest first, within the bind range. */
@@ -148,11 +365,12 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
 
     public void clearDisplay() {
         bindDisplay(List.of(), Framebuffer.Format.INDEX4, 0L, 1, 1, 1, 15, refreshTicks);
+        boundSource = null;
         screens.clear();
     }
 
     public boolean hasDisplay() {
-        return !segments.isEmpty();
+        return !segments.isEmpty() || boundSource != null;
     }
 
     public List<BlockPos> screens() {
@@ -197,11 +415,18 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         tag.putInt("TextColour", textColour);
         tag.putInt("RefreshTicks", refreshTicks);
         tag.putLong("FramesPushed", framesPushed);
+        tag.putString("Source", boundSource == null ? "" : boundSource.describe());
+        tag.putLong("FrameIndex", frameIndex);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (Segment segment : segments) {
             list.add(net.minecraft.nbt.StringTag.valueOf(segment.toString()));
         }
         tag.put("DisplaySegments", list);
+        net.minecraft.nbt.ListTag windows = new net.minecraft.nbt.ListTag();
+        for (ResourceSource source : available) {
+            windows.add(net.minecraft.nbt.StringTag.valueOf(source.describe()));
+        }
+        tag.put("Sources", windows);
         int[] flattened = new int[screens.size() * 3];
         for (int index = 0; index < screens.size(); index++) {
             BlockPos panel = screens.get(index);
@@ -222,6 +447,11 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         textColour = tag.contains("TextColour") ? ScreenPalette.normalize(tag.getInt("TextColour")) : 15;
         refreshTicks = Math.max(1, tag.getInt("RefreshTicks"));
         framesPushed = tag.getLong("FramesPushed");
+        String source = tag.getString("Source");
+        boundSource = source.isEmpty() ? null : ResourceSource.parse(source);
+        mediaStale = boundSource != null;
+        media = MediaFormat.detect(null);
+        frameIndex = Math.max(0L, tag.getLong("FrameIndex"));
         List<Segment> parsed = new ArrayList<>();
         for (net.minecraft.nbt.Tag raw : tag.getList("DisplaySegments", net.minecraft.nbt.Tag.TAG_STRING)) {
             Segment segment = SegmentStore.parse(((net.minecraft.nbt.StringTag) raw).getAsString());
@@ -230,6 +460,14 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
             }
         }
         segments = List.copyOf(parsed);
+        List<ResourceSource> windows = new ArrayList<>();
+        for (net.minecraft.nbt.Tag raw : tag.getList("Sources", net.minecraft.nbt.Tag.TAG_STRING)) {
+            ResourceSource window = ResourceSource.parse(((net.minecraft.nbt.StringTag) raw).getAsString());
+            if (window != null) {
+                windows.add(window);
+            }
+        }
+        available = List.copyOf(windows);
         screens.clear();
         int[] flattened = tag.getIntArray("Panels");
         for (int index = 0; index + 2 < flattened.length; index += 3) {

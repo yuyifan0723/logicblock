@@ -113,7 +113,7 @@ public final class Framebuffer {
 
     /** One pixel into a palette index. */
     static int decode(Format format, byte[] row, int at) {
-        if (at < 0 || at >= row.length) {
+        if (at < 0 || at >= row.length || format == Format.TEXT) {
             return 0;
         }
         if (format == Format.INDEX4) {
@@ -161,6 +161,64 @@ public final class Framebuffer {
      */
     private static int tileHeightHint(int tilesWide) {
         return Math.max(1, tilesWide);
+    }
+
+    /** One panel of text, laid out across a whole wall first and then cut. */
+    public static byte[] text(byte[] stream, int tilesWide, int tilesHigh, int tileX, int tileY,
+            int scale, int colour) {
+        int wide = Math.max(1, tilesWide) * TILE;
+        int high = Math.max(1, tilesHigh) * TILE;
+        byte[] wall = new byte[wide * high];
+        TextRenderer.draw(wall, wide, high, 0, 0, Math.max(1, scale), colour, stream, 0,
+                stream.length, TextRenderer.NO_WRAP);
+        return cut(wall, wide, tileX, tileY);
+    }
+
+    /** The sixteen by sixteen block of a row major wall. */
+    public static byte[] cut(byte[] wall, int wallWidth, int tileX, int tileY) {
+        byte[] out = new byte[TILE * TILE];
+        int left = Math.max(0, tileX) * TILE;
+        int top = Math.max(0, tileY) * TILE;
+        for (int row = 0; row < TILE; row++) {
+            int source = (top + row) * wallWidth + left;
+            for (int column = 0; column < TILE; column++) {
+                int at = source + column;
+                if (at >= 0 && at < wall.length) {
+                    out[row * TILE + column] = wall[at];
+                }
+            }
+        }
+        return out;
+    }
+
+    /** One panel of a media stream, offset to the frame the player is on. */
+    public static byte[] tileOf(byte[] stream, MediaFormat.Parsed media, long frame, int tilesWide,
+            int tilesHigh, int tileX, int tileY, int scale, int colour) {
+        int at = (media.tagged() ? MediaFormat.HEADER_BYTES : 0)
+                + (int) Math.max(0L, frame * (long) Math.max(0, media.frameStride()));
+        byte[] body = new byte[Math.max(0, stream.length - Math.min(stream.length, at))];
+        System.arraycopy(stream, Math.min(stream.length, at), body, 0, body.length);
+        return media.pixels() == Format.TEXT
+                ? text(body, tilesWide, tilesHigh, tileX, tileY, scale, colour)
+                : pixels(body, tilesWide, tileX, tileY, media.pixels());
+    }
+
+    /** Indexed pixels taken straight from a byte run, cut to one panel. */
+    public static byte[] pixels(byte[] stream, int tilesWide, int tileX, int tileY, Format format) {
+        byte[] out = new byte[TILE * TILE];
+        int bpp = bytesPerPixel(format);
+        int stride = rowStride(format, tilesWide);
+        for (int row = 0; row < TILE; row++) {
+            for (int column = 0; column < TILE; column++) {
+                int at = ((tileY * TILE + row) * stride + tileX * TILE * bpp) + column * bpp;
+                if (at < 0 || at >= stream.length) {
+                    continue;
+                }
+                out[row * TILE + column] = (byte) ScreenPalette.normalize(
+                        decode(format, stream, at));
+            }
+        }
+        return out;
     }
 
     /** Where a tile sits inside a wall, in pixels. */

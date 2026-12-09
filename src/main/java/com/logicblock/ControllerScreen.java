@@ -66,7 +66,16 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
             EditorUi.button(graphics, font, hits, x + 8, y + 86, 190, 18,
                     Component.translatable("gui.logicblock.controller_face", inputFaceName()).getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_INPUT_FACE));
+        } else {
+            EditorUi.button(graphics, font, hits, x + 8, y + 86, 190, 18,
+                    Component.translatable("gui.logicblock.controller_sources").getString(),
+                    EditorUi.BUTTON, mouseX, mouseY, this::openPicker);
         }
+    }
+
+    /** The range picker is a screen of its own: box the bytes there, then hand the choice back. */
+    private void openPicker() {
+        Minecraft.getInstance().setScreen(new ResourcePickerScreen(menu.getPos()));
     }
 
     private String boundDescription() {

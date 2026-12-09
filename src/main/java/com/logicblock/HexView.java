@@ -28,12 +28,18 @@ final class HexView {
         return ROWS * ROW_HEIGHT;
     }
 
-    /**
-     * Draws {@code data} starting at {@code base}. The address label shows the real offset inside
-     * the whole image, so paging and the bank's word addressing stay comparable.
-     */
     static void draw(GuiGraphics graphics, Font font, int x, int y, byte[] data, int base, int highlight,
             int textColor, int dimColor, int accentColor) {
+        draw(graphics, font, x, y, data, base, highlight, highlight, textColor, dimColor, accentColor);
+    }
+
+    /**
+     * Draws {@code data} starting at {@code base}, with the bytes from {@code from} to {@code to}
+     * picked out. The address label shows the real offset inside the whole image, so paging and the
+     * bank's word addressing stay comparable.
+     */
+    static void draw(GuiGraphics graphics, Font font, int x, int y, byte[] data, int base, int from,
+            int to, int textColor, int dimColor, int accentColor) {
         for (int row = 0; row < ROWS; row++) {
             int rowStart = base + row * COLUMNS;
             graphics.drawString(font, String.format("%04x", rowStart), x, y + row * ROW_HEIGHT, dimColor, false);
@@ -43,7 +49,11 @@ final class HexView {
                 if (at >= data.length) {
                     break;
                 }
-                boolean chosen = at == highlight;
+                boolean chosen = from <= to && at >= from && at <= to;
+                if (chosen) {
+                    graphics.fill(cellX - 1, y + row * ROW_HEIGHT - 1,
+                            cellX + CELL_WIDTH - 2, y + row * ROW_HEIGHT + 7, 0x40FFFFFF);
+                }
                 graphics.drawString(font, String.format("%02x", data[at] & 0xFF), cellX,
                         y + row * ROW_HEIGHT, chosen ? accentColor : textColor, false);
             }
