@@ -126,12 +126,6 @@ public final class ChipRegistry {
         return new ArrayList<>(ENTRIES.values());
     }
 
-    public static synchronized List<String> uuids() {
-        List<String> ids = new ArrayList<>(ENTRIES.keySet());
-        ids.sort(Comparator.naturalOrder());
-        return ids;
-    }
-
     /** Entries whose last activity is older than {@code days}, oldest first. */
     public static synchronized List<Entry> unusedFor(int days) {
         long cutoff = System.currentTimeMillis() - (long) days * 24L * 60L * 60L * 1000L;

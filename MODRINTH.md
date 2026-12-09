@@ -138,7 +138,8 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   终端上传上限。
 - `disk list | info | view | unused | delete`：列出服务端所有磁盘镜像、看容量与损坏、以 HEX 打开某盘、
   列出长期未使用的盘、按 UUID 删除。聊天栏里的 UUID 可点击，点了就是补全好的删除指令。
-- `chip list | info | view | unused | delete`：对象换成保存下来的电路设计，其中 `view` 以只读电路图打开。
+- `chip list | info | view | unused | delete`：对象换成保存下来的电路设计，每一条都可以用 UUID 或设计名寻址
+  （带空格的名字在补全时自动加引号），其中 `view` 以只读电路图打开；「长期未使用」那张表的点击补全的是删除指令。
 - UUID 与名称都支持 Tab 补全。
 
 ### 成就
@@ -394,9 +395,11 @@ these blocks work straight out of placement.
 - `disk list | info | view | unused | delete`: every image on the server, its size and damage, a hex view
   of one, the ones untouched for a long time, and deletion by UUID. The UUIDs in chat are clickable and
   arrive as a completed delete command.
-- `chip list | info | view | unused | delete`: the same for saved designs, where `view` opens the circuit
-  as a picture.
-- Tab completion works on both UUIDs and names.
+- `chip list | info | view | unused | delete`: the same for saved designs, and every one of them takes a
+  UUID or the name you gave the circuit (`view` opens it as a picture you cannot edit). The stale listing
+  clicks into the delete command.
+- Tab completion works on both UUIDs and names, and a name with spaces is offered quoted so typing it
+  stays one argument.
 
 ### Advancements
 

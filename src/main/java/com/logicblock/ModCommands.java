@@ -215,9 +215,7 @@ public final class ModCommands {
                         Component.translatable("message.logicblock.chip_more", entries.size() - shown + 1));
                 break;
             }
-            context.getSource().sendSystemMessage(Component.translatable("message.logicblock.chip_row",
-                    clickable(entry.uuid(), "chip info"), entry.name(), entry.dimension(),
-                    entry.nodes(), entry.wires(), entry.lastUsed()));
+            context.getSource().sendSystemMessage(chipRow(entry, "chip info"));
         }
         return entries.size();
     }
@@ -225,13 +223,13 @@ public final class ModCommands {
     private static int chipInfo(CommandContext<CommandSourceStack> context) {
         ChipRegistry.load();
         String uuid = StringArgumentType.getString(context, "uuid");
-        ChipRegistry.Entry entry = ChipRegistry.find(uuid);
+        ChipRegistry.Entry entry = ChipRegistry.resolve(uuid);
         if (entry == null) {
             context.getSource().sendFailure(Component.translatable("message.logicblock.chip_missing", uuid));
             return 0;
         }
         context.getSource().sendSuccess(() -> Component.translatable("message.logicblock.chip_info",
-                uuid, entry.name(), entry.dimension(), entry.x(), entry.y(), entry.z(),
+                entry.uuid(), entry.name(), entry.dimension(), entry.x(), entry.y(), entry.z(),
                 entry.nodes(), entry.wires(), ageSeconds(entry.lastUsed())), false);
         return 1;
     }
@@ -239,13 +237,15 @@ public final class ModCommands {
     private static int deleteChip(CommandContext<CommandSourceStack> context) {
         ChipRegistry.load();
         String uuid = StringArgumentType.getString(context, "uuid");
-        if (!ChipRegistry.forget(uuid)) {
+        ChipRegistry.Entry entry = ChipRegistry.resolve(uuid);
+        if (entry == null || !ChipRegistry.forget(entry.uuid())) {
             context.getSource().sendFailure(Component.translatable("message.logicblock.chip_missing", uuid));
             return 0;
         }
         ChipRegistry.flush();
-        context.getSource().sendSuccess(() -> Component.translatable("message.logicblock.chip_deleted", uuid), true);
-        LogicBlockMod.LOGGER.info("Chip {} forgotten by {}", uuid, context.getSource().getTextName());
+        context.getSource().sendSuccess(() -> Component.translatable("message.logicblock.chip_deleted",
+                entry.uuid()), true);
+        LogicBlockMod.LOGGER.info("Chip {} forgotten by {}", entry.uuid(), context.getSource().getTextName());
         return 1;
     }
 
@@ -257,11 +257,23 @@ public final class ModCommands {
         context.getSource().sendSuccess(
                 () -> Component.translatable("message.logicblock.chip_unused", stale.size(), days), false);
         for (ChipRegistry.Entry entry : stale) {
-            context.getSource().sendSystemMessage(Component.translatable("message.logicblock.chip_row",
-                    clickable(entry.uuid(), "chip info"), entry.name(), entry.dimension(),
-                    entry.nodes(), entry.wires(), entry.lastUsed()));
+            // A cleanup list is one click away from the delete, which is what the design asks for.
+            context.getSource().sendSystemMessage(chipRow(entry, "chip delete"));
         }
         return stale.size();
+    }
+
+    /** One listing row: a cleanup list offers the delete, a browse list offers the look. */
+    static Component chipRow(ChipRegistry.Entry entry, String subcommand) {
+        return Component.translatable("message.logicblock.chip_row",
+                clickable(entry.uuid(), subcommand), chipName(entry, subcommand), entry.dimension(),
+                entry.nodes(), entry.wires(), entry.lastUsed());
+    }
+
+    private static Component chipName(ChipRegistry.Entry entry, String subcommand) {
+        String name = entry.name();
+        return name == null || name.isBlank() ? Component.literal(String.valueOf(name))
+                : clickable(name, subcommand);
     }
 
     private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions>
@@ -269,12 +281,29 @@ public final class ModCommands {
             com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
         ChipRegistry.load();
         String rest = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
-        for (String uuid : ChipRegistry.uuids()) {
-            if (uuid.toLowerCase(java.util.Locale.ROOT).startsWith(rest)) {
-                builder.suggest(uuid);
+        for (ChipRegistry.Entry entry : ChipRegistry.all()) {
+            if (entry.uuid().toLowerCase(java.util.Locale.ROOT).startsWith(rest)) {
+                builder.suggest(entry.uuid());
+            }
+            // The design says a name is as good an address as the identifier, so Tab has to offer it too.
+            String name = entry.name();
+            if (name != null && !name.isBlank()
+                    && name.toLowerCase(java.util.Locale.ROOT).startsWith(rest)) {
+                builder.suggest(asArgument(name));
             }
         }
         return builder.buildFuture();
+    }
+
+    /** Quoted only when the word would not survive being typed as a single argument. */
+    private static String asArgument(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (!Character.isLetterOrDigit(ch) && ch != '_' && ch != '-' && ch != '.' && ch != '+') {
+                return "\"" + text.replace("\"", "") + "\"";
+            }
+        }
+        return text;
     }
 
 
@@ -294,7 +323,7 @@ public final class ModCommands {
                     () -> Component.translatable("message.logicblock.disk_unused", stale.size(), days), false);
             for (String id : stale) {
                 context.getSource().sendSystemMessage(Component.translatable("message.logicblock.disk_row",
-                        clickable(id, "disk info"), DiskStore.sizeOf(id), DiskStore.PAGE_SIZE));
+                        clickable(id, "disk delete"), DiskStore.sizeOf(id), DiskStore.PAGE_SIZE));
             }
             return stale.size();
         } catch (IOException e) {
@@ -365,7 +394,7 @@ public final class ModCommands {
         return Component.literal(id).withStyle(style -> style
                 .withClickEvent(new net.minecraft.network.chat.ClickEvent(
                         net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
-                        "/logicblock " + subcommand + " " + id))
+                        "/logicblock " + subcommand + " " + asArgument(id)))
                 .withColor(net.minecraft.ChatFormatting.AQUA));
     }
 

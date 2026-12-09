@@ -107,13 +107,15 @@ cable width and a single 128 bit harness are all asserted.
 - `disk view <uuid>` and `disk unused <days>` – the first opens a read only hex panel on an image the
   operator holds no item for; the page grant is taken back when the panel closes. The second lists
   images by when they were last used, which the mod records itself because most Windows mounts never
-  update filesystem access times.
-- `chip list`, `chip info`, `chip view <uuid or name>`, `chip delete` and `chip unused <days>` – the ledger of
+  update filesystem access times, and its ids click into the **delete** command rather than the look.
+- `chip list`, `chip info`, `chip view`, `chip delete` and `chip unused <days>` – the ledger of
   programmed designs. A placed chip records its UUID, dimension, position, size and the last moment
   it evaluated, in `config/logicblock/chips.json`, so a design in a chunk nobody visits any more can
-  still be found, described and forgotten. `chip view` accepts a UUID or a design name and opens the
-  saved file as a picture of the circuit with nothing editable in it, and every identifier in the
-  output is clickable.
+  still be found, described and forgotten. Every one of them takes a UUID or a design name, since an
+  operator remembers what they called a circuit, and Tab offers both (a name with spaces is offered
+  quoted so the argument survives being typed). `chip view` opens the saved file as a picture of the
+  circuit with nothing editable in it, and every identifier and name in the output is clickable: the
+  browse listings click into `info`, the unused listings click into `delete`.
 - `disk info <uuid>` and `disk delete <uuid>` – both tab complete against the installed images.
 
 ## Editor
