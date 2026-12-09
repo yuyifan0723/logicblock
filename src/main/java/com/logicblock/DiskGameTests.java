@@ -35,6 +35,65 @@ public class DiskGameTests {
         helper.succeed();
     }
 
+
+    /**
+     * The design does not just say a damaged page is unreliable, it says the unreliability grows: deeper
+     * damage means both a higher chance of a wrong read and more bits wrong when it is. That ordering is
+     * what makes a drive decay rather than simply fail, and nothing else here checks it.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void deeperDamageMeansMoreWrongBits(GameTestHelper helper) {
+        int trials = 2000;
+        int value = 0b1001_0110;
+        int previousErrors = -1;
+        int previousBits = -1;
+        boolean ordered = true;
+        for (int damage = 1; damage <= DiskWear.MAX_PAGE_DAMAGE; damage++) {
+            java.util.Random random = new java.util.Random(0x5EEDL + damage);
+            int errors = 0;
+            int bits = 0;
+            for (int trial = 0; trial < trials; trial++) {
+                int read = DiskWear.readWithDamage(value, damage, random);
+                if (read != value) {
+                    errors++;
+                    bits += Integer.bitCount(read ^ value);
+                }
+            }
+            if (errors < previousErrors || (errors == previousErrors && bits <= previousBits)) {
+                ordered = false;
+            }
+            previousErrors = errors;
+            previousBits = bits;
+            if (damage == DiskWear.MAX_PAGE_DAMAGE) {
+                helper.assertTrue(errors > trials / 4,
+                        "level " + damage + " must be clearly broken, wrong " + errors + "/" + trials);
+                helper.assertTrue(bits / Math.max(1, errors) >= 2,
+                        "and wrong by more than one bit on average, got "
+                                + bits / Math.max(1, errors));
+            }
+        }
+        helper.assertTrue(ordered, "deeper damage may never read cleaner than shallower damage");
+
+        // The ruler itself: level one has to be gentler than level eight, or the ordering above is vacuous.
+        java.util.Random gentle = new java.util.Random(7L);
+        java.util.Random harsh = new java.util.Random(7L);
+        int lightErrors = 0;
+        int heavyErrors = 0;
+        for (int trial = 0; trial < trials; trial++) {
+            if (DiskWear.readWithDamage(value, 1, gentle) != value) {
+                lightErrors++;
+            }
+            if (DiskWear.readWithDamage(value, DiskWear.MAX_PAGE_DAMAGE, harsh) != value) {
+                heavyErrors++;
+            }
+        }
+        helper.assertTrue(lightErrors < heavyErrors,
+                "level one must be milder than level eight, got " + lightErrors + " against " + heavyErrors);
+        helper.assertTrue(lightErrors > 0, "and level one must still be able to read wrong, got "
+                + lightErrors);
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void wornFlashStartsLosingPages(GameTestHelper helper) {
         Random alwaysDamaging = new Random(1L) {

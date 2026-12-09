@@ -124,6 +124,21 @@ a UUID, which the editor shows and commands can refer to.
 Chips other than that cell stay combinational, so a circuit block can be batch-evaluated in one
 tick. Real state belongs in the register, the memory bank and the disks.
 
+### Flash wear and bad pages
+
+Solid state disks age the way the design describes. Cells come in four grades keyed to the width of the
+lossless cable they are built around, and the cheap ones die first: MLC 32000 erase cycles, SLC 16000, TLC
+8000, QLC 4000. Inside the budget a write is exact and free of risk. Past it, every write has a 0.05%
+chance of deepening one page's damage by one level, up to a ceiling of eight.
+
+Damage is deliberately not a switch. A page at level one reads wrong rarely and by a single bit; a page at
+level eight reads wrong often and by several bits at once, so a drive decays in usefulness before it
+disappears, which is what makes chasing a bad block a real activity rather than a coin flip. A test walks
+all eight levels and asserts the ordering is monotonic in both the chance and the number of bits, with the
+ruler itself checked: level one must still be able to read wrong, and must be strictly milder than level
+eight, or the ordering would be vacuous. When every page of a disk is gone the drive is declared dead and
+the trophy fires.
+
 ### Shift register bus
 
 The 128-bit duplex cable is two independent 64-bit lines, so a command and the previous result
