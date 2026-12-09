@@ -11,6 +11,21 @@ A programmable redstone circuit system.
   black-box chip inside another circuit.
 - **Logic Wrench** – sneak + right-click to cycle the current bus color;
   right-click a circuit face to paint it; sneak + right-click a circuit to pick it up.
+- **Redstone Cable** – lossy types in 4/8/16/32/128 bits and lossless types in 1/2/4/8/32,
+  plus the 128-bit high throughput cable used by the storage buses.
+- **Cable Box** – a patch panel: each face gets a role, a bus color, a width and an offset,
+  so a wide bus can be split, shifted or turned without a cable being able to bend.
+- **Signal Repeater** – retimes and re-quantises a bus, one tick of delay, with an automatic
+  width calibration between 1 and 128 bits.
+- **Crystal Blank / Glass Cutter / Oscillator** – melt and cut crystal, then cut it to a period;
+  the oscillator emits a square wave that locks its phase on a rising edge.
+- **Liquid Crystal Bottle** – brewed, not synthesised: glittering redstone dust into a strong
+  healing potion. The bottle is not consumed.
+- **Ceramic Capacitor / Memory Die / Memory Stick / Memory Bank** – the RAM chain. A bank holds
+  up to four sticks, two by default.
+- **Flash Cell / Storage Unit / Solid State Disk** – the ROM chain. Cell grade sets the erase
+  budget (MLC 32000, SLC 16000, TLC 8000, QLC 4000 writes) and a disk inherits the grade of the
+  weakest unit inside it.
 
 ## Editor
 
@@ -18,6 +33,8 @@ A programmable redstone circuit system.
   (built-in half/full adder plus logic circuits in your inventory).
 - Drag nodes, drag from an output pin to an input pin to wire; routing bends around component
   bodies and stays orthogonal. Scroll to zoom, drag empty space to pan, Delete removes selection.
+- Right click builds a **bus**: pick several pins, then right click the other side, or click the
+  component body to pair the whole bundle in bit order. Delete cancels the selection.
 - Bit order is most significant first and pins are labelled with their bit index.
 - Simulation panel toggles input bits and shows output bits live.
 - Files: save/load `.logicblock` JSON under `config/logicblock/circuits`.
@@ -25,8 +42,49 @@ A programmable redstone circuit system.
 
 ## State and storage
 
-Chips are purely combinational: there are no latches inside a circuit. Use registers, memory or
-disks for state so chip blocks stay stateless and can be batch-evaluated in one tick.
+Every design carries one **memory cell** that cannot be deleted. It has `d[8]`, `ld` and `clk`
+as inputs and `q[8]` as its output: gate logic wired around it decides when it latches, and it
+commits on a rising clock edge with the value appearing the next tick. A programmed design gets
+a UUID, which the editor shows and commands can refer to.
+
+Chips other than that cell stay combinational, so a circuit block can be batch-evaluated in one
+tick. Real state belongs in the register, the memory bank and the disks.
+
+### Shift register bus
+
+The 128-bit duplex cable is two independent 64-bit lines, so a command and the previous result
+travel in the same tick.
+
+Uplink, one frame per tick (20 Hz): `63-60` op, `59-55` slot, `54-31` address or immediate,
+`30-24` flags, `23-0` reserved. Ops are NOP, READ, WRITE, SHIFT, LOAD, STORE, STATUS; flags carry
+wide response, shift direction, shift mode (logical, arithmetic, rotate) and serial mode. A WRITE
+is followed on the next tick by a frame that is the bare 64-bit data.
+
+Downlink: `63-60` status, `59-55` slot, `54-48` flags, `47-0` data, or the whole 64 bits when the
+command asked for a wide frame. Status zero means the line is quiet. A read answers two ticks
+after the command, a write acknowledges one tick after its data frame, a shift one tick after the
+command.
+
+The cache is 32 slots of 64 bits, which is the whole 256 bytes a five bit slot field can name.
+READ, WRITE and SHIFT touch it at full speed. LOAD and STORE only mark a slot: the background DMA
+puts one 32-bit transaction on the memory bus every four ticks, keeps up to four reads in flight
+and writes dirty slots back on its own, so a 64-bit slot moves in two transactions while the
+front end keeps running. A read miss answers BUSY and the processor retries.
+
+### Memory bank bus
+
+One shared 32-bit line: `31-30` opcode (NOP, READ, WRITE, REFRESH), `25` idle strobe, `24` enable,
+`23-0` byte address in a 16 MB space where the top two bits pick one of four sticks. A write
+commits on the following cycle, whose word is the pure payload; a read returns on the fourth
+cycle. The bank accepts no more than five cycles a second and idles on NOP. Contents live in a
+sparse file under `config/logicblock/memory`, so a bank that never gets written costs nothing.
+
+## Inspection and debugging
+
+Both storage panels show their contents as a **hex dump**: the register renders its whole 256 byte
+cache, the bank pages a 256 byte window loaded on the server. Both expose the clock — slower,
+faster, pause and single step — because a bus moving twenty frames a second cannot be followed by
+eye and the same machine at one frame a second shows every transition.
 
 ## World behavior
 
@@ -36,12 +94,26 @@ Signals are evaluated in a single tick with a pull-based model, so there is no
 per-block redstone delay. Port widths of 1, 2 or 4 bits map 0-15 redstone strength
 to values (1 bit: 0/1, 2 bit: four segments, 4 bit: raw strength).
 
+Storage blocks read whatever machine faces them, so pointing two configured faces at each other
+is enough to move a bus; cables are for reaching across distance. A lossy cable loses one unit of
+value every two blocks by default (`/logicblock cable loss <1-64>`), only along a continuous run
+of the same type, and a cable box restarts the count. A narrower signal still rides a wider cable
+— the width decides what fits, not whether it can be sent.
+
+The resolver walks a network once per change rather than once per block, covers a thousand cables
+per resolve so a huge grid settles over several ticks, and leaves a cable that touches an unloaded
+chunk dirty instead of caching a value derived from blocks nobody had loaded.
+
 ## Build
 
 ```
-gradlew build
-gradlew runClient
+gradlew build                  # compiles and runs the unit tests
+gradlew runGameTestServer      # 55 headless game tests, exits on its own
+gradlew runClient              # only when a human needs to look at it
 ```
+
+`runGameTestServer` is the acceptance gate for each stage: it opens no window, so it cannot leak
+memory the way a client does.
 
 ## License
 
