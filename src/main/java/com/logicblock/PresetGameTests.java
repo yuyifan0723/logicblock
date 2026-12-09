@@ -193,4 +193,115 @@ public class PresetGameTests {
         helper.assertTrue(holder.value().parent().isPresent(), "and it must hang off the circuit line");
         helper.succeed();
     }
+
+    /** A design built around a half adder, wired by port name so the kernel has something to read. */
+    private static CircuitDef hostAround(CircuitDef inner, String... outs) {
+        CircuitDef host = CircuitDef.blank("host");
+        CircuitDef.Node a = host.addNode("INPUT", "A", 20, 20, 3, 1);
+        CircuitDef.Node b = host.addNode("INPUT", "B", 20, 100, 4, 1);
+        CircuitDef.Node chip = host.addNode("CHIP", inner.name, 180, 60, 5, 1);
+        chip.chip = inner;
+        host.connect(CircuitDef.End.of(a.id, "y", 0), CircuitDef.End.of(chip.id, "A", 0));
+        host.connect(CircuitDef.End.of(b.id, "y", 0), CircuitDef.End.of(chip.id, "B", 0));
+        int y = 20;
+        for (String port : outs) {
+            CircuitDef.Node out = host.addNode("OUTPUT", port, 380, y, 2, 1);
+            host.connect(CircuitDef.End.of(chip.id, port, 0), CircuitDef.End.of(out.id, "a", 0));
+            y += 80;
+        }
+        host.refreshPorts();
+        return host;
+    }
+
+    private static CircuitDef orGateDesign() {
+        CircuitDef def = CircuitDef.blank("A or B");
+        CircuitDef.Node a = def.addNode("INPUT", "A", 20, 20, 3, 1);
+        CircuitDef.Node b = def.addNode("INPUT", "B", 20, 100, 4, 1);
+        CircuitDef.Node or = def.addNode("OR", "OR", 180, 60, 5, 1);
+        CircuitDef.Node y = def.addNode("OUTPUT", "Y", 340, 60, 2, 1);
+        def.connect(CircuitDef.End.of(a.id, "y", 0), CircuitDef.End.of(or.id, "a", 0));
+        def.connect(CircuitDef.End.of(b.id, "y", 0), CircuitDef.End.of(or.id, "b", 0));
+        def.connect(CircuitDef.End.of(or.id, "y", 0), CircuitDef.End.of(y.id, "a", 0));
+        def.refreshPorts();
+        return def;
+    }
+
+    private static java.util.Map<String, int[]> inputs(int a, int b) {
+        return java.util.Map.of("A", new int[] {a}, "B", new int[] {b});
+    }
+
+    /** Recognition has to buy something, and what it buys here is skipping the gate walk. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void aRecognisedChipEvaluatesAsAFormula(GameTestHelper helper) {
+        CircuitDef host = hostAround(CircuitPresets.create("Half Adder"), "S", "C");
+        helper.assertTrue(PresetKernels.forChip(CircuitPresets.create("Half Adder")) != null,
+                "the half adder has a kernel");
+        PresetKernels.resetHits();
+        int wrong = 0;
+        for (int index = 0; index < 4; index++) {
+            int a = index & 1;
+            int b = (index >> 1) & 1;
+            java.util.Map<String, int[]> answers = CircuitSimulator.evaluateChip(host, inputs(a, b));
+            if (answers.get("S")[0] != (a ^ b) || answers.get("C")[0] != (a & b)) {
+                wrong++;
+            }
+        }
+        helper.assertTrue(wrong == 0, "sum and carry agree over all four pairs, " + wrong + " differed");
+        helper.assertTrue(PresetKernels.hits() >= 4, "the formula path ran, hits "
+                + PresetKernels.hits());
+        helper.succeed();
+    }
+
+    /** The negative leg: an unrecognised design must still settle, and must not count as a hit. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void anUnknownDesignStillWalksItsGates(GameTestHelper helper) {
+        CircuitDef inner = orGateDesign();
+        helper.assertTrue(PresetKernels.forChip(inner) == null, "an OR is not one of the presets");
+        CircuitDef host = hostAround(inner, "Y");
+        PresetKernels.resetHits();
+        int wrong = 0;
+        for (int index = 0; index < 4; index++) {
+            int a = index & 1;
+            int b = (index >> 1) & 1;
+            if (CircuitSimulator.evaluateChip(host, inputs(a, b)).get("Y")[0] != (a | b)) {
+                wrong++;
+            }
+        }
+        helper.assertTrue(wrong == 0, "the netlist still gets OR right, " + wrong + " differed");
+        helper.assertTrue(PresetKernels.hits() == 0, "and no kernel was used, hits "
+                + PresetKernels.hits());
+        helper.succeed();
+    }
+
+    /** Every shipped preset with a kernel has to compute the same answers as its own netlist. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theKernelsMatchTheDesignsTheyWereCutFrom(GameTestHelper helper) {
+        helper.assertTrue(PresetKernels.kernelCount() == CircuitPresets.all().size(),
+                "every preset should have a kernel, got " + PresetKernels.kernelCount() + " of "
+                        + CircuitPresets.all().size());
+        int checked = 0;
+        for (String name : CircuitPresets.all().keySet()) {
+            CircuitDef preset = CircuitPresets.create(name);
+            PresetKernels.Kernel kernel = PresetKernels.forChip(preset);
+            helper.assertTrue(kernel != null, name + " must resolve to a kernel");
+            if (kernel == null) {
+                continue;
+            }
+            for (int index = 0; index < 4; index++) {
+                int a = index & 1;
+                int b = (index >> 1) & 1;
+                java.util.Map<String, int[]> byGates = CircuitSimulator.evaluateChip(preset, inputs(a, b));
+                java.util.Map<String, int[]> byFormula = kernel.apply(inputs(a, b));
+                for (String port : byFormula.keySet()) {
+                    helper.assertTrue(byGates.get(port) != null
+                                    && byGates.get(port)[0] == byFormula.get(port)[0],
+                            name + " port " + port + " disagreed at " + a + ',' + b + ", got "
+                                    + byGates.get(port)[0] + " against " + byFormula.get(port)[0]);
+                    checked++;
+                }
+            }
+        }
+        helper.assertTrue(checked >= 24, "a real number of ports compared, got " + checked);
+        helper.succeed();
+    }
 }

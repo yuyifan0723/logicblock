@@ -226,6 +226,14 @@ so two drawings of the same function produce the same string. The editor shows w
 next to the design's UUID, saving a design that turns out to be a known building block marks the
 player, and the built-in set covers an AND demo, a half adder, a full adder and a 2 to 4 decoder.
 
+Recognition is not only a label. `PresetKernels` carries a closed form for each of those four, so a
+design used as a chip that matches one is evaluated as a couple of bit operations instead of being
+settled gate by gate, with the match cached per design. The nested chip path only: a design placed as a
+block is still walked, because the diagnostic view reads the values on its interior nodes and a shortcut
+that skipped them would draw an empty schematic. Tests compare every kernel against the netlist it was
+cut from, and a negative leg asserts that an unrecognised design records no kernel use, so a counter
+that never moves cannot pass as speed.
+
 ## Evaluation cost
 
 The evaluator compiles a design once into integer subscripts and evaluates it with one bit per

@@ -189,9 +189,15 @@ public final class CircuitSimulator {
                     for (String port : ports.ins()) {
                         chipIn.put(port, readIn(node, port, ports, wireMap, values));
                     }
+                    // A design that is really one of the built in blocks is evaluated as a formula,
+                    // which is the whole reason the truth table match is worth computing at all.
+                    PresetKernels.Kernel kernel = depth + 1 > MAX_CHIP_DEPTH
+                            ? null : PresetKernels.forChip(node.chip);
                     Map<String, int[]> chipOut = depth + 1 > MAX_CHIP_DEPTH
                             ? Map.of()
-                            : computeNodeNested(node.chip, chipIn, depth + 1);
+                            : kernel != null
+                                    ? PresetKernels.run(kernel, chipIn)
+                                    : computeNodeNested(node.chip, chipIn, depth + 1);
                     for (String port : ports.outs()) {
                         out.put(port, pad(chipOut.get(port), ports.bits().getOrDefault(port, 1)));
                     }
