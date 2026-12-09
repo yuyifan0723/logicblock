@@ -10,6 +10,9 @@ import java.util.Map;
 /** Fixed-point evaluator for a circuit graph, mirroring the HTML editor's simulation. */
 public final class CircuitSimulator {
     private static final int MAX_ITERATIONS = 160;
+    /** Compiled fast path per circuit, invalidated whenever the graph is rebuilt. */
+    private static final java.util.WeakHashMap<CircuitDef, BitsetCircuit> COMPILED =
+            new java.util.WeakHashMap<>();
     private static final int MAX_CHIP_DEPTH = 16;
 
     private CircuitSimulator() {
@@ -20,7 +23,63 @@ public final class CircuitSimulator {
      * nodes without an entry read zero.
      */
     public static Map<Integer, Map<String, int[]>> evaluate(CircuitDef circuit, Map<Integer, int[]> inputsByNode) {
+        BitsetCircuit compiled = compiled(circuit);
+        if (compiled != null) {
+            Map<Integer, Map<String, int[]>> fast = compiled.evaluate(inputsByNode);
+            if (fast != null) {
+                return mergeInputs(circuit, inputsByNode, fast);
+            }
+        }
         return settle(circuit, inputsByNode, buildWireMap(circuit));
+    }
+
+    /** The general path, always, so the compiled fast path can be checked against it. */
+    public static Map<Integer, Map<String, int[]>> evaluateSlow(CircuitDef circuit,
+            Map<Integer, int[]> inputsByNode) {
+        return settle(circuit, inputsByNode, buildWireMap(circuit));
+    }
+
+    /** True when the last evaluation of this circuit took the compiled path. */
+    public static boolean usesFastPath(CircuitDef circuit) {
+        return compiled(circuit) != null;
+    }
+
+    static int maxIterations() {
+        return MAX_ITERATIONS;
+    }
+
+    /**
+     * The bitset path is only taken when the graph has not changed since it was compiled. Editing
+     * a circuit produces a new object from JSON, but the editor mutates in place, so a structural
+     * stamp is kept alongside the compiled plan.
+     */
+    private static BitsetCircuit compiled(CircuitDef circuit) {
+        int stamp = circuit.structureStamp();
+        BitsetCircuit cached = COMPILED.get(circuit);
+        if (cached != null && cached.stamp() == stamp) {
+            return cached;
+        }
+        BitsetCircuit compiled = BitsetCircuit.compile(circuit);
+        if (compiled == null) {
+            COMPILED.remove(circuit);
+            return null;
+        }
+        compiled.setStamp(stamp);
+        COMPILED.put(circuit, compiled);
+        return compiled;
+    }
+
+    /** Input nodes report their own levels, which the general path also returns. */
+    private static Map<Integer, Map<String, int[]>> mergeInputs(CircuitDef circuit,
+            Map<Integer, int[]> inputsByNode, Map<Integer, Map<String, int[]>> values) {
+        Map<Integer, Map<String, int[]>> result = new java.util.LinkedHashMap<>(values);
+        for (CircuitDef.Node node : circuit.nodes) {
+            if ("INPUT".equals(node.type)) {
+                result.computeIfAbsent(node.id, key -> new java.util.HashMap<>())
+                        .put("y", pad(inputsByNode.get(node.id), node.bits));
+            }
+        }
+        return result;
     }
 
     /**

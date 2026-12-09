@@ -134,6 +134,23 @@ public final class CircuitDef {
         return uuid == null ? "-" : uuid;
     }
 
+    /**
+     * A cheap fingerprint of the graph's shape: enough for a compiled plan to notice that a wire
+     * or a node appeared while the circuit object stayed the same.
+     */
+    public int structureStamp() {
+        int hash = nodes.size() * 31 + wires.size();
+        hash = hash * 31 + nextId;
+        for (Node node : nodes) {
+            hash = hash * 31 + node.id + (node.type == null ? 0 : node.type.hashCode());
+        }
+        for (Wire wire : wires) {
+            hash = hash * 31 + wire.from.node + wire.to.node
+                    + (wire.to.port == null ? 0 : wire.to.port.hashCode()) + wire.to.idx;
+        }
+        return hash;
+    }
+
     public Node findNode(int id) {
         for (Node node : nodes) {
             if (node.id == id) {

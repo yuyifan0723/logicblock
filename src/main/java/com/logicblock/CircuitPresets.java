@@ -11,6 +11,7 @@ public final class CircuitPresets {
         PRESETS.put("AND Demo", andDemo());
         PRESETS.put("Half Adder", halfAdder());
         PRESETS.put("Full Adder", fullAdder());
+        PRESETS.put("Decoder 2to4", decoder2to4());
     }
 
     private CircuitPresets() {
@@ -82,6 +83,33 @@ public final class CircuitPresets {
         link(def, and1, "y", 0, or, "a", 0);
         link(def, and2, "y", 0, or, "b", 0);
         link(def, or, "y", 0, cout, "a", 0);
+        def.refreshPorts();
+        return def;
+    }
+
+    /** Two select lines, four active low free outputs: the shape an address decoder takes. */
+    private static CircuitDef decoder2to4() {
+        CircuitDef def = CircuitDef.blank("Decoder 2to4");
+        CircuitDef.Node a = def.addNode("INPUT", "A", 20, 30, 3, 1);
+        CircuitDef.Node b = def.addNode("INPUT", "B", 20, 170, 4, 1);
+        CircuitDef.Node notA = def.addNode("NOT", "NA", 150, 30, 5, 1);
+        CircuitDef.Node notB = def.addNode("NOT", "NB", 150, 170, 5, 1);
+        link(def, a, "y", 0, notA, "a", 0);
+        link(def, b, "y", 0, notB, "a", 0);
+
+        CircuitDef.Node[] gates = new CircuitDef.Node[4];
+        CircuitDef.Node[] outs = new CircuitDef.Node[4];
+        int[][] terms = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
+        for (int index = 0; index < 4; index++) {
+            // terms select which complement of each line is ANDed.
+            gates[index] = def.addNode("AND", "AND" + index, 300, 20 + index * 90, 5, 1);
+            outs[index] = def.addNode("OUTPUT", "Y" + index, 470, 20 + index * 90, 2, 1);
+            CircuitDef.Node left = (terms[index][0] & 1) == 1 ? a : notA;
+            CircuitDef.Node right = (terms[index][1] & 1) == 1 ? b : notB;
+            link(def, left, "y", 0, gates[index], "a", 0);
+            link(def, right, "y", 0, gates[index], "b", 0);
+            link(def, gates[index], "y", 0, outs[index], "a", 0);
+        }
         def.refreshPorts();
         return def;
     }
