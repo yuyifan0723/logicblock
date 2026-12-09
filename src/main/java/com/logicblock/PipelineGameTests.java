@@ -1,6 +1,7 @@
 package com.logicblock;
 
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 
 import net.minecraft.core.BlockPos;
@@ -217,6 +218,63 @@ public class PipelineGameTests {
                         helper.assertTrue(found, "a second keystroke must be logged as well");
                         helper.assertTrue(controller.capturedBytes() >= 16L,
                                 "and each word costs eight bytes, got " + controller.capturedBytes());
+                    } catch (IOException e) {
+                        helper.fail("io problem: " + e);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The mouse is the other half of the document's input family, and it reached nothing: it emits a bus
+     * word, but the bus dispatch and the microscope both knew only about the keyboard.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void aMouseClickReachesTheBusAndTheScreen(GameTestHelper helper) {
+        BlockPos here = new BlockPos(2, 1, 2);
+        BlockPos mousePos = here.west();
+        helper.setBlock(mousePos, LogicBlockMod.MOUSE.get());
+        MouseBlockEntity mouse = helper.getBlockEntity(mousePos);
+        while (mouse.outputFace() != Direction.EAST) {
+            mouse.cycleOutputFace();
+        }
+        helper.setBlock(here, LogicBlockMod.INPUT_CONTROLLER.get());
+        InputControllerBlockEntity controller = helper.getBlockEntity(here);
+        helper.setBlock(here.north(), LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(here.north());
+        bank.installStick(MemoryStickItem.withSize(16 * 1024));
+        StorageBus.invalidate();
+
+        helper.assertTrue(MouseBlockEntity.isKnownCode(1), "left click should be a known code");
+        mouse.press(1);
+        // The face argument is the side the device speaks out of, which is its own output face.
+        BigInteger onTheLine = CableNetwork.valueFrom(mouse, mouse.outputFace().ordinal(), 64);
+        helper.assertTrue(onTheLine != null && onTheLine.signum() > 0,
+                "a click must be readable on the face, got " + onTheLine);
+        boolean described = false;
+        for (net.minecraft.network.chat.Component line : DiagnosticView.inspect(mouse)) {
+            if (line.getString().contains("mouse") || line.toString().contains("diag.mouse")) {
+                described = true;
+            }
+        }
+        helper.assertTrue(DiagnosticView.isReadable(mouse) && described,
+                "and the microscope must say something about it, got " + DiagnosticView.inspect(mouse));
+
+        helper.assertTrue(controller.cycleCaptureTarget(
+                (net.minecraft.server.level.ServerLevel) helper.getLevel()) == 0,
+                "capture into the bank");
+        helper.startSequence()
+                .thenExecuteAfter(6, () -> {
+                    try {
+                        boolean seen = false;
+                        for (int record = 0; record < 8; record++) {
+                            if (bank.debugReadInt(record * 4) != 0) {
+                                seen = true;
+                            }
+                        }
+                        helper.assertTrue(seen, "the click must land in shared storage");
+                        helper.assertTrue(controller.capturedBytes() > 0L,
+                                "and be counted, got " + controller.capturedBytes());
                     } catch (IOException e) {
                         helper.fail("io problem: " + e);
                     }

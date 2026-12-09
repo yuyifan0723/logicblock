@@ -257,6 +257,9 @@ public final class CableNetwork {
         if (machine instanceof KeyboardBlockEntity keyboard) {
             return keyboard.emittedValueForFace(outwardFace, bits);
         }
+        if (machine instanceof MouseBlockEntity mouse) {
+            return mouse.emittedValueForFace(outwardFace, bits);
+        }
         return null;
     }
 
@@ -292,6 +295,12 @@ public final class CableNetwork {
         }
         if (neighbour instanceof MemoryBankBlockEntity bank) {
             return bank.emittedValueForFace(face.getOpposite().ordinal(), type.bits);
+        }
+        if (neighbour instanceof KeyboardBlockEntity keyboard) {
+            return keyboard.emittedValueForFace(face.getOpposite().ordinal(), type.bits);
+        }
+        if (neighbour instanceof MouseBlockEntity mouse) {
+            return mouse.emittedValueForFace(face.getOpposite().ordinal(), type.bits);
         }
         return null;
     }

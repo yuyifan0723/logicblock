@@ -357,5 +357,6 @@
   "gui.logicblock.diag.severity.ok": "信号正常",
   "gui.logicblock.diag.severity.warn": "信号在衰减",
   "gui.logicblock.diag.severity.fatal": "信号丢失或被截断",
-  "gui.logicblock.picker_pixels": "图式：%s"
+  "gui.logicblock.picker_pixels": "图式：%s",
+  "gui.logicblock.diag.mouse": "鼠标：%s   已发 %s 次   出面 %s"
 }

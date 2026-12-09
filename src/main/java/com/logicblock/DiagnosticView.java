@@ -153,6 +153,10 @@ public final class DiagnosticView {
             lines.add(Component.translatable("gui.logicblock.diag.keyboard",
                     keyboard.isHeld() ? keyboard.lastCode() : -1, keyboard.keysSent(),
                     keyboard.outputFace().getName()));
+        } else if (entity instanceof MouseBlockEntity mouse) {
+            lines.add(Component.translatable("gui.logicblock.diag.mouse",
+                    mouse.isHeld() ? mouse.lastCode() : -1, mouse.keysSent(),
+                    mouse.outputFace().getName()));
         } else if (entity instanceof TerminalBlockEntity terminal) {
             lines.add(Component.translatable("gui.logicblock.diag.terminal",
                     terminal.receivedBytes(), terminal.declaredBytes(), terminal.streamingLabel(),
@@ -191,6 +195,6 @@ public final class DiagnosticView {
                 || entity instanceof DiskRackBlockEntity || entity instanceof ScreenBlockEntity
                 || entity instanceof ControllerBlockEntity || entity instanceof CableBoxBlockEntity
                 || entity instanceof RepeaterBlockEntity || entity instanceof KeyboardBlockEntity
-                || entity instanceof TerminalBlockEntity;
+                || entity instanceof MouseBlockEntity || entity instanceof TerminalBlockEntity;
     }
 }
