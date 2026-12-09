@@ -141,6 +141,21 @@ commits on the following cycle, whose word is the pure payload; a read returns o
 cycle. The bank accepts no more than five cycles a second and idles on NOP. Contents live in a
 sparse file under `config/logicblock/memory`, so a bank that never gets written costs nothing.
 
+## Shared storage over the wide bus
+
+A 16 by 16 screen at true colour is 6144 bits a frame, so the display side cannot be fed frame by
+frame over a bus at any sane rate. What it needs is not bandwidth but an address.
+
+`StorageBus` is the boundary rule: only the high throughput cable carries addresses. Devices plugged
+into it, or standing directly against a machine, are advertised to the terminals and controllers on
+that run, and a fixed width lossy or lossless cable stays a signal path and reveals nothing. Discovery
+walks the run once and caches the answer against the network epoch, so it is recomputed when a cable
+is placed or removed *and* when a rack's disks change, because the rack is advertising them.
+
+`SegmentStore` then splices regions of several devices into one byte range, which is what lets a frame
+buffer live across drives, be written by whichever compute cluster produced it, and be read by a screen
+on its own clock without either side knowing about the other.
+
 ## Preset recognition
 
 `CircuitSignature` reduces a design to its truth table, with input and output ports ordered by name,
@@ -186,7 +201,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 108 headless game tests, exits on its own
+gradlew runGameTestServer      # 113 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

@@ -42,7 +42,7 @@ public final class CableNetwork {
         EPOCHS.merge(level, 1L, Long::sum);
     }
 
-    private static synchronized long epochOf(Level level) {
+    public static synchronized long epochOf(Level level) {
         return EPOCHS.getOrDefault(level, 0L);
     }
 
@@ -262,6 +262,40 @@ public final class CableNetwork {
             return bank.emittedValueForFace(face.getOpposite().ordinal(), type.bits);
         }
         return null;
+    }
+
+    /**
+     * Machines hanging off the same cable run as {@code start}, of one specific type. The wide bus
+     * has no value of its own to resolve here, only membership: what is plugged in decides which
+     * storage a terminal or a controller is allowed to see.
+     */
+    public static List<BlockEntity> attachedMachines(ServerLevel level, BlockPos start, CableType type) {
+        List<BlockEntity> machines = new ArrayList<>();
+        Map<BlockPos, Boolean> seen = new HashMap<>();
+        ArrayDeque<BlockPos> stack = new ArrayDeque<>();
+        seen.put(start, Boolean.TRUE);
+        stack.add(start);
+        while (!stack.isEmpty() && machines.size() < MAX_NODES) {
+            BlockPos pos = stack.pop();
+            for (Direction direction : Direction.values()) {
+                BlockPos next = pos.relative(direction);
+                if (!level.isLoaded(next)) {
+                    continue;
+                }
+                BlockEntity other = level.getBlockEntity(next);
+                if (other instanceof CableBlockEntity cable && cable.getCableType() == type
+                        && !seen.containsKey(next)) {
+                    seen.put(next, Boolean.TRUE);
+                    stack.add(next);
+                    continue;
+                }
+                if (other != null && !(other instanceof CableBlockEntity)
+                        && DiagnosticView.isReadable(other) && !machines.contains(other)) {
+                    machines.add(other);
+                }
+            }
+        }
+        return machines;
     }
 
     /** Directions a cable may link to, used by the placement rules of the cable item. */

@@ -200,6 +200,9 @@ public class DiskRackBlockEntity extends BlockEntity {
     private void onConfigurationChanged() {
         setChanged();
         if (level != null && !level.isClientSide) {
+            // The rack advertises its disks on the wide bus, so adding or removing one changes what
+            // terminals and controllers are allowed to see.
+            CableNetwork.bump(level);
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
