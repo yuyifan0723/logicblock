@@ -51,6 +51,10 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
     private ResourceSource boundSource;
     private MediaFormat.Parsed media = MediaFormat.detect(null);
     private boolean mediaStale;
+    /** The operator's say so over the guess, plus how text bytes become characters. */
+    @Nullable
+    private MediaFormat.Kind kindOverride;
+    private boolean textUtf8 = true;
     private long frameIndex;
     private long scanCount;
 
@@ -70,8 +74,9 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         // A controller driving a wall pulls from shared storage rather than from a cable.
         if ((boundSource != null || !segments.isEmpty()) && --refreshCountdown <= 0) {
             refreshCountdown = Math.max(1, refreshTicks);
-            if (media.kind() == MediaFormat.Kind.VIDEO && media.frames() > 1) {
-                frameIndex = (frameIndex + 1) % media.frames();
+            MediaFormat.Parsed playing = effectiveMedia();
+            if (playing.kind() == MediaFormat.Kind.VIDEO && playing.frames() > 1) {
+                frameIndex = (frameIndex + 1) % playing.frames();
             }
             pushFrames(level);
         }
@@ -123,8 +128,8 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
             byte[] tile = stream == null
                     ? Framebuffer.tile(segments, format, frameBase, tilesWide, tileX, tileY,
                             textScale, textColour)
-                    : Framebuffer.tileOf(stream, media, frameIndex, tilesWide, tilesHigh, tileX, tileY,
-                            textScale, textColour);
+                    : Framebuffer.tileOf(stream, effectiveMedia(), frameIndex, tilesWide, tilesHigh,
+                            tileX, tileY, textScale, textColour, textUtf8);
             screen.pushTile(tile);
         }
         framesPushed++;
@@ -298,6 +303,46 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         return media.kind();
     }
 
+    /** What the wall is actually being drawn as, which is the override if there is one. */
+    public MediaFormat.Parsed effectiveMedia() {
+        return media.asKind(kindOverride);
+    }
+
+    public MediaFormat.Kind shownKind() {
+        return effectiveMedia().kind();
+    }
+
+    @Nullable
+    public MediaFormat.Kind kindOverride() {
+        return kindOverride;
+    }
+
+    /** auto, text, picture, video: the choice the output manager is supposed to offer. */
+    public MediaFormat.Kind cycleKind() {
+        kindOverride = switch (kindOverride == null ? MediaFormat.Kind.UNKNOWN : kindOverride) {
+            case TEXT -> MediaFormat.Kind.IMAGE;
+            case IMAGE -> MediaFormat.Kind.VIDEO;
+            case VIDEO -> null;
+            default -> MediaFormat.Kind.TEXT;
+        };
+        frameIndex = 0;
+        refreshCountdown = 0;
+        setChanged();
+        return kindOverride;
+    }
+
+    public boolean textUtf8() {
+        return textUtf8;
+    }
+
+    /** Two byte modes only, because those are the two the panel can actually draw. */
+    public boolean toggleTextEncoding() {
+        textUtf8 = !textUtf8;
+        refreshCountdown = 0;
+        setChanged();
+        return textUtf8;
+    }
+
     public MediaFormat.Parsed media() {
         return media;
     }
@@ -416,6 +461,8 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         tag.putInt("RefreshTicks", refreshTicks);
         tag.putLong("FramesPushed", framesPushed);
         tag.putString("Source", boundSource == null ? "" : boundSource.describe());
+        tag.putString("MediaKind", kindOverride == null ? "" : kindOverride.name());
+        tag.putBoolean("TextUtf8", textUtf8);
         tag.putLong("FrameIndex", frameIndex);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
         for (Segment segment : segments) {
@@ -450,6 +497,14 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         String source = tag.getString("Source");
         boundSource = source.isEmpty() ? null : ResourceSource.parse(source);
         mediaStale = boundSource != null;
+        String kind = tag.getString("MediaKind");
+        kindOverride = switch (kind) {
+            case "TEXT" -> MediaFormat.Kind.TEXT;
+            case "IMAGE" -> MediaFormat.Kind.IMAGE;
+            case "VIDEO" -> MediaFormat.Kind.VIDEO;
+            default -> null;
+        };
+        textUtf8 = !tag.contains("TextUtf8") || tag.getBoolean("TextUtf8");
         media = MediaFormat.detect(null);
         frameIndex = Math.max(0L, tag.getLong("FrameIndex"));
         List<Segment> parsed = new ArrayList<>();

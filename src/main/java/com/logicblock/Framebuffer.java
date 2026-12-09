@@ -166,11 +166,17 @@ public final class Framebuffer {
     /** One panel of text, laid out across a whole wall first and then cut. */
     public static byte[] text(byte[] stream, int tilesWide, int tilesHigh, int tileX, int tileY,
             int scale, int colour) {
+        return text(stream, tilesWide, tilesHigh, tileX, tileY, scale, colour, true);
+    }
+
+    /** The same, with the byte decoding chosen rather than assumed. */
+    public static byte[] text(byte[] stream, int tilesWide, int tilesHigh, int tileX, int tileY,
+            int scale, int colour, boolean utf8) {
         int wide = Math.max(1, tilesWide) * TILE;
         int high = Math.max(1, tilesHigh) * TILE;
         byte[] wall = new byte[wide * high];
         TextRenderer.draw(wall, wide, high, 0, 0, Math.max(1, scale), colour, stream, 0,
-                stream.length, TextRenderer.NO_WRAP);
+                stream.length, TextRenderer.NO_WRAP, utf8);
         return cut(wall, wide, tileX, tileY);
     }
 
@@ -193,13 +199,14 @@ public final class Framebuffer {
 
     /** One panel of a media stream, offset to the frame the player is on. */
     public static byte[] tileOf(byte[] stream, MediaFormat.Parsed media, long frame, int tilesWide,
-            int tilesHigh, int tileX, int tileY, int scale, int colour) {
+            int tilesHigh, int tileX, int tileY, int scale, int colour, boolean utf8) {
         int at = (media.tagged() ? MediaFormat.HEADER_BYTES : 0)
                 + (int) Math.max(0L, frame * (long) Math.max(0, media.frameStride()));
         byte[] body = new byte[Math.max(0, stream.length - Math.min(stream.length, at))];
         System.arraycopy(stream, Math.min(stream.length, at), body, 0, body.length);
-        return media.pixels() == Format.TEXT
-                ? text(body, tilesWide, tilesHigh, tileX, tileY, scale, colour)
+        // The kind says how to read it, the pixel format says how wide each pixel is.
+        return media.kind() == MediaFormat.Kind.TEXT
+                ? text(body, tilesWide, tilesHigh, tileX, tileY, scale, colour, utf8)
                 : pixels(body, tilesWide, tileX, tileY, media.pixels());
     }
 

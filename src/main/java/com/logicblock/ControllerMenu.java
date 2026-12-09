@@ -20,6 +20,8 @@ public class ControllerMenu extends AbstractContainerMenu {
     public static final int BIND_NEAREST = 10;
     public static final int CLEAR_BINDING = 11;
     public static final int CYCLE_INPUT_FACE = 12;
+    public static final int CYCLE_MEDIA = 13;
+    public static final int TOGGLE_ENCODING = 14;
 
     private final BlockPos pos;
     private final Role role;
@@ -75,6 +77,14 @@ public class ControllerMenu extends AbstractContainerMenu {
             }
             if (id == CLEAR_BINDING) {
                 output.clearBinding();
+                return true;
+            }
+            if (id == CYCLE_MEDIA) {
+                output.cycleKind();
+                return true;
+            }
+            if (id == TOGGLE_ENCODING) {
+                output.toggleTextEncoding();
                 return true;
             }
             return false;

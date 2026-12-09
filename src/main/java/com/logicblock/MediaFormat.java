@@ -27,6 +27,19 @@ public final class MediaFormat {
 
     public record Parsed(Kind kind, int tilesWide, int tilesHigh, int frames, int frameStride,
             boolean tagged, Framebuffer.Format pixels) {
+        /**
+         * The same stream read as something else, which is what the operator's explicit choice does: the
+         * geometry and the pixel width stay, only the reading changes.
+         */
+        public Parsed asKind(Kind chosen) {
+            if (chosen == null) {
+                return this;
+            }
+            Framebuffer.Format width = chosen == Kind.TEXT
+                    ? Framebuffer.Format.TEXT
+                    : pixels == Framebuffer.Format.TEXT ? Framebuffer.Format.INDEX4 : pixels;
+            return new Parsed(chosen, tilesWide, tilesHigh, frames, frameStride, tagged, width);
+        }
     }
 
     private MediaFormat() {

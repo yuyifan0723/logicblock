@@ -343,5 +343,8 @@
   "gui.logicblock.machine_program_clear": "unload",
   "gui.logicblock.machine_program_hint": "hold a chip",
   "gui.logicblock.rack_in": "in %s",
-  "gui.logicblock.rack_out": "out %s"
+  "gui.logicblock.rack_out": "out %s",
+  "gui.logicblock.picker_kind": "looks like %s   drawing as %s",
+  "gui.logicblock.picker_type": "type: %s",
+  "gui.logicblock.picker_encoding": "bytes: %s"
 }

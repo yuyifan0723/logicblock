@@ -340,6 +340,67 @@ public class ResourceGameTests {
         helper.succeed();
     }
 
+    /** The output manager is supposed to decide the type and the encoding, not only guess them. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theOperatorCanOverruleWhatTheBytesAre(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.OUTPUT_CONTROLLER.get());
+        OutputControllerBlockEntity controller = helper.getBlockEntity(HERE);
+        UUID bank = UUID.randomUUID();
+        try (MemoryStore store = MemoryStore.open(bank, 4096)) {
+            for (int index = 0; index < 256; index++) {
+                store.writeByte(index, index % 16);
+            }
+            store.flush();
+            ResourceSource source = ResourceSource.range(ResourceSource.KIND_MEMORY, bank, 0L, 256L,
+                    ResourceSource.ORDER_LITTLE);
+            helper.assertTrue(controller.bindSource(source), "the region binds");
+            helper.assertTrue(controller.mediaKind() == MediaFormat.Kind.IMAGE,
+                    "dense low bytes are guessed to be a picture, got " + controller.mediaKind());
+            helper.assertTrue(controller.shownKind() == MediaFormat.Kind.IMAGE, "and that plays by default");
+
+            helper.assertTrue(controller.cycleKind() == MediaFormat.Kind.TEXT,
+                    "the first press says text");
+            helper.assertTrue(controller.shownKind() == MediaFormat.Kind.TEXT, "and the wall follows");
+            helper.assertTrue(controller.cycleKind() == MediaFormat.Kind.IMAGE, "then picture");
+            helper.assertTrue(controller.cycleKind() == MediaFormat.Kind.VIDEO, "then video");
+            helper.assertTrue(controller.cycleKind() == null, "then back to whatever the bytes say");
+            helper.assertTrue(controller.shownKind() == MediaFormat.Kind.IMAGE, "auto is the guess again");
+
+            helper.assertTrue(!controller.toggleTextEncoding(), "and the byte mode is switchable");
+            net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+            controller.saveAdditional(tag, helper.getLevel().registryAccess());
+            OutputControllerBlockEntity reloaded = new OutputControllerBlockEntity(
+                    helper.absolutePos(HERE), LogicBlockMod.OUTPUT_CONTROLLER.get().defaultBlockState());
+            reloaded.loadAdditional(tag, helper.getLevel().registryAccess());
+            helper.assertTrue(reloaded.kindOverride() == MediaFormat.Kind.UNKNOWN || reloaded.kindOverride() == null,
+                    "auto is not stored as a fake choice, got " + reloaded.kindOverride());
+            helper.assertTrue(!reloaded.textUtf8(), "the single byte mode survives a reload");
+        } catch (IOException e) {
+            helper.fail("io problem: " + e);
+        } finally {
+            MemoryStore.delete(bank);
+        }
+        helper.succeed();
+    }
+
+    /** One byte mode is the other half of "the manager decides the text encoding". */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void byteModeTurnsOneCharacterIntoTwoCells(GameTestHelper helper) {
+        // C3 A9 is the UTF-8 for a single accented letter; spelled in bytes so the source needs no charset luck.
+        byte[] text = new byte[] { (byte) 0xC3, (byte) 0xA9 };
+        helper.assertTrue(TextRenderer.decodeUtf8(text).size() == 1, "utf-8 reads it as one character");
+        helper.assertTrue(TextRenderer.decode(text, false).size() == 2, "byte mode reads it as two");
+
+        byte[] wall = new byte[16 * 16];
+        int utfCells = TextRenderer.draw(wall, 16, 16, 0, 0, 1, 15, text, 0, text.length,
+                TextRenderer.NO_WRAP, true);
+        int byteCells = TextRenderer.draw(wall, 16, 16, 0, 0, 1, 15, text, 0, text.length,
+                TextRenderer.NO_WRAP, false);
+        helper.assertTrue(utfCells == 1, "one cell in utf-8, got " + utfCells);
+        helper.assertTrue(byteCells == 2, "two cells in byte mode, got " + byteCells);
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void theDisplayBindingStillPersists(GameTestHelper helper) {
         helper.setBlock(HERE, LogicBlockMod.OUTPUT_CONTROLLER.get());

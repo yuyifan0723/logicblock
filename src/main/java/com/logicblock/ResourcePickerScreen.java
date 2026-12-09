@@ -33,6 +33,7 @@ public class ResourcePickerScreen extends Screen {
     private static final int HEX_TOP = 34;
 
     private final BlockPos pos;
+    private final int containerId;
     private final List<EditorUi.Hit> hits = new ArrayList<>();
     private final Map<String, byte[]> windows = new HashMap<>();
     private int listPage;
@@ -45,9 +46,10 @@ public class ResourcePickerScreen extends Screen {
     private int leftPos;
     private int topPos;
 
-    public ResourcePickerScreen(BlockPos pos) {
+    public ResourcePickerScreen(BlockPos pos, int containerId) {
         super(Component.translatable("container.logicblock.resource_picker"));
         this.pos = pos;
+        this.containerId = containerId;
     }
 
     @Override
@@ -113,12 +115,26 @@ public class ResourcePickerScreen extends Screen {
             graphics.drawString(font, Component.translatable("gui.logicblock.picker_waiting"),
                     hexX + 40, y + HEX_TOP + 40, EditorUi.TEXT_FAINT, false);
         }
-        MediaFormat.Kind kind = MediaFormat.detect(window).kind();
-        graphics.drawString(font, Component.translatable(MediaFormat.keyFor(kind)),
+        OutputControllerBlockEntity owner = controller();
+        graphics.drawString(font, Component.translatable("gui.logicblock.picker_kind",
+                        Component.translatable(MediaFormat.keyFor(MediaFormat.detect(window).kind())).getString(),
+                        Component.translatable(MediaFormat.keyFor(owner == null
+                                ? MediaFormat.Kind.UNKNOWN : owner.shownKind())).getString()),
                 hexX, y + HEX_TOP + HexView.height() + 6, EditorUi.TEXT_DIM, false);
+        int typeY = y + HEX_TOP + HexView.height() + 18;
+        EditorUi.button(graphics, font, hits, hexX, typeY, 84, 14,
+                Component.translatable("gui.logicblock.picker_type", owner == null ? "-"
+                        : Component.translatable(MediaFormat.keyFor(owner.kindOverride() == null
+                                ? MediaFormat.Kind.UNKNOWN : owner.kindOverride())).getString()).getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_MEDIA));
+        EditorUi.button(graphics, font, hits, hexX + 91, typeY, 74, 14,
+                Component.translatable("gui.logicblock.picker_encoding", owner != null
+                        && owner.textUtf8() ? "UTF-8" : "1 byte").getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.TOGGLE_ENCODING));
 
         int rowY = y + HEIGHT - 38;
         int cx = x + 8;
+
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 56, 16,
                 Component.translatable("gui.logicblock.picker_prev").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> slide(-1)) + 3;
@@ -142,6 +158,13 @@ public class ResourcePickerScreen extends Screen {
                 picked == null ? EditorUi.LINE : EditorUi.ACCENT, mouseX, mouseY, this::commit);
         graphics.drawString(font, Component.translatable("gui.logicblock.picker_hint"),
                 x + 8, y + HEIGHT - 16, EditorUi.TEXT_FAINT, false);
+    }
+
+    private void act(int action) {
+        var gameMode = Minecraft.getInstance().gameMode;
+        if (gameMode != null) {
+            gameMode.handleInventoryButtonClick(containerId, action);
+        }
     }
 
     private void pick(ResourceSource source) {

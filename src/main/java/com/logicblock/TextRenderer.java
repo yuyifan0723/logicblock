@@ -27,7 +27,22 @@ public final class TextRenderer {
 
     /** Decode a UTF-8 byte run into code points, ASCII passing straight through. */
     public static List<Integer> decodeUtf8(byte[] bytes) {
+        return decode(bytes, true);
+    }
+
+    /**
+     * Decode a byte run. UTF-8 is the default; single byte mode treats every byte as one character,
+     * which is what an operator picks when the data was written by something that is not UTF-8 at all,
+     * such as a page of CP437 from a compute cluster or a one byte-per-glyph font table.
+     */
+    public static List<Integer> decode(byte[] bytes, boolean utf8) {
         List<Integer> codePoints = new ArrayList<>();
+        if (!utf8) {
+            for (byte value : bytes) {
+                codePoints.add(value & 0xFF);
+            }
+            return codePoints;
+        }
         int index = 0;
         while (index < bytes.length) {
             int lead = bytes[index++] & 0xFF;
@@ -50,12 +65,19 @@ public final class TextRenderer {
         return codePoints;
     }
 
+    public static int draw(byte[] target, int targetWidth, int targetHeight, int startX, int startY,
+            int scale, int colourIndex, byte[] stream, int offset, int length, int wrapColumns) {
+        return draw(target, targetWidth, targetHeight, startX, startY, scale, colourIndex, stream,
+                offset, length, wrapColumns, true);
+    }
+
     /**
      * Draws into a wall sized buffer of palette indices. Returns the number of cells placed, which
      * is what the panel reports as "characters shown".
      */
     public static int draw(byte[] target, int targetWidth, int targetHeight, int startX, int startY,
-            int scale, int colourIndex, byte[] stream, int offset, int length, int wrapColumns) {
+            int scale, int colourIndex, byte[] stream, int offset, int length, int wrapColumns,
+            boolean utf8) {
         if (target == null || targetWidth <= 0 || stream == null) {
             return 0;
         }
@@ -68,7 +90,7 @@ public final class TextRenderer {
         int placed = 0;
 
         int end = Math.min(stream.length, offset + Math.max(0, length));
-        for (int codePoint : decodeUtf8(java.util.Arrays.copyOfRange(stream, offset, end))) {
+        for (int codePoint : decode(java.util.Arrays.copyOfRange(stream, offset, end), utf8)) {
             if (codePoint == '\n') {
                 x = originX;
                 y += lineHeight;

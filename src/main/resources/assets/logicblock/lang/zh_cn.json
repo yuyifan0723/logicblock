@@ -343,5 +343,8 @@
   "gui.logicblock.machine_program_clear": "卸载",
   "gui.logicblock.machine_program_hint": "手持芯片点击",
   "gui.logicblock.rack_in": "入 %s",
-  "gui.logicblock.rack_out": "出 %s"
+  "gui.logicblock.rack_out": "出 %s",
+  "gui.logicblock.picker_kind": "看起来是 %s   实际按 %s 画",
+  "gui.logicblock.picker_type": "类型：%s",
+  "gui.logicblock.picker_encoding": "字节：%s"
 }

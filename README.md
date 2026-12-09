@@ -194,8 +194,10 @@ be asked to behave like RAM, which it is not.
 also carries the wall size, the frame count and the frame stride, so video plays back without anybody
 typing a width into a panel. Hand written data falls back to two one line heuristics: mostly printable
 bytes are text, otherwise anything with enough non zero bytes is a picture, otherwise it is blank. The
-detected kind is shown in the picker, and the frame index only advances for a stream that declared more
-than one frame.
+detected kind is shown in the picker next to what is actually being drawn, because a guess can be wrong
+and the operator gets the last word: the type button cycles auto, text, picture, video, and a video
+stream's frame index only advances when the region declared more than one frame. Text also has a byte
+mode switch, UTF-8 or one byte per cell, which is what a page of CP437 from a compute cluster needs.
 
 ## Programmed input and output semantics
 

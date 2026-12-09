@@ -75,7 +75,7 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
 
     /** The range picker is a screen of its own: box the bytes there, then hand the choice back. */
     private void openPicker() {
-        Minecraft.getInstance().setScreen(new ResourcePickerScreen(menu.getPos()));
+        Minecraft.getInstance().setScreen(new ResourcePickerScreen(menu.getPos(), menu.containerId));
     }
 
     private String boundDescription() {
