@@ -301,7 +301,9 @@ pixels writes them into shared storage, and each screen reads its own slice on i
   oriented device out of the per-frame path.
 - The content type is detected: data written by our own terminal or compute cluster carries a 20-byte
   header (width, height, frame count, frame stride, colour flag), so video plays without typing a
-  resolution, and untagged bytes fall back to two one-line heuristics for text versus picture. A wrong
+  resolution, and untagged bytes fall back to two one-line heuristics for text versus picture, where
+  the text ratio is taken over the bytes that were actually written so a status line in an otherwise
+  empty page still counts as text. A wrong
   guess is overridable: the type button cycles auto, text, picture, video, and text has UTF-8 or
   one-byte mode.
 - Three preset decoders: `INDEX4` (a nibble per pixel, straight into the 16 colour palette), `RGB565`
