@@ -36,6 +36,21 @@ public class DiskRackBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
+    /** The rack only needs ticking while it is pumping pages, but the check lives in the block entity. */
+    @Nullable
+    @Override
+    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        if (level.isClientSide) {
+            return null;
+        }
+        return (tickLevel, pos, tickState, blockEntity) -> {
+            if (blockEntity instanceof DiskRackBlockEntity rack) {
+                DiskRackBlockEntity.serverTick(tickLevel, pos, tickState, rack);
+            }
+        };
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

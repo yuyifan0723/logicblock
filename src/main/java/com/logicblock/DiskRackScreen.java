@@ -102,6 +102,30 @@ public class DiskRackScreen extends Screen implements MenuAccess<DiskRackMenu> {
                         typed < 0 ? "_" : Integer.toHexString(typed)),
                 cx + 60, controlsY + 4, EditorUi.TEXT_DIM, false);
 
+        // Shipping is what makes a disk usable as a picture source: the page goes to live memory and
+        // the wall reads that, instead of the panel streaming off a drive every frame.
+        int shipY = controlsY + 20;
+        cx = hexX;
+        cx = EditorUi.button(graphics, font, hits, cx, shipY, 54, 16,
+                Component.translatable("gui.logicblock.rack_ship").getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.SHIP_NOW)) + 3;
+        cx = EditorUi.button(graphics, font, hits, cx, shipY, 62, 16,
+                Component.translatable("gui.logicblock.rack_pump",
+                        rack != null && rack.isPumping()
+                                ? Component.translatable("gui.logicblock.rack_pump_on").getString()
+                                : Component.translatable("gui.logicblock.rack_pump_off").getString()).getString(),
+                rack != null && rack.isPumping() ? EditorUi.BUTTON_ACTIVE : EditorUi.BUTTON,
+                mouseX, mouseY, () -> act(DiskRackMenu.TOGGLE_PUMP)) + 3;
+        cx = EditorUi.button(graphics, font, hits, cx, shipY, 56, 16,
+                Component.translatable("gui.logicblock.rack_face", rack == null ? "up"
+                        : Component.translatable("gui.logicblock.face." + rack.shipFace().getName())
+                                .getString()).getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.CYCLE_SHIP_FACE)) + 3;
+        EditorUi.button(graphics, font, hits, cx, shipY, 46, 16,
+                Component.translatable("gui.logicblock.rack_rate",
+                        rack == null ? 4 : rack.pumpPeriod()).getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.CYCLE_PERIOD));
+
         List<String> files = rack == null ? List.of() : rack.files();
         int fileY = y + HEIGHT - 42;
         graphics.drawString(font, Component.translatable("gui.logicblock.rack_files",

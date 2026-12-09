@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -282,6 +283,60 @@ public class ResourceGameTests {
         helper.assertTrue(controller.bindResource(source), "and the register binds");
         helper.assertTrue(controller.mediaKind() == MediaFormat.Kind.UNKNOWN,
                 "an unpainted frame is honestly called unknown, got " + controller.mediaKind());
+        helper.succeed();
+    }
+
+    /**
+     * A disk never streams to a panel: the rack copies a page into live memory, and the wall reads
+     * that. This walks the whole path, including the pump that turns a page selection into playback.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void aDiskFeedsTheWallThroughLiveMemory(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.DISK_RACK.get());
+        DiskRackBlockEntity rack = helper.getBlockEntity(HERE);
+        helper.setBlock(HERE.above(), LogicBlockMod.SHIFT_REGISTER.get());
+        ShiftRegisterBlockEntity register = helper.getBlockEntity(HERE.above());
+        helper.setBlock(HERE.above(2), LogicBlockMod.OUTPUT_CONTROLLER.get());
+        OutputControllerBlockEntity controller = helper.getBlockEntity(HERE.above(2));
+
+        rack.insertDisk(SolidStateDiskItem.create(FlashGrade.MLC, 4 * DiskStore.PAGE_SIZE));
+        byte[] header = MediaFormat.header(MediaFormat.MAGIC_TEXT, 1, 1, 1, 0, false);
+        for (int index = 0; index < header.length; index++) {
+            rack.writeByte(null, index, header[index] & 0xFF);
+        }
+        rack.writeByte(null, 20, 'A');
+        rack.showPage(DiskStore.PAGE_SIZE);
+        rack.writeByte(null, 20, 'B');
+        rack.showPage(0);
+
+        helper.assertTrue(rack.shipWindow() == DiskRackBlockEntity.WINDOW_BYTES,
+                "the whole window lands in the register");
+        helper.assertTrue(register.readByte(20) == 'A', "and it is page zero, got "
+                + (char) register.readByte(20));
+        helper.assertTrue(rack.windowsShipped() == 1L, "one window counted");
+
+        StorageBus.invalidate();
+        helper.assertTrue(controller.scanResources(helper.getLevel()) == 1, "the register is listed");
+        helper.assertTrue(controller.bindResource(controller.availableSources().get(0)), "and binds");
+        helper.assertTrue(controller.mediaKind() == MediaFormat.Kind.TEXT,
+                "the shipped tag reads as text, got " + controller.mediaKind());
+
+        // The pump paces itself, so run it until the second page lands rather than guessing a count.
+        rack.togglePump();
+        BlockState rackState = helper.getBlockState(HERE);
+        BlockPos rackPos = helper.absolutePos(HERE);
+        int ticks = 0;
+        while (ticks < 20 && register.readByte(20) != 'B') {
+            DiskRackBlockEntity.serverTick(helper.getLevel(), rackPos, rackState, rack);
+            ticks++;
+        }
+        helper.assertTrue(register.readByte(20) == 'B', "pumping reached the next page after " + ticks
+                + " ticks, got " + (char) register.readByte(20));
+        helper.assertTrue(rack.windowsShipped() == 3L, "three windows in all, got "
+                + rack.windowsShipped());
+        // A tick ships the page it was showing and then steps, so the pointer is already one ahead.
+        helper.assertTrue(rack.viewOffset() == 2 * DiskStore.PAGE_SIZE, "and the page index advanced, got "
+                + rack.viewOffset());
         helper.succeed();
     }
 

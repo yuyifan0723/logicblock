@@ -372,6 +372,37 @@ public class MemoryBankBlockEntity extends BlockEntity {
         lastAddress = address;
     }
 
+    /**
+     * Load a block of bytes straight into the image, wrapping over the installed capacity. This is for
+     * a machine refilling a frame buffer from a disk, not for a player: it costs no erase cycles because
+     * nothing is being written to the disk itself.
+     */
+    public int loadWindow(byte[] data, int at) {
+        if (data == null || data.length == 0 || capacityBytes() <= 0) {
+            return 0;
+        }
+        try {
+            MemoryStore memory = store();
+            if (memory.size() < capacityBytes()) {
+                // Sticks went in after the image was first opened, so the window has to widen.
+                memory.close();
+                store = null;
+                memory = store();
+            }
+            int span = Math.max(1, memory.size());
+            for (int index = 0; index < data.length; index++) {
+                memory.writeByte(Math.floorMod(at + index, span), data[index] & 0xFF);
+            }
+            memory.flush();
+            lastAddress = Math.floorMod(at, span);
+            setChanged();
+            return data.length;
+        } catch (IOException e) {
+            LogicBlockMod.LOGGER.warn("Memory bank at {} could not take a load", worldPosition, e);
+            return 0;
+        }
+    }
+
     public int debugReadInt(int address) throws IOException {
         return store().readInt(address);
     }

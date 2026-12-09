@@ -487,6 +487,21 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
         beat(uplink, level == null ? BigInteger.ZERO : readWordAt(busInFace, MEMORY_BITS));
     }
 
+    /**
+     * Load bytes into the cache, wrapping over its extent the way a masked address does. This is how a
+     * disk rack refills video memory: the register is the fast end, the disk is never read per frame.
+     */
+    public int loadWindow(byte[] bytes, int at) {
+        if (bytes == null || bytes.length == 0 || data.length == 0) {
+            return 0;
+        }
+        int span = data.length;
+        for (int index = 0; index < bytes.length; index++) {
+            writeByte(Math.floorMod(at + index, span), bytes[index] & 0xFF);
+        }
+        return bytes.length;
+    }
+
     /** Bytes from the cache, addressed the way the hex editor shows them. */
     public byte[] range(long from, int length) {
         byte[] out = new byte[Math.max(0, Math.min(length, SegmentStore.MAX_REQUEST_BYTES))];

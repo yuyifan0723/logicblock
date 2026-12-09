@@ -7,6 +7,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -15,6 +16,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -31,6 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class DiskRackBlockEntity extends BlockEntity {
     public static final int MAX_DISKS = 8;
     public static final int WINDOW_BYTES = 256;
+    private static final Direction[] DIRECTIONS = Direction.values();
 
     private final List<ItemStack> disks = new ArrayList<>();
     private int selected;
@@ -38,11 +41,33 @@ public class DiskRackBlockEntity extends BlockEntity {
     private byte[] viewBytes = new byte[WINDOW_BYTES];
     private List<String> fileList = List.of();
 
+    /** The shipping side: where a page goes when the rack is asked to hand it over. */
+    private Direction shipFace = Direction.UP;
+    private boolean pumping;
+    private int pumpPeriod = 4;
+    private int pumpCountdown;
+    private long windowsShipped;
+
     public DiskRackBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.DISK_RACK_ENTITY.get(), pos, state);
         for (int i = 0; i < MAX_DISKS; i++) {
             disks.add(ItemStack.EMPTY);
         }
+    }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, DiskRackBlockEntity rack) {
+        if (!rack.pumping || --rack.pumpCountdown > 0) {
+            return;
+        }
+        rack.pumpCountdown = Math.max(1, rack.pumpPeriod);
+        // A pump that cannot reach anything stops rather than spinning, so a pulled drive or a
+        // moved store does not leave the rack reading disks for nothing.
+        if (rack.shipWindow() == 0) {
+            rack.pumping = false;
+            rack.setChanged();
+            return;
+        }
+        rack.advancePage();
     }
 
     public List<ItemStack> disks() {
@@ -148,6 +173,85 @@ public class DiskRackBlockEntity extends BlockEntity {
         showPage(viewOffset + direction * WINDOW_BYTES);
     }
 
+    /** Next page, wrapping at the end of the disk so a pump can loop a clip. */
+    public void advancePage() {
+        ItemStack disk = selectedDisk();
+        if (disk.isEmpty()) {
+            return;
+        }
+        int pages = Math.max(1, SolidStateDiskItem.diskPages(disk));
+        int next = viewOffset / DiskStore.PAGE_SIZE + 1;
+        showPage((next % pages) * DiskStore.PAGE_SIZE);
+    }
+
+    public Direction shipFace() {
+        return shipFace;
+    }
+
+    public void cycleShipFace() {
+        shipFace = DIRECTIONS[(shipFace.ordinal() + 1) % DIRECTIONS.length];
+        onConfigurationChanged();
+    }
+
+    public boolean isPumping() {
+        return pumping;
+    }
+
+    public boolean togglePump() {
+        pumping = !pumping;
+        pumpCountdown = 0;
+        setChanged();
+        return pumping;
+    }
+
+    public int pumpPeriod() {
+        return pumpPeriod;
+    }
+
+    /** Ticks between shipped pages, cycled so a slow wall and a fast one can both be served. */
+    public void cyclePumpPeriod() {
+        pumpPeriod = switch (pumpPeriod) {
+            case 1 -> 2;
+            case 2 -> 4;
+            case 4 -> 8;
+            case 8 -> 16;
+            default -> 1;
+        };
+        setChanged();
+    }
+
+    public long windowsShipped() {
+        return windowsShipped;
+    }
+
+    /**
+     * Hand the window the rack is showing to the live store on the ship face, which is the only way a
+     * disk takes part in a display. Reading a drive frame by frame would make a worn, block oriented
+     * device do a frame buffer's job; copying it into a register lets the wall read fast memory instead.
+     */
+    public int shipWindow() {
+        if (level == null || viewBytes.length == 0) {
+            return 0;
+        }
+        BlockEntity target = level.getBlockEntity(worldPosition.relative(shipFace));
+        int written = 0;
+        if (target instanceof ShiftRegisterBlockEntity register) {
+            written = register.loadWindow(viewBytes, viewOffset);
+        } else if (target instanceof MemoryBankBlockEntity bank) {
+            written = bank.loadWindow(viewBytes, viewOffset);
+        }
+        if (written > 0) {
+            windowsShipped++;
+            setChanged();
+            if (!level.isClientSide) {
+                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                        Block.UPDATE_CLIENTS);
+                CableNetwork.bump(level);
+            }
+        }
+        return written;
+    }
+
     /**
      * Edits one byte of the image. The write goes back through the item so it costs the disk an
      * erase cycle and can itself produce new damage.
@@ -236,6 +340,10 @@ public class DiskRackBlockEntity extends BlockEntity {
         tag.putInt("Selected", selected);
         tag.putInt("ViewOffset", viewOffset);
         tag.putByteArray("ViewBytes", viewBytes);
+        tag.putInt("ShipFace", shipFace.ordinal());
+        tag.putBoolean("Pumping", pumping);
+        tag.putInt("PumpPeriod", pumpPeriod);
+        tag.putLong("WindowsShipped", windowsShipped);
         ListTag slots = new ListTag();
         for (int bay = 0; bay < disks.size(); bay++) {
             ItemStack disk = disks.get(bay);
@@ -260,6 +368,11 @@ public class DiskRackBlockEntity extends BlockEntity {
         if (window.length == WINDOW_BYTES) {
             viewBytes = window;
         }
+        shipFace = DIRECTIONS[Math.abs(tag.getInt("ShipFace")) % DIRECTIONS.length];
+        pumping = tag.getBoolean("Pumping");
+        pumpPeriod = Math.max(1, tag.getInt("PumpPeriod"));
+        pumpCountdown = pumpPeriod;
+        windowsShipped = tag.getLong("WindowsShipped");
         disks.clear();
         while (disks.size() < MAX_DISKS) {
             disks.add(ItemStack.EMPTY);

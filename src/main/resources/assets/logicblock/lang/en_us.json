@@ -332,5 +332,11 @@
   "gui.logicblock.media.text": "text",
   "gui.logicblock.media.image": "image",
   "gui.logicblock.media.video": "video",
-  "gui.logicblock.media.unknown": "unknown"
+  "gui.logicblock.media.unknown": "unknown",
+  "gui.logicblock.rack_ship": "ship page",
+  "gui.logicblock.rack_pump": "pump: %s",
+  "gui.logicblock.rack_pump_on": "on",
+  "gui.logicblock.rack_pump_off": "off",
+  "gui.logicblock.rack_face": "face: %s",
+  "gui.logicblock.rack_rate": "every %s t"
 }

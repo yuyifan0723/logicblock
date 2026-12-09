@@ -332,5 +332,11 @@
   "gui.logicblock.media.text": "文本",
   "gui.logicblock.media.image": "图片",
   "gui.logicblock.media.video": "视频",
-  "gui.logicblock.media.unknown": "未知"
+  "gui.logicblock.media.unknown": "未知",
+  "gui.logicblock.rack_ship": "送出此页",
+  "gui.logicblock.rack_pump": "连续送出：%s",
+  "gui.logicblock.rack_pump_on": "开",
+  "gui.logicblock.rack_pump_off": "关",
+  "gui.logicblock.rack_face": "出面：%s",
+  "gui.logicblock.rack_rate": "每 %s tick"
 }

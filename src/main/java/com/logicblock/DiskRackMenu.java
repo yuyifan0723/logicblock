@@ -14,6 +14,10 @@ public class DiskRackMenu extends AbstractContainerMenu {
     public static final int PAGE_BACK = 21;
     public static final int PAGE_FORWARD = 22;
     public static final int FORMAT = 23;
+    public static final int SHIP_NOW = 24;
+    public static final int TOGGLE_PUMP = 25;
+    public static final int CYCLE_SHIP_FACE = 26;
+    public static final int CYCLE_PERIOD = 27;
 
     private final BlockPos pos;
 
@@ -58,6 +62,10 @@ public class DiskRackMenu extends AbstractContainerMenu {
             case PAGE_BACK -> rack.movePage(-1);
             case PAGE_FORWARD -> rack.movePage(1);
             case FORMAT -> rack.formatSelected(player);
+            case SHIP_NOW -> rack.shipWindow();
+            case TOGGLE_PUMP -> rack.togglePump();
+            case CYCLE_SHIP_FACE -> rack.cycleShipFace();
+            case CYCLE_PERIOD -> rack.cyclePumpPeriod();
             default -> {
                 return false;
             }
