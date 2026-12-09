@@ -276,7 +276,7 @@
   "gui.logicblock.diag.screen": "屏幕 %sx%s　已画 %s 帧　进线 %s　显示 %s",
   "gui.logicblock.diag.controller": "已绑定 %s（%s 格）",
   "gui.logicblock.diag.keyboard": "键码 %s　已发 %s 次　出线 %s",
-  "gui.logicblock.diag.terminal": "上传 %s/%s 字节　%s　目标 %s　拒绝 %s",
+  "gui.logicblock.diag.terminal": "上传 %s/%s 字节　%s　目标 %s　拒绝 %s　保留 %s",
   "gui.logicblock.diag.box": "线缆箱角色 %s　总线 %s 位",
   "gui.logicblock.diag.repeater": "中继器目标 %s 位　实际 %s　值 %s",
   "gui.logicblock.diag.unknown": "该方块无总线信息：%s",

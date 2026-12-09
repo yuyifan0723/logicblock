@@ -170,11 +170,16 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
             if (found.size() >= MAX_SOURCES) {
                 break;
             }
-            if (level.getBlockEntity(worldPosition.relative(direction))
-                    instanceof ShiftRegisterBlockEntity register) {
+            BlockEntity neighbour = level.getBlockEntity(worldPosition.relative(direction));
+            if (neighbour instanceof ShiftRegisterBlockEntity register) {
                 found.add(ResourceSource.range(ResourceSource.KIND_REGISTER,
-                        registerIdentity(register.getBlockPos()), 0L, register.storageBytes().length,
+                        machineIdentity(register.getBlockPos()), 0L, register.storageBytes().length,
                         ResourceSource.ORDER_LITTLE));
+            } else if (neighbour instanceof TerminalBlockEntity terminal
+                    && terminal.uploadId() != null && terminal.uploadBytes() > 0L) {
+                // The other input source the design names: a file the operator chose to keep.
+                found.add(ResourceSource.upload(machineIdentity(terminal.getBlockPos()),
+                        terminal.uploadBytes()));
             }
         }
         available = List.copyOf(found);
@@ -216,27 +221,30 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
     /** Bytes behind a source, in the order the source declared. */
     @Nullable
     private byte[] readSourceBytes(Level level, ResourceSource source) {
-        ShiftRegisterBlockEntity register = source.kind() == ResourceSource.KIND_REGISTER
-                ? registerAt(level, source.deviceId())
-                : null;
-        return source.ordered(source.read(register));
+        ShiftRegisterBlockEntity register = null;
+        TerminalBlockEntity terminal = null;
+        if (source.kind() == ResourceSource.KIND_REGISTER) {
+            register = neighbourOfType(level, source.deviceId(), ShiftRegisterBlockEntity.class);
+        } else if (source.isUpload()) {
+            terminal = neighbourOfType(level, source.deviceId(), TerminalBlockEntity.class);
+        }
+        return source.ordered(source.read(register, terminal));
     }
 
-    /** The register answering {@code identity}, if one is still touching this block. */
+    /** The machine of this type answering {@code identity}, if one is still touching this block. */
     @Nullable
-    private ShiftRegisterBlockEntity registerAt(Level level, UUID identity) {
+    private <T extends BlockEntity> T neighbourOfType(Level level, UUID identity, Class<T> type) {
         for (Direction direction : Direction.values()) {
-            if (level.getBlockEntity(worldPosition.relative(direction))
-                    instanceof ShiftRegisterBlockEntity register
-                    && identity.equals(registerIdentity(register.getBlockPos()))) {
-                return register;
+            BlockEntity neighbour = level.getBlockEntity(worldPosition.relative(direction));
+            if (type.isInstance(neighbour) && identity.equals(machineIdentity(neighbour.getBlockPos()))) {
+                return type.cast(neighbour);
             }
         }
         return null;
     }
 
-    private static UUID registerIdentity(BlockPos pos) {
-        return UUID.nameUUIDFromBytes(("register:" + pos.asLong())
+    private static UUID machineIdentity(BlockPos pos) {
+        return UUID.nameUUIDFromBytes(("machine:" + pos.asLong())
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 

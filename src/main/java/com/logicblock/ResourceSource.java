@@ -22,6 +22,8 @@ public record ResourceSource(int kind, UUID deviceId, long start, long end, int 
     public static final int KIND_MEMORY = 0;
     public static final int KIND_REGISTER = 1;
     public static final int KIND_DISK_PAGE = 2;
+    /** The bytes a terminal is holding for whoever wants to show them. */
+    public static final int KIND_TERMINAL = 3;
 
     public static final int ORDER_LITTLE = 0;
     public static final int ORDER_BIG = 1;
@@ -34,6 +36,12 @@ public record ResourceSource(int kind, UUID deviceId, long start, long end, int 
         return new ResourceSource(kind, deviceId, from, to, -1, order);
     }
 
+    /** A terminal's retained upload, which exists only while the operator keeps it. */
+    public static ResourceSource upload(UUID id, long length) {
+        return new ResourceSource(KIND_TERMINAL, id, 0L,
+                Math.max(1L, Math.min(length, (long) MAX_RANGE)), -1, ORDER_LITTLE);
+    }
+
     /** A disk page, which is the only shape a disk is offered in. */
     public static ResourceSource diskPage(UUID imageId, int pageIndex) {
         return new ResourceSource(KIND_DISK_PAGE, imageId, 0L, DiskStore.PAGE_SIZE,
@@ -42,6 +50,10 @@ public record ResourceSource(int kind, UUID deviceId, long start, long end, int 
 
     public boolean isDisk() {
         return kind == KIND_DISK_PAGE;
+    }
+
+    public boolean isUpload() {
+        return kind == KIND_TERMINAL;
     }
 
     public boolean bigEndian() {
@@ -63,8 +75,17 @@ public record ResourceSource(int kind, UUID deviceId, long start, long end, int 
      */
     @Nullable
     public byte[] read(@Nullable ShiftRegisterBlockEntity register) {
+        return read(register, null);
+    }
+
+    @Nullable
+    public byte[] read(@Nullable ShiftRegisterBlockEntity register,
+            @Nullable TerminalBlockEntity terminal) {
         if (deviceId == null) {
             return null;
+        }
+        if (isUpload()) {
+            return terminal == null ? null : terminal.readUpload((int) start, length());
         }
         if (kind == KIND_REGISTER) {
             return register == null ? null : register.range(start, length());
@@ -110,7 +131,11 @@ public record ResourceSource(int kind, UUID deviceId, long start, long end, int 
         if (isDisk()) {
             return "disk page " + page + " " + shortId();
         }
-        String what = kind == KIND_REGISTER ? "register" : "memory";
+        String what = switch (kind) {
+            case KIND_REGISTER -> "register";
+            case KIND_TERMINAL -> "upload";
+            default -> "memory";
+        };
         return what + " " + shortId() + " " + start + ".." + end
                 + (bigEndian() ? " BE" : " LE");
     }

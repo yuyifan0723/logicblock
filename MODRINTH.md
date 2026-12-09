@@ -55,7 +55,8 @@ state disks and a wall of screens.
 - **键盘 / 鼠标**：右键进入输入、左 Shift 退出，按键按一张默认的键位-信号映射表发往输入控制器，
   绑定半径 10 格。
 - **终端**：从本机选一个文件上传到服务端（默认上限 16 MB，可指令调整，1 MB–1024 MB），支持流式与
-  非流式；上传结束或被中断后服务端临时文件即删除，要长期保存就用线缆写进磁盘。
+  非流式；默认上传结束或被中断后服务端临时文件即删除，要长期保存就用线缆写进磁盘。关掉“用完即删”这一
+  开关后，文件会留在终端里，紧挨着它摆放的输出管理器可以直接把它投到屏幕上。
 - **便携显微镜**：戴在头盔槽（或手持）后，屏幕左下角出现被准星所指机器的实时读数与排错提示。
 
 ### 存储与状态
@@ -146,7 +147,8 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
 ### 显微镜与排错
 
 准星所指的机器会给出读数：电路的名称 / UUID / 节点与连线数 / 每面颜色与实时值；线缆的位宽、是否有损、
-驱动端实际说了多少位、离驱动第几格；寄存器的 DMA 队列与时钟分频；磁盘架的坏页数；终端的上传进度。
+驱动端实际说了多少位、离驱动第几格；寄存器的 DMA 队列与时钟分频；磁盘架的坏页数；终端的上传进度，
+以及它为显示设备留着的那个文件。
 告警才是戴它的理由：位数超出线缆会被报「截断」，有损线路吃掉整条通道会被报「已断」，寄存器 DMA 没排空、
 盘上有坏页也都会提示。这些数字来自求解器同一次遍历，不是另开一轮搜索。
 
@@ -275,7 +277,8 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   key-to-signal table onto the input controller within 10 blocks.
 - **Terminal**: uploads a file from your own machine to the server (16 MB by default, 1 MB to 1024 MB by
   command), streaming or all at once. The server copy is deleted when the stream ends or is cancelled,
-  so anything worth keeping goes to a disk over the bus.
+  so anything worth keeping goes to a disk over the bus. Turning delete after use off leaves the file in
+  the terminal instead, where an output controller standing next to it can put it on a wall.
 - **Portable microscope**: worn in the helmet slot (or simply held) it draws a live readout of whatever
   the crosshair is on, together with the warnings that make debugging bearable.
 
@@ -309,6 +312,8 @@ pixels writes them into shared storage, and each screen reads its own slice on i
   right choice.
 - A disk is **never a loading point**: from a rack you select a **page**, which keeps a slow, worn, block
   oriented device out of the per-frame path.
+- A terminal asked to **keep** its upload is the third source: the retained file reads back in either upload
+  mode and stops being advertised the moment the terminal lets go of it.
 - The content type is detected: data written by our own terminal or compute cluster carries a 20-byte
   header (width, height, frame count, frame stride, colour flag), so video plays without typing a
   resolution, and untagged bytes fall back to two one-line heuristics for text versus picture, where
@@ -397,7 +402,8 @@ a disk through a terminal (*Bytes From Outside*).
 The microscope reports, for whatever the crosshair is on: a design's name, UUID, node and wire counts
 and the colour and live value of every painted face; a cable's width, whether it is lossy, how wide its
 driver really speaks and how many hops in it sits; a register's DMA depth and clock divider; a rack's bad
-page count; a terminal's upload progress. The warnings are the reason to wear it: a signal wider than the
+page count; a terminal's upload progress and the file it is holding for a display. The warnings are the
+reason to wear it: a signal wider than the
 cable is reported as clipped, a lossy run that has eaten a lane is reported dead, and a register whose
 DMA never drained or a disk with bad pages says so. Those numbers come from the same walk that resolves
 the network, so reading them costs nothing extra.

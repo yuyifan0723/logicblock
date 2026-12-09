@@ -3,6 +3,7 @@ package com.logicblock;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -39,6 +40,15 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
     private int slot;
     @Nullable
     private String session;
+    /**
+     * The upload left behind for other machines when the operator turns deletion off. The design says the
+     * file exists during the transfer and while another device is using it, and the display side is exactly
+     * that other device, so the bytes have to outlive the session rather than vanish with it.
+     */
+    private java.util.UUID uploadId;
+    private String uploadName = "";
+    private long uploadBytes;
+    private String uploadFile = "";
     private boolean streaming = true;
     private boolean deleteAfter = true;
     private long declared;
@@ -308,7 +318,11 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
             SolidStateDiskItem.notifyDiskState(level, null, disk);
             received = written;
             declared = written;
-            closeSession(existing);
+            if (deleteAfter) {
+                closeSession(existing);
+            } else {
+                retainUpload(existing);
+            }
             publish();
             return null;
         } catch (IOException e) {
@@ -334,6 +348,21 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
         publish();
     }
 
+    /** Drop the retained upload, including the file itself if one was kept. */
+    public void clearUpload() {
+        if (!uploadFile.isEmpty()) {
+            try {
+                Files.deleteIfExists(stagingDirectory().resolve(uploadFile));
+            } catch (IOException e) {
+                LogicBlockMod.LOGGER.warn("Terminal at {} left {} behind", worldPosition, uploadFile, e);
+            }
+        }
+        uploadId = null;
+        uploadName = "";
+        uploadBytes = 0L;
+        uploadFile = "";
+    }
+
     private void closeSession(Session closing) {
         SESSIONS.remove(closing.id);
         try {
@@ -347,7 +376,76 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
     }
 
     /** Sessions are per block, so a terminal that leaves the world must give its clusters back. */
+    /** Keep the staging file addressable instead of deleting it, and remember what it holds. */
+    private void retainUpload(Session kept) throws IOException {
+        SESSIONS.remove(kept.id);
+        if (kept.disk != null && (!Files.exists(kept.staging) || Files.size(kept.staging) <= 0L)) {
+            // Stream mode writes straight into the disk and leaves no local copy behind, so read the
+            // committed bytes back out. A retained upload has to work in either mode.
+            byte[] contents = kept.disk.readFile(kept.name);
+            if (contents != null) {
+                Files.createDirectories(stagingDirectory());
+                Files.write(kept.staging, contents);
+            }
+        }
+        uploadId = java.util.UUID.nameUUIDFromBytes(
+                ("upload:" + worldPosition.asLong() + ":" + kept.name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        uploadName = kept.name;
+        uploadBytes = Files.exists(kept.staging) ? Files.size(kept.staging) : 0L;
+        uploadFile = kept.staging.getFileName().toString();
+        session = null;
+        setChanged();
+    }
+
+    public java.util.UUID uploadId() {
+        return uploadId;
+    }
+
+    public String uploadName() {
+        return uploadName;
+    }
+
+    public long uploadBytes() {
+        return uploadBytes;
+    }
+
+    /** What the microscope shows for a file this terminal is still holding for another device. */
+    public String retainedLabel() {
+        return uploadId == null || uploadBytes <= 0L ? "-" : uploadName + " " + uploadBytes + " B";
+    }
+
+    /**
+     * The retained bytes, read from the offset the caller asked for. Returns null when nothing was kept, so
+     * a display falls back to a blank frame instead of throwing on every refresh.
+     */
+    public byte[] readUpload(int offset, int length) {
+        if (uploadFile.isEmpty() || uploadBytes <= 0L) {
+            return null;
+        }
+        Path file = stagingDirectory().resolve(uploadFile);
+        if (!Files.exists(file)) {
+            return null;
+        }
+        byte[] out = new byte[Math.max(0, Math.min(length, (int) Math.min(Integer.MAX_VALUE, uploadBytes)))];
+        try (FileChannel channel = FileChannel.open(file, java.nio.file.StandardOpenOption.READ)) {
+            int read = 0;
+            while (read < out.length) {
+                int count = channel.read(java.nio.ByteBuffer.wrap(out, read, out.length - read),
+                        (long) Math.max(0, offset) + read);
+                if (count <= 0) {
+                    break;
+                }
+                read += count;
+            }
+        } catch (IOException e) {
+            LogicBlockMod.LOGGER.warn("Terminal at {} could not read back its upload", worldPosition, e);
+            return null;
+        }
+        return out;
+    }
+
     public void releaseSession() {
+        clearUpload();
         if (session != null) {
             Session existing = SESSIONS.get(session);
             if (existing != null) {
@@ -393,6 +491,12 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
         tag.putString("Session", session == null ? "" : session);
         tag.putBoolean("Streaming", streaming);
         tag.putBoolean("DeleteAfter", deleteAfter);
+        tag.putString("UploadName", uploadName);
+        tag.putString("UploadFile", uploadFile);
+        tag.putLong("UploadBytes", uploadBytes);
+        if (uploadId != null) {
+            tag.putUUID("UploadId", uploadId);
+        }
         tag.putLong("Declared", declared);
         tag.putLong("Received", received);
         tag.putInt("Failures", failures);
@@ -407,6 +511,10 @@ public class TerminalBlockEntity extends ControllerBlockEntity {
         session = !stored.isEmpty() && SESSIONS.containsKey(stored) ? stored : null;
         streaming = !tag.contains("Streaming") || tag.getBoolean("Streaming");
         deleteAfter = !tag.contains("DeleteAfter") || tag.getBoolean("DeleteAfter");
+        uploadName = tag.getString("UploadName");
+        uploadFile = tag.getString("UploadFile");
+        uploadBytes = tag.getLong("UploadBytes");
+        uploadId = tag.hasUUID("UploadId") ? tag.getUUID("UploadId") : null;
         declared = tag.getLong("Declared");
         received = tag.getLong("Received");
         failures = tag.getInt("Failures");

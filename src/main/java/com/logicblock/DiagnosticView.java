@@ -146,6 +146,11 @@ public final class DiagnosticView {
             lines.add(Component.translatable("gui.logicblock.diag.screen",
                     ScreenBlockEntity.SIDE, screen.framesPainted(),
                     screen.inputFace().getName(), screen.displayFace().getName()));
+        } else if (entity instanceof TerminalBlockEntity terminal) {
+            // Ahead of the controller branch: a terminal extends it and would otherwise never be described.
+            lines.add(Component.translatable("gui.logicblock.diag.terminal",
+                    terminal.receivedBytes(), terminal.declaredBytes(), terminal.streamingLabel(),
+                    terminal.targetDescription(), terminal.failureCount(), terminal.retainedLabel()));
         } else if (entity instanceof ControllerBlockEntity controller) {
             lines.add(Component.translatable("gui.logicblock.diag.controller",
                     format(controller.bound()), String.format("%.1f", Math.sqrt(controller.boundDistance()))));
@@ -167,7 +172,7 @@ public final class DiagnosticView {
         } else if (entity instanceof TerminalBlockEntity terminal) {
             lines.add(Component.translatable("gui.logicblock.diag.terminal",
                     terminal.receivedBytes(), terminal.declaredBytes(), terminal.streamingLabel(),
-                    terminal.targetDescription(), terminal.failureCount()));
+                    terminal.targetDescription(), terminal.failureCount(), terminal.retainedLabel()));
         } else if (entity instanceof CableBoxBlockEntity box) {
             StringBuilder roles = new StringBuilder();
             for (Direction face : Direction.values()) {

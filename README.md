@@ -31,8 +31,9 @@ A programmable redstone circuit system.
 - **Output and Input Controllers** – carry the bus across ten blocks. The output side picks which region
   of shared storage a wall displays, the input side decides where incoming words are written.
 - **Keyboard and Mouse** – block side input devices that map keys to bus words for an input controller.
-- **Terminal** – uploads a file from the player's machine to the server, streaming or buffered, and deletes
-  the server copy once the transfer ends.
+- **Terminal** – uploads a file from the player's machine to the server, streaming or buffered. It deletes
+  the server copy once the transfer ends unless the operator asks it to keep one, in which case a display
+  next to it can show the file.
 - **Portable Microscope** – worn or held, it shows what a machine is doing and why a bus is not working.
 - **Flash Cell / Storage Unit / Solid State Disk / Disk Rack** – the ROM chain. Cell grade sets the
   erase budget (MLC 32000, SLC 16000, TLC 8000, QLC 4000 writes) and a disk inherits the grade of
@@ -56,7 +57,8 @@ A programmable redstone circuit system.
   of buffer and the drive fills while you watch; buffered keeps the transfer in a staging file under
   `config/logicblock/terminal` and only writes the image when the upload completes, so a half sent
   file never appears on the disk. Cancelling, closing the panel or unloading the block gives the
-  clusters back. The staging file is deleted when the session ends, the size is capped by
+  clusters back. The staging file is deleted when the session ends unless delete after use is off, which
+  leaves it readable by an output manager standing next to the terminal; the size is capped by
   `/logicblock storage terminalUpload`, and names are trimmed to what a directory entry can hold.
 - **Input Keyboard** – right click captures the keyboard; every key becomes an eight bit code on the
   bus, held until it changes. Left shift lets go, and closing the panel releases it as well.
@@ -67,7 +69,7 @@ Worn in the helmet slot (or simply held, so it works with trinket slots without 
 the microscope draws a readout of whatever the crosshair is on: a circuit's design name, its UUID,
 node and wire counts and the colour and live value of every painted face; a cable's width, whether
 it is lossy and how many levels the run has already lost; a register's queue depth and clock
-divider; a rack's bad page count; a terminal's upload progress.
+divider; a rack's bad page count; a terminal's upload progress and the file it is holding for a display.
 
 The warnings are the reason to wear it. A narrower signal on a wider cable is fine and never
 warns; a signal wider than the cable is reported as clipped; and a lossy run is reported dead once
@@ -266,16 +268,23 @@ mattering once the picture lives in storage.
 ### What a display may read
 
 Opening an output controller's panel walks its wide bus and lists what is there. The list is the
-contract: `ResourceSource` is either an address range of a live store, or one page of a disk, and those
-are the only two shapes a display can bind. A range carries the device identifier and a byte order
-because that is a property of whoever wrote the data, and a panel reading little endian bytes that a
-cluster packed big endian produces something that looks almost right.
+contract: `ResourceSource` is an address range of a live store, one page of a disk, or the file a
+terminal is still holding, and those are the only shapes a display can bind. A range carries the device
+identifier and a byte order because that is a property of whoever wrote the data, and a panel reading
+little endian bytes that a cluster packed big endian produces something that looks almost right.
 
 A disk is never a loading point. The rack copies the page it is showing into the register or bank on
 its ship face, either once or on a paced pump that steps through the clip and wraps at the end, and the
 wall reads that live store afterwards. This is the same arrangement a real machine uses: disk to memory
 to video memory to panel. A drive that is read once a frame would be slow, would wear out, and would
 be asked to behave like RAM, which it is not.
+
+The third source is the one the design names as the other input: a terminal with delete after use turned
+off keeps what it received, and an output manager standing next to it can show it. Stream mode hands the
+bytes to the image as they arrive and holds nothing locally, so retaining one reads the file back off the
+disk; buffered mode already has the staging file. Either way the wall is reading a file the operator chose
+to leave in place, not reaching into a drive on every frame, and the microscope line for that terminal names
+the kept file until it is let go.
 
 `MediaFormat` decides what the bound region is. Our own streams say so in a twenty byte header, which
 also carries the wall size, the frame count and the frame stride, so video plays back without anybody

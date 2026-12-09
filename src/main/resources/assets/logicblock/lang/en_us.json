@@ -276,7 +276,7 @@
   "gui.logicblock.diag.screen": "screen %sx%s  frames %s  in %s  out %s",
   "gui.logicblock.diag.controller": "bound %s  (%s blocks)",
   "gui.logicblock.diag.keyboard": "key %s  sent %s  out %s",
-  "gui.logicblock.diag.terminal": "upload %s/%s bytes  %s  target %s  refusals %s",
+  "gui.logicblock.diag.terminal": "upload %s/%s bytes  %s  target %s  refusals %s  kept %s",
   "gui.logicblock.diag.box": "box roles %s  bus %s bit",
   "gui.logicblock.diag.repeater": "repeater target %s bit  active %s  value %s",
   "gui.logicblock.diag.unknown": "no bus data: %s",
