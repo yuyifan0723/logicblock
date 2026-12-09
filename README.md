@@ -23,6 +23,17 @@ A programmable redstone circuit system.
   healing potion. The bottle is not consumed.
 - **Ceramic Capacitor / Memory Die / Memory Stick / Memory Bank** – the RAM chain. A bank holds
   up to four sticks, two by default.
+- **Shift Register** – the processor side of the bus: 64 bits of commands in, 64 bits of results back,
+  thirty two slots of cache, immediate reads, writes and shifts, and a background DMA that trades a
+  thirty two bit word with the bank every four ticks.
+- **Screen** – 16 by 16 pixels per panel, tiled into a wall by an output controller, drawing from preset
+  decoders rather than a player written renderer.
+- **Output and Input Controllers** – carry the bus across ten blocks. The output side picks which region
+  of shared storage a wall displays, the input side decides where incoming words are written.
+- **Keyboard and Mouse** – block side input devices that map keys to bus words for an input controller.
+- **Terminal** – uploads a file from the player's machine to the server, streaming or buffered, and deletes
+  the server copy once the transfer ends.
+- **Portable Microscope** – worn or held, it shows what a machine is doing and why a bus is not working.
 - **Flash Cell / Storage Unit / Solid State Disk / Disk Rack** – the ROM chain. Cell grade sets the
   erase budget (MLC 32000, SLC 16000, TLC 8000, QLC 4000 writes) and a disk inherits the grade of
   the weakest unit inside it. A rack holds eight disks, pages a 256 byte window of the image, and
@@ -269,7 +280,10 @@ blank. The ratio is taken over the bytes that are actually written, because a te
 line into a page that is otherwise empty and that is still text. The
 detected kind is shown in the picker next to what is actually being drawn, because a guess can be wrong
 and the operator gets the last word: the type button cycles auto, text, picture, video, and a video
-stream's frame index only advances when the region declared more than one frame. Text also has a byte
+stream's frame index only advances when the region declared more than one frame. A second button says how a
+picture is packed, because two bytes a pixel and one byte a pixel are indistinguishable until somebody
+states it: without that switch a cluster writing RGB565 could never be shown, only misread as twice the
+width of indexed data. Text also has a byte
 mode switch, UTF-8 or one byte per cell, which is what a page of CP437 from a compute cluster needs.
 
 ## Programmed input and output semantics

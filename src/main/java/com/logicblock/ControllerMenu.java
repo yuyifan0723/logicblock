@@ -23,6 +23,7 @@ public class ControllerMenu extends AbstractContainerMenu {
     public static final int CYCLE_MEDIA = 13;
     public static final int TOGGLE_ENCODING = 14;
     public static final int CYCLE_CAPTURE = 15;
+    public static final int CYCLE_PIXEL_FORMAT = 17;
 
     private final BlockPos pos;
     private final Role role;
@@ -86,6 +87,10 @@ public class ControllerMenu extends AbstractContainerMenu {
             }
             if (id == TOGGLE_ENCODING) {
                 output.toggleTextEncoding();
+                return true;
+            }
+            if (id == CYCLE_PIXEL_FORMAT) {
+                output.cyclePixelFormat();
                 return true;
             }
             return false;

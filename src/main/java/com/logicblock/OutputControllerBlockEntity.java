@@ -54,6 +54,8 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
     /** The operator's say so over the guess, plus how text bytes become characters. */
     @Nullable
     private MediaFormat.Kind kindOverride;
+    @Nullable
+    private Framebuffer.Format pixelOverride;
     private boolean textUtf8 = true;
     private long frameIndex;
     private long scanCount;
@@ -305,7 +307,35 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
 
     /** What the wall is actually being drawn as, which is the override if there is one. */
     public MediaFormat.Parsed effectiveMedia() {
-        return media.asKind(kindOverride);
+        MediaFormat.Parsed chosen = media.asKind(kindOverride);
+        if (pixelOverride == null || chosen.kind() == MediaFormat.Kind.TEXT) {
+            return chosen;
+        }
+        return new MediaFormat.Parsed(chosen.kind(), chosen.tilesWide(), chosen.tilesHigh(),
+                chosen.frames(), chosen.frameStride(), chosen.tagged(), pixelOverride);
+    }
+
+    /**
+     * Step how a picture is read: detected, then true colour, then indexed. An untagged RGB565 frame is
+     * indistinguishable from indexed data by looking at it, so without this switch a cluster that packed
+     * two bytes per pixel could never be shown, and the design asks the manager to choose the format.
+     */
+    public Framebuffer.Format cyclePixelFormat() {
+        if (pixelOverride == null) {
+            pixelOverride = Framebuffer.Format.RGB565;
+        } else if (pixelOverride == Framebuffer.Format.RGB565) {
+            pixelOverride = Framebuffer.Format.INDEX4;
+        } else {
+            pixelOverride = null;
+        }
+        refreshCountdown = 0;
+        setChanged();
+        return pixelOverride;
+    }
+
+    @Nullable
+    public Framebuffer.Format pixelFormat() {
+        return pixelOverride;
     }
 
     public MediaFormat.Kind shownKind() {
@@ -475,6 +505,7 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         tag.putLong("FramesPushed", framesPushed);
         tag.putString("Source", boundSource == null ? "" : boundSource.describe());
         tag.putString("MediaKind", kindOverride == null ? "" : kindOverride.name());
+        tag.putString("PixelKind", pixelOverride == null ? "" : pixelOverride.name());
         tag.putBoolean("TextUtf8", textUtf8);
         tag.putLong("FrameIndex", frameIndex);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
@@ -510,6 +541,12 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         String source = tag.getString("Source");
         boundSource = source.isEmpty() ? null : ResourceSource.parse(source);
         mediaStale = boundSource != null;
+        String pixels = tag.getString("PixelKind");
+        pixelOverride = switch (pixels) {
+            case "RGB565" -> Framebuffer.Format.RGB565;
+            case "INDEX4" -> Framebuffer.Format.INDEX4;
+            default -> null;
+        };
         String kind = tag.getString("MediaKind");
         kindOverride = switch (kind) {
             case "TEXT" -> MediaFormat.Kind.TEXT;

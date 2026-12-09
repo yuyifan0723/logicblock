@@ -443,6 +443,68 @@ public class ResourceGameTests {
         helper.succeed();
     }
 
+    /**
+     * Two bytes a pixel and one byte a pixel look identical until somebody says which they are, so the
+     * manager needs the format switch the design asks for: the same bytes must be readable both ways.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void thePictureFormatSwitchChangesTheReading(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.OUTPUT_CONTROLLER.get());
+        OutputControllerBlockEntity controller = helper.getBlockEntity(HERE);
+        BlockPos panelPos = HERE.north(2);
+        helper.setBlock(panelPos, LogicBlockMod.SCREEN.get());
+        ScreenBlockEntity panel = helper.getBlockEntity(panelPos);
+
+        UUID bank = UUID.randomUUID();
+        try (MemoryStore store = MemoryStore.open(bank, 4096)) {
+            for (int index = 0; index < 256; index++) {
+                // Little endian RGB565 for pure red is 1F 00, which as nibbles is index fifteen.
+                store.writeByte(index, index % 2 == 0 ? 0x1F : 0x00);
+            }
+            store.flush();
+            ResourceSource source = ResourceSource.range(ResourceSource.KIND_MEMORY, bank, 0L, 256L,
+                    ResourceSource.ORDER_LITTLE);
+            helper.assertTrue(controller.bindSource(source), "the region binds");
+            helper.assertTrue(controller.mediaKind() == MediaFormat.Kind.IMAGE,
+                    "dense pairs read as a picture, got " + controller.mediaKind());
+            helper.assertTrue(controller.attachScreens() >= 1, "the panel is attached");
+            controller.pushFrames(helper.getLevel());
+            int indexed = panel.pixel(0);
+            helper.assertTrue(indexed == 15, "read as indexed nibbles that is fifteen, got " + indexed);
+
+            helper.assertTrue(controller.cyclePixelFormat() == Framebuffer.Format.RGB565,
+                    "the first press asks for true colour");
+            controller.pushFrames(helper.getLevel());
+            // 1F 00 is blue in little endian RGB565, and quantise works on expanded RGB888, so the
+            // expectation has to go through the same unpacking the panel does.
+            int red = Framebuffer.quantise(Framebuffer.toRgb565((byte) 0x1F, (byte) 0x00));
+            helper.assertTrue(panel.pixel(0) == red,
+                    "the same bytes as red give " + panel.pixel(0) + ", expected " + red);
+            helper.assertTrue(panel.pixel(0) != indexed,
+                    "and that is a genuinely different reading, not the same answer twice");
+            helper.assertTrue(controller.cyclePixelFormat() == Framebuffer.Format.INDEX4,
+                    "then indexed");
+            helper.assertTrue(controller.cyclePixelFormat() == null, "then back to whatever was detected");
+
+            net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+            controller.saveAdditional(tag, helper.getLevel().registryAccess());
+            OutputControllerBlockEntity reloaded = new OutputControllerBlockEntity(
+                    helper.absolutePos(HERE), LogicBlockMod.OUTPUT_CONTROLLER.get().defaultBlockState());
+            reloaded.loadAdditional(tag, helper.getLevel().registryAccess());
+            helper.assertTrue(reloaded.pixelFormat() == null, "auto needs no save");
+            controller.cyclePixelFormat();
+            controller.saveAdditional(tag, helper.getLevel().registryAccess());
+            reloaded.loadAdditional(tag, helper.getLevel().registryAccess());
+            helper.assertTrue(reloaded.pixelFormat() == Framebuffer.Format.RGB565,
+                    "an explicit format survives, got " + reloaded.pixelFormat());
+        } catch (IOException e) {
+            helper.fail("io problem: " + e);
+        } finally {
+            MemoryStore.delete(bank);
+        }
+        helper.succeed();
+    }
+
     /** The output manager is supposed to decide the type and the encoding, not only guess them. */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
     public static void theOperatorCanOverruleWhatTheBytesAre(GameTestHelper helper) {

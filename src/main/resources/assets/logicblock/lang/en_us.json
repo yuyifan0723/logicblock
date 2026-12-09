@@ -356,5 +356,6 @@
   "gui.logicblock.controller_capture": "capture: %s",
   "gui.logicblock.diag.severity.ok": "signal healthy",
   "gui.logicblock.diag.severity.warn": "signal fading",
-  "gui.logicblock.diag.severity.fatal": "signal lost or clipped"
+  "gui.logicblock.diag.severity.fatal": "signal lost or clipped",
+  "gui.logicblock.picker_pixels": "picture: %s"
 }

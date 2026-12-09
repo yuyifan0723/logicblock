@@ -131,6 +131,10 @@ public class ResourcePickerScreen extends Screen {
                 Component.translatable("gui.logicblock.picker_encoding", owner != null
                         && owner.textUtf8() ? "UTF-8" : "1 byte").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.TOGGLE_ENCODING));
+        EditorUi.button(graphics, font, hits, hexX + 169, typeY, 78, 14,
+                Component.translatable("gui.logicblock.picker_pixels", owner == null || owner.pixelFormat() == null
+                        ? "auto" : owner.pixelFormat().name()).getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_PIXEL_FORMAT));
 
         int rowY = y + HEIGHT - 38;
         int cx = x + 8;
