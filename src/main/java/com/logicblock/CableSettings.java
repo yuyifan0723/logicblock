@@ -1,9 +1,14 @@
 package com.logicblock;
 
-/** Tunables that the {@code /logicblock} command family exposes to operators. */
+/**
+ * Tunables that the {@code /logicblock} command family exposes to operators.
+ *
+ * Volatile because the microscope HUD reads the attenuation knob on the render thread while a command
+ * writes it on the server thread.
+ */
 public final class CableSettings {
     /** Lossy cables lose one unit of value every this-many blocks. */
-    private static int blocksPerLossPoint = 2;
+    private static volatile int blocksPerLossPoint = 2;
 
     private CableSettings() {
     }

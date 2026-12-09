@@ -1,13 +1,18 @@
 package com.logicblock;
 
-/** Operator-tunable storage sizes. Defaults follow the design document. */
+/**
+ * Operator-tunable storage sizes. Defaults follow the design document.
+ *
+ * Volatile because a command writes these on the server thread while the screen and the microscope HUD
+ * read them on the render thread, and an ordinary field carries no promise that the new value arrives.
+ */
 public final class StorageSettings {
-    private static int registerCapacityBits = 2048;
-    private static int stickSizeKb = 16;
-    private static int diskSizeMb = 4;
-    private static int maxHeapMemoryMb = 64;
-    private static int maxVirtualMemoryMb = 256;
-    private static int terminalUploadMb = 16;
+    private static volatile int registerCapacityBits = 2048;
+    private static volatile int stickSizeKb = 16;
+    private static volatile int diskSizeMb = 4;
+    private static volatile int maxHeapMemoryMb = 64;
+    private static volatile int maxVirtualMemoryMb = 256;
+    private static volatile int terminalUploadMb = 16;
 
     private StorageSettings() {
     }

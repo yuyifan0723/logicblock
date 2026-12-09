@@ -304,4 +304,44 @@ public class PresetGameTests {
         helper.assertTrue(checked >= 24, "a real number of ports compared, got " + checked);
         helper.succeed();
     }
+
+    /**
+     * The editor previews on the render thread while placed chips settle on the server thread, and both
+     * reach the same static compile cache. This keeps the two honest with each other: every round must
+     * agree with the general evaluator. It is a smoke test rather than a proof of the locking it now runs
+     * against, since an unsynchronised weak map is not guaranteed to misbehave inside a single run.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void theCompileCacheSurvivesTwoThreads(GameTestHelper helper) throws InterruptedException {
+        java.util.List<Throwable> broken = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.concurrent.atomic.AtomicInteger answered = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable body = () -> {
+            for (int round = 0; round < 150; round++) {
+                try {
+                    CircuitDef circuit = CircuitPresets.create("Half Adder");
+                    Map<Integer, int[]> inputs = setInputs(circuit, round & 3);
+                    String fast = table(CircuitSimulator.collectOutputs(circuit,
+                            CircuitSimulator.evaluate(circuit, inputs)));
+                    String slow = table(CircuitSimulator.collectOutputs(circuit,
+                            CircuitSimulator.evaluateSlow(circuit, inputs)));
+                    if (!fast.equals(slow)) {
+                        broken.add(new IllegalStateException("fast " + fast + " but slow " + slow));
+                    }
+                    answered.incrementAndGet();
+                } catch (Throwable thrown) {
+                    broken.add(thrown);
+                }
+            }
+        };
+        Thread preview = new Thread(body, "logicblock-preview");
+        Thread world = new Thread(body, "logicblock-world");
+        preview.start();
+        world.start();
+        preview.join(20000L);
+        world.join(20000L);
+        helper.assertTrue(!preview.isAlive() && !world.isAlive(), "both threads must finish");
+        helper.assertTrue(broken.isEmpty(), "concurrent evaluation must stay correct, got " + broken);
+        helper.assertTrue(answered.get() == 300, "every round must answer, got " + answered.get());
+        helper.succeed();
+    }
 }

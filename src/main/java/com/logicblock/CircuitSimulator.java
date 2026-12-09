@@ -52,21 +52,26 @@ public final class CircuitSimulator {
      * The bitset path is only taken when the graph has not changed since it was compiled. Editing
      * a circuit produces a new object from JSON, but the editor mutates in place, so a structural
      * stamp is kept alongside the compiled plan.
+     *
+     * A weak map is not thread safe and this is reached from two of them: the render thread previews the
+     * design being edited while the server thread settles the chips placed in the world.
      */
     private static BitsetCircuit compiled(CircuitDef circuit) {
         int stamp = circuit.structureStamp();
-        BitsetCircuit cached = COMPILED.get(circuit);
-        if (cached != null && cached.stamp() == stamp) {
-            return cached;
+        synchronized (COMPILED) {
+            BitsetCircuit cached = COMPILED.get(circuit);
+            if (cached != null && cached.stamp() == stamp) {
+                return cached;
+            }
+            BitsetCircuit compiled = BitsetCircuit.compile(circuit);
+            if (compiled == null) {
+                COMPILED.remove(circuit);
+                return null;
+            }
+            compiled.setStamp(stamp);
+            COMPILED.put(circuit, compiled);
+            return compiled;
         }
-        BitsetCircuit compiled = BitsetCircuit.compile(circuit);
-        if (compiled == null) {
-            COMPILED.remove(circuit);
-            return null;
-        }
-        compiled.setStamp(stamp);
-        COMPILED.put(circuit, compiled);
-        return compiled;
     }
 
     /** Input nodes report their own levels, which the general path also returns. */
