@@ -136,9 +136,19 @@ command.
 
 The cache is 32 slots of 64 bits, which is the whole 256 bytes a five bit slot field can name.
 READ, WRITE and SHIFT touch it at full speed. LOAD and STORE only mark a slot: the background DMA
-puts one 32-bit transaction on the memory bus every four ticks, keeps up to four reads in flight
-and writes dirty slots back on its own, so a 64-bit slot moves in two transactions while the
-front end keeps running. A read miss answers BUSY and the processor retries.
+puts one 32-bit transaction on the memory bus every four ticks and writes dirty slots back on its own,
+so a 64-bit slot moves in two transactions while the front end keeps running. A read miss answers BUSY
+and the processor retries.
+
+The two transactions of one slot are serialised, not interleaved, and that is a correction to the design's
+eight tick estimate rather than a simplification. The bank runs on its own clock - one cycle per three
+ticks at five hertz - and needs a cycle to accept a read plus its own latency before the word appears, so
+an answer can arrive a beat or two after the request that caused it. With both halves of a slot in flight
+the register then claimed the high word for the low half and quietly swapped them, which is exactly the
+sort of fault that synthetic answers cannot see. It now keeps one transaction outstanding, holds the line
+at NOP while it waits, and takes the answer only after the bank has had room to publish. The proof is a
+test that puts a real bank beside a real register and lets the world tick: store must land in the bank's
+file and load must come back out of it.
 
 ### Memory bank bus
 
