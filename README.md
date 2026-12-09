@@ -395,6 +395,13 @@ out must leave its epoch and value untouched, while the same call in loaded grou
 carry the neighbouring chip's value. Without the second half the first would pass even if the guard always
 refused to work.
 
+Breaking a machine gives something back. A chip returns as a circuit item carrying the same design,
+identity and all, and a cable returns as its own width; a rack hands over the drives it was holding.
+Those items are produced by the block entity rather than a loot table, because what comes out depends
+on what was configured inside, so the drop happens in `onRemove` - which every way of removing a block
+passes through, unlike the hand break hooks, and unlike them it also covers an explosion or a command.
+Piston moves are excluded so pushing a machine about does not spawn a spare.
+
 ## Asset gates
 
 Two gates keep the shipped resources honest, in addition to the behaviour tests. Every registered block and
