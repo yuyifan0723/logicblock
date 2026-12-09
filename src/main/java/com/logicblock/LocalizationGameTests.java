@@ -93,6 +93,42 @@ public class LocalizationGameTests {
     }
 
     /**
+     * The mod list text is the one description a player reads before loading a world, and it had drifted
+     * back to the original template: it still promised a latch, which the design deliberately removed, and
+     * named none of the cable, clock, storage or display machines. This fails rather than passing quietly
+     * when the file cannot be read, so the gate cannot go vacuous.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theShippedMetadataDescribesWhatShips(GameTestHelper helper) {
+        String toml;
+        try (var stream = LocalizationGameTests.class.getResourceAsStream("/META-INF/neoforge.mods.toml")) {
+            helper.assertTrue(stream != null, "the expanded mod metadata must be on the class path");
+            if (stream == null) {
+                return;
+            }
+            toml = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            helper.fail("could not read the mod metadata: " + e);
+            return;
+        }
+        helper.assertTrue(toml.contains("modId=\"" + LogicBlockMod.MODID + "\""), "the id must be ours");
+        helper.assertTrue(toml.contains("license=\"MIT\""), "and the licence the project chose");
+        helper.assertTrue(toml.contains("authors=") && toml.contains("displayURL="),
+                "the mod list should say who made it and where it lives");
+        helper.assertTrue(!toml.contains("change.me") && !toml.toLowerCase(java.util.Locale.ROOT)
+                        .contains("examplemod"),
+                "template placeholders must not survive into a release");
+        for (String system : new String[] {"cable box", "oscillator", "memory bank", "disk rack",
+                "screen", "terminal", "microscope"}) {
+            helper.assertTrue(toml.toLowerCase(java.util.Locale.ROOT).contains(system),
+                    "the description has to mention the " + system);
+        }
+        helper.assertTrue(!toml.toLowerCase(java.util.Locale.ROOT).contains("latch"),
+                "and must not promise a latch, which the design removed from chips");
+        helper.succeed();
+    }
+
+    /**
      * Read a language file off the class path. The server resource manager only assembles data packs, so
      * asking it for an asset quietly returns nothing and this gate would pass on an empty set.
      */
