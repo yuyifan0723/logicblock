@@ -405,13 +405,15 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
     /** Attach the panels this controller should drive, nearest first, and no more than the wall holds. */
     public int attachScreens() {
         screens.clear();
-        bindNearest(target -> targetDistance(target) && isScreen(target));
+        bindNearest(target -> withinRadius(target) && isScreen(target));
         List<BlockPos> candidates = new ArrayList<>();
         for (int dx = -(int) RANGE; dx <= (int) RANGE; dx++) {
             for (int dy = -(int) RANGE; dy <= (int) RANGE; dy++) {
                 for (int dz = -(int) RANGE; dz <= (int) RANGE; dz++) {
                     BlockPos probe = worldPosition.offset(dx, dy, dz);
-                    if (isScreen(probe)) {
+                    // The binding radius is Euclidean, as the design says. A cube of ten would reach
+                    // seventeen blocks along a diagonal and claim a wall that belongs to another controller.
+                    if (withinRadius(probe) && isScreen(probe)) {
                         candidates.add(probe);
                     }
                 }
@@ -441,7 +443,8 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         return level != null && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ScreenBlockEntity;
     }
 
-    private boolean targetDistance(BlockPos pos) {
+    /** Ten blocks, measured the way the design says: straight line, not a box. */
+    public boolean withinRadius(BlockPos pos) {
         return worldPosition.distSqr(pos) <= RANGE * RANGE;
     }
 

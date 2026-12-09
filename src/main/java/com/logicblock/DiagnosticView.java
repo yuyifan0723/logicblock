@@ -154,6 +154,11 @@ public final class DiagnosticView {
         } else if (entity instanceof ControllerBlockEntity controller) {
             lines.add(Component.translatable("gui.logicblock.diag.controller",
                     format(controller.bound()), String.format("%.1f", Math.sqrt(controller.boundDistance()))));
+            if (controller instanceof InputControllerBlockEntity input) {
+                lines.add(Component.translatable("gui.logicblock.diag.input_controller",
+                        input.sourceLabel(controller.getLevel()), input.wordsDelivered(),
+                        input.lastWord().toString(16)));
+            }
         } else if (entity instanceof KeyboardBlockEntity keyboard) {
             lines.add(Component.translatable("gui.logicblock.diag.keyboard",
                     keyboard.isHeld() ? keyboard.lastCode() : -1, keyboard.keysSent(),

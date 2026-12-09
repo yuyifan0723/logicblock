@@ -214,7 +214,10 @@ public class ResourceGameTests {
                     int shown = panel.pixelAt(0, 0);
                     helper.assertTrue(shown >= 1 && shown <= frames,
                             "the first pixel must carry a frame's own value, got " + shown
-                                    + " at frame " + controller.frameIndex());
+                                    + " at frame " + controller.frameIndex() + " wall "
+                                    + controller.tilesWide() + "x" + controller.tilesHigh()
+                                    + " panels " + controller.screens() + " instead of "
+                                    + helper.absolutePos(panelPos));
                     MemoryStore.delete(bank);
                 })
                 .thenSucceed();
@@ -582,6 +585,26 @@ public class ResourceGameTests {
         helper.assertTrue(reloaded.hasDisplay(), "the segment binding reloads");
         helper.assertTrue(reloaded.tilesWide() == 2 && reloaded.tilesHigh() == 2, "with the wall size");
         helper.assertTrue(reloaded.scanCount() == 0, "but scans do not pretend to persist");
+        helper.succeed();
+    }
+
+    /**
+     * The design says the binding radius is ten blocks of euclidean distance. A box of ten would reach
+     * seventeen along a diagonal, which is how a controller ends up driving a wall built by somebody else.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theWallRadiusIsMeasuredInAStraightLine(GameTestHelper helper) {
+        helper.setBlock(HERE, LogicBlockMod.OUTPUT_CONTROLLER.get());
+        OutputControllerBlockEntity controller = helper.getBlockEntity(HERE);
+        BlockPos at = helper.absolutePos(HERE);
+        helper.assertTrue(controller.withinRadius(at.east(10)), "straight out is inside");
+        helper.assertTrue(!controller.withinRadius(at.east(11)), "one block more is not");
+        helper.assertTrue(controller.withinRadius(at.east(7).north(7)),
+                "the 7-7 diagonal is still under ten blocks");
+        helper.assertTrue(!controller.withinRadius(at.east(8).north(8)),
+                "but the corner of the box is outside the sphere");
+        helper.assertTrue(!controller.withinRadius(at.east(9).above(9).north(9)),
+                "and a three dimensional corner certainly is");
         helper.succeed();
     }
 }

@@ -29,7 +29,8 @@ A programmable redstone circuit system.
 - **Screen** – 16 by 16 pixels per panel, tiled into a wall by an output controller, drawing from preset
   decoders rather than a player written renderer.
 - **Output and Input Controllers** – carry the bus across ten blocks. The output side picks which region
-  of shared storage a wall displays, the input side decides where incoming words are written.
+  of shared storage a wall displays, the input side decides where incoming words are written and can read
+  a vanilla item drop as a number or a label instead of a wire.
 - **Keyboard and Mouse** – block side input devices that map keys to bus words for an input controller.
 - **Terminal** – uploads a file from the player's machine to the server, streaming or buffered. It deletes
   the server copy once the transfer ends unless the operator asks it to keep one, in which case a display
@@ -47,7 +48,8 @@ A programmable redstone circuit system.
   of it, and eight colour indices, so a full refresh is 32 frames. An idle word leaves the picture
   alone and one opcode blanks it. The panel is drawn by a block entity renderer, and the wrench aims
   the display face and the bus face separately.
-- **Output Controller** – binds a machine within ten blocks and re-emits its 64-bit word on every
+- **Output Controller** – binds a machine within ten blocks (straight line, not a box) and re-emits its
+  64-bit word on every
   other face, so a bus can cross a room it cannot be cabled through.
 - **Input Controller** – reads a word off its own face and pushes it into a bound device, which is
   how a keyboard reaches a register in another room. Both halves bind by nearest search and refuse
@@ -248,11 +250,20 @@ what the panel shows afterwards is what the input actually wrote instead of what
 One path is covered end to end: a key pressed on a keyboard ten blocks away arrives as its mapped code and
 has to be readable in the bank's image, with a second key logged after it.
 
+The same panel also has a source button, because the design says the input side may read an item and not
+only a wire. It cycles bus, count, text: count turns the nearest vanilla item drop within the binding range
+into a number, which is what a machine reports when it wants to know how much it just made, and text writes
+that item's identifier into the capture region so a screen can spell it out. A drop that is picked up is
+replaced by the next one in reach, so a line that dumps its output where the controller can see it keeps
+reporting, and empty air reads as zero rather than holding the last value.
+
 ### Tiled screens
 
 A panel can be bound to a framebuffer instead of a bus word: a segment list, a format, a byte offset,
 and where it sits in the wall. It then pulls its own 16 by 16 tile every few ticks and draws it, while
-the compute side writes pixels into shared storage and never addresses a screen at all.
+the compute side writes pixels into shared storage and never addresses a screen at all. A wall takes the
+nearest panels within ten blocks of straight line distance, and no more of them than it has tiles, so two
+walls ten blocks apart do not reach into each other.
 
 Two preset formats, because the design does not want players writing renderers. `INDEX4` is a byte per
 pixel into the sixteen colour palette, which is exactly what a panel can show. `RGB565` is two bytes a

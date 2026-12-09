@@ -243,7 +243,9 @@ public class TextRenderGameTests {
         helper.assertTrue(segment.offset() == 8 && segment.length() == 32
                         && segment.id().equals(bank.toString()),
                 "the region survives, got " + segment);
-        helper.assertTrue(reloaded.screens().size() == 1, "and so does the panel list");
+        helper.assertTrue(reloaded.screens().size() == 1,
+                "and so does the panel list, got " + reloaded.screens() + " not "
+                        + helper.absolutePos(HERE.north()));
         helper.succeed();
     }
 }

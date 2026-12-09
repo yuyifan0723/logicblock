@@ -1,12 +1,18 @@
 package com.logicblock;
 
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -17,6 +23,13 @@ import org.jetbrains.annotations.Nullable;
 public class InputControllerBlockEntity extends ControllerBlockEntity {
     public static final int BUS_BITS = 64;
 
+    /** Where the word comes from: the face, or a vanilla item drop the operator pointed at. */
+    public static final int SOURCE_BUS = 0;
+    public static final int SOURCE_ITEM_COUNT = 1;
+    public static final int SOURCE_ITEM_TEXT = 2;
+    /** An item identifier is a label, not a stream, so it is written where the name still fits. */
+    public static final int MAX_LABEL_BYTES = 64;
+
     private Direction inputFace = Direction.WEST;
     private BigInteger lastWord = BigInteger.ZERO;
     private int delivered;
@@ -25,6 +38,11 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
     private long captureAt;
     private long capturedBytes;
     private int captureChoice;
+    private int sourceMode;
+    @Nullable
+    private UUID itemTarget;
+    @Nullable
+    private String lastLabel;
     public static final int WORD_BYTES = 8;
 
     public InputControllerBlockEntity(BlockPos pos, BlockState state) {
@@ -40,7 +58,11 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
         if (!isBound() && !isScanning()) {
             requestScan(target -> level.getBlockEntity(target) instanceof BusSink);
         }
-        BigInteger word = readInput(level);
+        if (sourceMode == SOURCE_ITEM_TEXT) {
+            writeItemLabel(level);
+            return;
+        }
+        BigInteger word = sourceMode == SOURCE_ITEM_COUNT ? itemCount(level) : readInput(level);
         if (word.equals(lastWord)) {
             return;
         }
@@ -55,6 +77,73 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
             delivered++;
             setChanged();
         }
+    }
+
+    /**
+     * The other input the design names: a vanilla item, read as a number or as text. This is the same
+     * thing Create's display linker does with a drop, and it is what lets a machine report what it just
+     * made without anyone wiring a bus to the block that made it.
+     */
+    private BigInteger itemCount(Level level) {
+        ItemStack stack = trackedStack(level);
+        return stack.isEmpty() ? BigInteger.ZERO : BigInteger.valueOf(stack.getCount());
+    }
+
+    /** The item's registry identifier, written once into the capture region as a label. */
+    private void writeItemLabel(Level level) {
+        ItemStack stack = trackedStack(level);
+        String label = stack.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        if (label.equals(lastLabel) || capture.isEmpty()) {
+            return;
+        }
+        lastLabel = label;
+        byte[] raw = label.getBytes(StandardCharsets.UTF_8);
+        byte[] padded = new byte[Math.min(MAX_LABEL_BYTES, raw.length) + 1];
+        System.arraycopy(raw, 0, padded, 0, padded.length - 1);
+        if (SegmentStore.write(capture, 0L, padded) > 0L) {
+            capturedBytes = Math.max(capturedBytes, padded.length);
+            captureAt = padded.length;
+            setChanged();
+            refreshCapturedBanks(level);
+        }
+    }
+
+    /** The tracked drop, or an empty stack when it was picked up and no new one is in reach. */
+    private ItemStack trackedStack(Level level) {
+        ItemEntity existing = trackedItem(level);
+        return existing == null ? ItemStack.EMPTY : existing.getItem();
+    }
+
+    /**
+     * The drop this controller is reading. A picked up or despawned item is replaced by the nearest one
+     * still in reach, so a line that drops its output where the controller can see it keeps reporting.
+     */
+    @Nullable
+    private ItemEntity trackedItem(Level level) {
+        if (itemTarget != null && level instanceof net.minecraft.server.level.ServerLevel server
+                && server.getEntity(itemTarget) instanceof ItemEntity stillThere
+                && !stillThere.isRemoved()) {
+            return stillThere;
+        }
+        ItemEntity nearest = nearestItem(level);
+        itemTarget = nearest == null ? null : nearest.getUUID();
+        return nearest;
+    }
+
+    @Nullable
+    private ItemEntity nearestItem(Level level) {
+        ItemEntity found = null;
+        double best = Double.MAX_VALUE;
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class,
+                new AABB(worldPosition).inflate(RANGE))) {
+            double distance = item.distanceToSqr(worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D,
+                    worldPosition.getZ() + 0.5D);
+            if (distance <= RANGE * RANGE && distance < best) {
+                best = distance;
+                found = item;
+            }
+        }
+        return found;
     }
 
     private BigInteger readInput(Level level) {
@@ -126,12 +215,14 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
     public void setCapture(java.util.List<Segment> segments) {
         capture = SegmentStore.normalise(segments);
         captureAt = 0L;
+        lastLabel = null;
         setChanged();
     }
 
     public void clearCapture() {
         capture = java.util.List.of();
         captureAt = 0L;
+        lastLabel = null;
         setChanged();
     }
 
@@ -189,6 +280,10 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
         tag.putLong("CaptureAt", captureAt);
         tag.putLong("CapturedBytes", capturedBytes);
         tag.putInt("CaptureChoice", captureChoice);
+        tag.putInt("Source", sourceMode);
+        if (itemTarget != null) {
+            tag.putUUID("ItemTarget", itemTarget);
+        }
     }
 
     @Override
@@ -204,6 +299,9 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
         captureAt = Math.max(0L, tag.getLong("CaptureAt"));
         capturedBytes = Math.max(0L, tag.getLong("CapturedBytes"));
         captureChoice = Math.max(0, tag.getInt("CaptureChoice"));
+        sourceMode = Math.max(0, Math.min(2, tag.getInt("Source")));
+        itemTarget = tag.hasUUID("ItemTarget") ? tag.getUUID("ItemTarget") : null;
+        lastLabel = null;
     }
 
     private static BigInteger mask(BigInteger value, int bits) {
@@ -227,6 +325,40 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
 
     public int wordsDelivered() {
         return delivered;
+    }
+
+    /** Bus, then count, then text, then bus again. Returns the mode now in force. */
+    public int cycleSource(Level level) {
+        sourceMode = (sourceMode + 1) % 3;
+        itemTarget = null;
+        lastLabel = null;
+        lastWord = BigInteger.ZERO;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+        return sourceMode;
+    }
+
+    public int sourceMode() {
+        return sourceMode;
+    }
+
+    /** What the panel and the microscope show: the mode and whichever drop it is reading. */
+    public String sourceLabel(Level level) {
+        String mode = switch (sourceMode) {
+            case SOURCE_ITEM_COUNT -> "count";
+            case SOURCE_ITEM_TEXT -> "text";
+            default -> "bus";
+        };
+        if (sourceMode == SOURCE_BUS) {
+            return mode;
+        }
+        ItemStack stack = trackedStack(level);
+        return stack.isEmpty() ? mode + " -"
+                : mode + " " + BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath() + " x"
+                        + stack.getCount();
     }
 
     public BigInteger lastWord() {

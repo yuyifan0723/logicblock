@@ -51,7 +51,8 @@ state disks and a wall of screens.
 - **屏幕**：每块 16×16 像素，可拼成一面墙（一台输出控制器最多带 16 块，绑定半径 10 格）。显示内容由
   预设解码器给出，玩家不需要自己写渲染器。
 - **输出控制器 / 输入控制器**：把总线跨过 10 格空隙接到对端设备；输出侧还负责选择「给屏幕看哪一段
-  数据」。
+  数据」。输入侧多一个「来源」按钮，可以在总线和**原版物品**之间切换：数模式把最近的掉落物数量当作数字发出去，
+  文字模式把该物品的标识写进捕获区，屏幕就能显出它的名字。
 - **键盘 / 鼠标**：右键进入输入、左 Shift 退出，按键按一张默认的键位-信号映射表发往输入控制器，
   绑定半径 10 格。
 - **终端**：从本机选一个文件上传到服务端（默认上限 16 MB，可指令调整，1 MB–1024 MB），支持流式与
@@ -94,6 +95,9 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   （绕完一圈即关闭写入）。之后每个进来的总线字按 8 字节顺序写进那段区域，游标往前走而不是
   反复盖同一处，写满即停而不去覆盖已有内容；旁边的内存集会被告知丢掉旧缓存，所以面板显示的
   是真正写进去的东西。
+- 输入控制器的来源按钮三档轮转：总线 → 数 → 文字。数与文字读的都是 10 格内最近的那个原版掉落物，
+  被捡走就自动换下一个，没有东西可读时数为 0；机械动力那半边（链接机械动力的显示物品）要等能引用
+  Create 才能做。
 
 ### 编辑器
 
@@ -149,7 +153,7 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
 
 准星所指的机器会给出读数：电路的名称 / UUID / 节点与连线数 / 每面颜色与实时值；线缆的位宽、是否有损、
 驱动端实际说了多少位、离驱动第几格；寄存器的 DMA 队列与时钟分频；磁盘架的坏页数；终端的上传进度，
-以及它为显示设备留着的那个文件。
+以及它为显示设备留着的那个文件；输入控制器的来源（总线／在数哪个物品）与已送出的字数。
 告警才是戴它的理由：位数超出线缆会被报「截断」，有损线路吃掉整条通道会被报「已断」，寄存器 DMA 没排空、
 盘上有坏页也都会提示。这些数字来自求解器同一次遍历，不是另开一轮搜索。
 
@@ -273,7 +277,8 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
 - **Screen**: 16 by 16 pixels per panel, tileable into a wall (one output controller drives up to 16
   panels within 10 blocks). Content comes from preset decoders, so nobody has to write a renderer.
 - **Output / input controller**: carries the bus across the ten block gap; the output side also chooses
-  which region of storage the wall displays.
+  which region of storage the wall displays. The input side has a source button as well: instead of its wire
+  it can read a vanilla item drop, as a number or as a text label.
 - **Keyboard / mouse**: right-click to grab input, left Shift to release; keys map through a default
   key-to-signal table onto the input controller within 10 blocks.
 - **Terminal**: uploads a file from your own machine to the server (16 MB by default, 1 MB to 1024 MB by
@@ -316,6 +321,10 @@ pixels writes them into shared storage, and each screen reads its own slice on i
 - A terminal asked to **keep** its upload is the third source: the retained file reads back in either upload
   mode and stops being advertised the moment the terminal lets go of it. Keeping one is charged against the
   server's disk budget, so it cannot be used to fill the machine one file at a time.
+- The input controller's source button cycles bus, count, text. Count and text read the nearest vanilla item
+  drop within the binding range - count as a number, text as the item's identifier written into the capture
+  region, which is what lets a screen spell out what a machine just made. A picked up drop is replaced by the
+  next one in reach and empty air reads as zero.
 - The content type is detected: data written by our own terminal or compute cluster carries a 20-byte
   header (width, height, frame count, frame stride, colour flag), so video plays without typing a
   resolution, and untagged bytes fall back to two one-line heuristics for text versus picture, where
@@ -404,7 +413,8 @@ a disk through a terminal (*Bytes From Outside*).
 The microscope reports, for whatever the crosshair is on: a design's name, UUID, node and wire counts
 and the colour and live value of every painted face; a cable's width, whether it is lossy, how wide its
 driver really speaks and how many hops in it sits; a register's DMA depth and clock divider; a rack's bad
-page count; a terminal's upload progress and the file it is holding for a display. The warnings are the
+page count; a terminal's upload progress and the file it is holding for a display; an input controller's
+source and how many words it has delivered. The warnings are the
 reason to wear it: a signal wider than the
 cable is reported as clipped, a lossy run that has eaten a lane is reported dead, and a register whose
 DMA never drained or a disk with bad pages says so. Those numbers come from the same walk that resolves

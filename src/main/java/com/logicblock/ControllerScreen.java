@@ -17,6 +17,8 @@ import net.minecraft.network.chat.Component;
 public class ControllerScreen extends Screen implements MenuAccess<ControllerMenu> {
     private static final int WIDTH = 210;
     private static final int HEIGHT = 118;
+    /** The input half carries one more row: which source the word comes from. */
+    private static final int INPUT_HEIGHT = 142;
 
     private final ControllerMenu menu;
     private final List<EditorUi.Hit> hits = new ArrayList<>();
@@ -37,7 +39,11 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
     @Override
     protected void init() {
         leftPos = (width - WIDTH) / 2;
-        topPos = (height - HEIGHT) / 2;
+        topPos = (height - panelHeight()) / 2;
+    }
+
+    private int panelHeight() {
+        return menu.role() == ControllerMenu.Role.INPUT ? INPUT_HEIGHT : HEIGHT;
     }
 
     @Override
@@ -47,7 +53,7 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
 
         int x = leftPos;
         int y = topPos;
-        EditorUi.panel(graphics, x, y, WIDTH, HEIGHT);
+        EditorUi.panel(graphics, x, y, WIDTH, panelHeight());
         graphics.drawString(font, title, x + 8, y + 8, EditorUi.TEXT, false);
 
         String bound = boundDescription();
@@ -69,6 +75,9 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
             EditorUi.button(graphics, font, hits, x + 106, y + 86, 96, 18,
                     Component.translatable("gui.logicblock.controller_capture", captureName()).getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_CAPTURE));
+            EditorUi.button(graphics, font, hits, x + 8, y + 110, 194, 18,
+                    Component.translatable("gui.logicblock.controller_source", sourceName()).getString(),
+                    EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_SOURCE));
         } else {
             EditorUi.button(graphics, font, hits, x + 8, y + 86, 190, 18,
                     Component.translatable("gui.logicblock.controller_sources").getString(),
@@ -107,6 +116,15 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
             return input.captureLabel();
         }
         return "off";
+    }
+
+    private String sourceName() {
+        var level = Minecraft.getInstance().level;
+        if (level != null && level.getBlockEntity(menu.getPos())
+                instanceof InputControllerBlockEntity input) {
+            return input.sourceLabel(level);
+        }
+        return "bus";
     }
 
     private void act(int action) {
