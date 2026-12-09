@@ -150,8 +150,11 @@ tick. Real state belongs in the register, the memory bank and the disks.
 
 Solid state disks age the way the design describes. Cells come in four grades keyed to the width of the
 lossless cable they are built around, and the cheap ones die first: MLC 32000 erase cycles, SLC 16000, TLC
-8000, QLC 4000. Inside the budget a write is exact and free of risk. Past it, every write has a 0.05%
-chance of deepening one page's damage by one level, up to a ceiling of eight.
+8000, QLC 4000. The same width decides how many cells one craft yields, one through eight, and a test now
+runs all four tables and reads the grade back off the result, because the serializer had been flattening
+both: it forced the count to one and left the grade off the cell, which made every crafted cell read as
+QLC, the shortest lived grade. Inside the budget a write is exact and free of risk. Past it, every write
+has a 0.05% chance of deepening one page's damage by one level, up to a ceiling of eight.
 
 Damage is deliberately not a switch. A page at level one reads wrong rarely and by a single bit; a page at
 level eight reads wrong often and by several bits at once, so a drive decays in usefulness before it

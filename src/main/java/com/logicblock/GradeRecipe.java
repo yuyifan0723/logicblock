@@ -100,8 +100,12 @@ public class GradeRecipe implements Recipe<CraftingInput> {
                 break;
             }
         }
-        ItemStack output = result.copyWithCount(1);
-        if (output.getItem() instanceof StorageUnitItem) {
+        ItemStack output = result.copy();
+        if (output.getItem() instanceof FlashCellItem) {
+            // Without this the cell carries no grade and reads back as QLC, the shortest lived one, so
+            // the wide cable grades of the design's table could never be bought.
+            FlashCellItem.setGrade(output, grade);
+        } else if (output.getItem() instanceof StorageUnitItem) {
             StorageUnitItem.setGrade(output, grade);
         } else if (output.getItem() instanceof SolidStateDiskItem) {
             return SolidStateDiskItem.create(grade, StorageSettings.diskSizeMb() * 1024 * 1024);

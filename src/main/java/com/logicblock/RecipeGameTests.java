@@ -100,6 +100,69 @@ public class RecipeGameTests {
         helper.succeed();
     }
 
+    /**
+     * The document's table sixteen ties three things together: the width of the lossless cable decides
+     * which grade comes out, how many cells one craft yields, and the grade is what the erase budget of
+     * every disk built from them will be. None of that was asserted, and the recipe serializer both
+     * flattened the count and left the grade off the cell entirely.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theFlashCellTablesChooseGradeAndCount(GameTestHelper helper) {
+        FlashGrade[] byWidth = {FlashGrade.MLC, FlashGrade.SLC, FlashGrade.TLC, FlashGrade.QLC};
+        int[] widths = {1, 2, 4, 8};
+        for (int index = 0; index < widths.length; index++) {
+            String id = "flash_cell_" + widths[index];
+            ItemStack made = assembled(helper, id);
+            if (made == null) {
+                return;
+            }
+            helper.assertTrue(made.is(LogicBlockMod.FLASH_CELL.get()),
+                    id + " must yield a flash cell, got "
+                            + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(made.getItem()));
+            helper.assertTrue(made.getCount() == widths[index],
+                    id + " should yield " + widths[index] + " cells, got " + made.getCount());
+            helper.assertTrue(FlashCellItem.getGrade(made) == byWidth[index],
+                    id + " should be a " + byWidth[index].serializedName + " cell, got "
+                            + FlashCellItem.getGrade(made).serializedName);
+        }
+        helper.succeed();
+    }
+
+    /** Tables eleven and twelve: two blanks add their periods, a cutter takes sixteen ticks off. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theCrystalTablesAddAndTrimThroughRecipes(GameTestHelper helper) {
+        ItemStack merged = assembled(helper, "crystal_combine");
+        ItemStack cut = assembled(helper, "crystal_cut");
+        if (merged == null || cut == null) {
+            return;
+        }
+        helper.assertTrue(merged.getCount() == 1 && cut.getCount() == 1,
+                "one crystal in, one out, got " + merged.getCount() + " and " + cut.getCount());
+        helper.assertTrue(CrystalItem.getPeriod(merged) == CrystalItem.DEFAULT_PERIOD * 2,
+                "two untuned blanks should add up, got " + CrystalItem.getPeriod(merged));
+        helper.assertTrue(CrystalItem.getPeriod(cut) == CrystalItem.DEFAULT_PERIOD
+                        - CrystalItem.CUT_REDUCTION,
+                "and a cutter should take sixteen ticks off, got " + CrystalItem.getPeriod(cut));
+        helper.succeed();
+    }
+
+    /**
+     * The goggled microscopes need Create's goggles to exist, so their recipes are gated on the mod being
+     * loaded. A player without Create must not be shown a recipe they can never fill.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theGoggledRecipesStayHiddenWithoutCreate(GameTestHelper helper) {
+        boolean create = net.neoforged.fml.ModList.get().isLoaded("create");
+        var manager = helper.getLevel().getRecipeManager();
+        for (String id : new String[] {"microscope_goggles", "microscope_aviation"}) {
+            boolean loaded = manager.byKey(
+                    ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, id)).isPresent();
+            helper.assertTrue(loaded == create,
+                    id + " must be present exactly when Create is, create=" + create + " loaded=" + loaded);
+        }
+        helper.succeed();
+    }
+
     /** A cable item at the count the document's table promises. */
     private static ItemStack cable(CableType type, int count) {
         ItemStack stack = LogicBlockMod.cableItemStack(type);
@@ -135,11 +198,26 @@ public class RecipeGameTests {
      */
     @SuppressWarnings("unchecked")
     private static void craft(GameTestHelper helper, String id, ItemStack expected) {
+        ItemStack result = assembled(helper, id);
+        if (result == null) {
+            return;
+        }
+        helper.assertTrue(result.is(expected.getItem()) && result.getCount() == expected.getCount(),
+                id + " should yield " + expected.getCount() + "x "
+                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(expected.getItem())
+                        + ", got " + result.getCount() + "x "
+                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(result.getItem()));
+    }
+
+    /** Runs one recipe by hand and hands back what it produced, so a test can look inside the stack. */
+    @SuppressWarnings("unchecked")
+    @javax.annotation.Nullable
+    private static ItemStack assembled(GameTestHelper helper, String id) {
         var holder = helper.getLevel().getRecipeManager()
                 .byKey(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, id));
         if (holder.isEmpty()) {
             helper.fail("recipe " + id + " must load");
-            return;
+            return null;
         }
         Recipe<CraftingInput> recipe = (Recipe<CraftingInput>) holder.get().value();
         List<ItemStack> options = new ArrayList<>();
@@ -155,7 +233,7 @@ public class RecipeGameTests {
                         + recipe.getIngredients().size() + " slots, this one has "
                         + ingredient.getValues().length + " values, scanned "
                         + net.minecraft.core.registries.BuiltInRegistries.ITEM.size() + " items");
-                return;
+                return null;
             }
             options.add(pick);
         }
@@ -177,17 +255,9 @@ public class RecipeGameTests {
         }
         CraftingInput grid = CraftingInput.of(3, 3, slots);
         if (!recipe.matches(grid, helper.getLevel())) {
-            grid = null;
-        }
-        if (grid == null) {
             helper.fail(id + " must match a grid built from its own ingredients");
-            return;
+            return null;
         }
-        ItemStack result = recipe.assemble(grid, helper.getLevel().registryAccess());
-        helper.assertTrue(result.is(expected.getItem()) && result.getCount() == expected.getCount(),
-                id + " should yield " + expected.getCount() + "x "
-                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(expected.getItem())
-                        + ", got " + result.getCount() + "x "
-                        + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(result.getItem()));
+        return recipe.assemble(grid, helper.getLevel().registryAccess());
     }
 }
