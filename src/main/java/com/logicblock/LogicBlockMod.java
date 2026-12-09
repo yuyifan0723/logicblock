@@ -247,6 +247,54 @@ public class LogicBlockMod {
                     .of(ScreenBlockEntity::new, SCREEN.get())
                     .build(null));
 
+    public static final DeferredBlock<OutputControllerBlock> OUTPUT_CONTROLLER = BLOCKS.register("output_controller",
+            () -> new OutputControllerBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0F, 9.0F)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredItem<BlockItem> OUTPUT_CONTROLLER_ITEM = ITEMS.register("output_controller",
+            () -> new BlockItem(OUTPUT_CONTROLLER.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<OutputControllerBlockEntity>>
+            OUTPUT_CONTROLLER_ENTITY = BLOCK_ENTITIES.register("output_controller",
+            () -> BlockEntityType.Builder.of(OutputControllerBlockEntity::new, OUTPUT_CONTROLLER.get())
+                    .build(null));
+
+    public static final DeferredBlock<InputControllerBlock> INPUT_CONTROLLER = BLOCKS.register("input_controller",
+            () -> new InputControllerBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0F, 9.0F)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredItem<BlockItem> INPUT_CONTROLLER_ITEM = ITEMS.register("input_controller",
+            () -> new BlockItem(INPUT_CONTROLLER.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InputControllerBlockEntity>>
+            INPUT_CONTROLLER_ENTITY = BLOCK_ENTITIES.register("input_controller",
+            () -> BlockEntityType.Builder.of(InputControllerBlockEntity::new, INPUT_CONTROLLER.get())
+                    .build(null));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ControllerMenu>> CONTROLLER_MENU =
+            MENUS.register("controller", () -> IMenuTypeExtension.create(ControllerMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<KeyboardMenu>> KEYBOARD_MENU =
+            MENUS.register("keyboard", () -> IMenuTypeExtension.create(KeyboardMenu::new));
+
+    public static final DeferredBlock<KeyboardBlock> KEYBOARD = BLOCKS.register("keyboard",
+            () -> new KeyboardBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5F, 7.0F)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredItem<BlockItem> KEYBOARD_ITEM = ITEMS.register("keyboard",
+            () -> new BlockItem(KEYBOARD.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<KeyboardBlockEntity>> KEYBOARD_ENTITY =
+            BLOCK_ENTITIES.register("keyboard", () -> BlockEntityType.Builder
+                    .of(KeyboardBlockEntity::new, KEYBOARD.get())
+                    .build(null));
+
     public static final DeferredItem<CrystalItem> CRYSTAL_BLANK = ITEMS.register("crystal_blank",
             () -> new CrystalItem(new Item.Properties().stacksTo(16)));
 
@@ -294,6 +342,9 @@ public class LogicBlockMod {
                         output.accept(SolidStateDiskItem.create(FlashGrade.MLC, 64 * 1024));
                         output.accept(DISK_RACK.get());
                         output.accept(SCREEN.get());
+                        output.accept(OUTPUT_CONTROLLER.get());
+                        output.accept(INPUT_CONTROLLER.get());
+                        output.accept(KEYBOARD.get());
                         for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
                             output.accept(item.get());
                         }

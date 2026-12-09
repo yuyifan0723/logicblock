@@ -38,7 +38,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * on the memory bus every four ticks and keeps up to four reads in flight, so a 64-bit slot
  * moves in two transactions and the front end never waits for the 5 Hz bank.
  */
-public class ShiftRegisterBlockEntity extends BlockEntity {
+public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
     public static final int SLOT_BYTES = 8;
     public static final int MAX_SLOTS = 32;
     public static final int BUS_BITS = 64;
@@ -474,6 +474,17 @@ public class ShiftRegisterBlockEntity extends BlockEntity {
     /** Frames taken so far, which is also the processor's clock for response latency. */
     public int currentTick() {
         return tickCount;
+    }
+
+    @Override
+    public int busBits() {
+        return BUS_BITS;
+    }
+
+    /** An input controller delivers a frame here instead of onto the uplink face. */
+    @Override
+    public void acceptBusWord(BigInteger uplink) {
+        beat(uplink, level == null ? BigInteger.ZERO : readWordAt(busInFace, MEMORY_BITS));
     }
 
     /** A copy of the slot cache for the hex view; it is at most 256 bytes. */

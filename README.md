@@ -29,6 +29,20 @@ A programmable redstone circuit system.
   lets an operator click a byte and type two hex digits to change it – which still costs the disk
   an erase and can itself create the next bad page.
 
+## Input and output
+
+- **Logic Screen** – a 16 by 16 panel of four bit pixels. A 64-bit frame carries a row, which half
+  of it, and eight colour indices, so a full refresh is 32 frames. An idle word leaves the picture
+  alone and one opcode blanks it. The panel is drawn by a block entity renderer, and the wrench aims
+  the display face and the bus face separately.
+- **Output Controller** – binds a machine within ten blocks and re-emits its 64-bit word on every
+  other face, so a bus can cross a room it cannot be cabled through.
+- **Input Controller** – reads a word off its own face and pushes it into a bound device, which is
+  how a keyboard reaches a register in another room. Both halves bind by nearest search and refuse
+  anything out of range.
+- **Input Keyboard** – right click captures the keyboard; every key becomes an eight bit code on the
+  bus, held until it changes. Left shift lets go, and closing the panel releases it as well.
+
 ## Operator commands
 
 `/logicblock` (level 2) exposes the knobs the design puts in the operator's hands:
@@ -120,7 +134,7 @@ chunk dirty instead of caching a value derived from blocks nobody had loaded.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 63 headless game tests, exits on its own
+gradlew runGameTestServer      # 75 headless game tests, exits on its own
 gradlew runClient              # only when a human needs to look at it
 ```
 

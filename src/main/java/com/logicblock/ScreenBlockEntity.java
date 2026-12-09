@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Word layout: {@code 63} enable, {@code 62-60} op, {@code 59-56} row, {@code 55-54} half,
  * {@code 53-32} reserved, {@code 31-0} eight nibbles. Op zero paints, op one blanks the panel.
  */
-public class ScreenBlockEntity extends BlockEntity {
+public class ScreenBlockEntity extends BlockEntity implements BusSink {
     public static final int SIDE = 16;
     public static final int PIXELS = SIDE * SIDE;
     public static final int FRAME_BITS = 64;
@@ -169,6 +169,19 @@ public class ScreenBlockEntity extends BlockEntity {
 
     public Direction inputFace() {
         return inputFace;
+    }
+
+    @Override
+    public int busBits() {
+        return FRAME_BITS;
+    }
+
+    @Override
+    public void acceptBusWord(BigInteger word) {
+        if (!word.equals(lastFrame)) {
+            lastFrame = word;
+            apply(word);
+        }
     }
 
     public Direction displayFace() {

@@ -1,0 +1,105 @@
+package com.logicblock;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Controller panel: what is bound, how far away it is, and the buttons to bind or release. The two
+ * roles share one screen because they are the same machine pointed in opposite directions.
+ */
+public class ControllerScreen extends Screen implements MenuAccess<ControllerMenu> {
+    private static final int WIDTH = 210;
+    private static final int HEIGHT = 118;
+
+    private final ControllerMenu menu;
+    private final List<EditorUi.Hit> hits = new ArrayList<>();
+    private int leftPos;
+    private int topPos;
+
+    public ControllerScreen(ControllerMenu menu) {
+        super(Component.translatable(menu.role() == ControllerMenu.Role.OUTPUT
+                ? "container.logicblock.output_controller" : "container.logicblock.input_controller"));
+        this.menu = menu;
+    }
+
+    @Override
+    public ControllerMenu getMenu() {
+        return menu;
+    }
+
+    @Override
+    protected void init() {
+        leftPos = (width - WIDTH) / 2;
+        topPos = (height - HEIGHT) / 2;
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics, mouseX, mouseY, partialTick);
+        hits.clear();
+
+        int x = leftPos;
+        int y = topPos;
+        EditorUi.panel(graphics, x, y, WIDTH, HEIGHT);
+        graphics.drawString(font, title, x + 8, y + 8, EditorUi.TEXT, false);
+
+        String bound = boundDescription();
+        graphics.drawString(font, Component.translatable("gui.logicblock.controller_status", bound),
+                x + 8, y + 26, EditorUi.TEXT_DIM, false);
+        graphics.drawString(font, Component.translatable("gui.logicblock.controller_hint"),
+                x + 8, y + 40, EditorUi.TEXT_FAINT, false);
+
+        EditorUi.button(graphics, font, hits, x + 8, y + 62, 92, 18,
+                Component.translatable("gui.logicblock.controller_bind").getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.BIND_NEAREST));
+        EditorUi.button(graphics, font, hits, x + 106, y + 62, 92, 18,
+                Component.translatable("gui.logicblock.controller_clear").getString(),
+                EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CLEAR_BINDING));
+        if (menu.role() == ControllerMenu.Role.INPUT) {
+            EditorUi.button(graphics, font, hits, x + 8, y + 86, 190, 18,
+                    Component.translatable("gui.logicblock.controller_face", inputFaceName()).getString(),
+                    EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_INPUT_FACE));
+        }
+    }
+
+    private String boundDescription() {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !(level.getBlockEntity(menu.getPos()) instanceof ControllerBlockEntity controller)
+                || !controller.isBound()) {
+            return Component.translatable("gui.logicblock.controller_unbound").getString();
+        }
+        return String.format("%d, %d, %d  (%.1f)", controller.bound().getX(), controller.bound().getY(),
+                controller.bound().getZ(), Math.sqrt(controller.boundDistance()));
+    }
+
+    private String inputFaceName() {
+        var level = Minecraft.getInstance().level;
+        Direction face = Direction.WEST;
+        if (level != null && level.getBlockEntity(menu.getPos()) instanceof InputControllerBlockEntity input) {
+            face = input.inputFace();
+        }
+        return Component.translatable("gui.logicblock.face." + face.getName()).getString();
+    }
+
+    private void act(int action) {
+        var gameMode = Minecraft.getInstance().gameMode;
+        if (gameMode != null) {
+            gameMode.handleInventoryButtonClick(menu.containerId, action);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && EditorUi.click(hits, mouseX, mouseY)) {
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+}

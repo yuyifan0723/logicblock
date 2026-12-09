@@ -15,6 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Resolves cable networks once per change instead of once per block: every cable in a
@@ -202,24 +203,41 @@ public final class CableNetwork {
      */
     public static BigInteger machineValueAt(Level level, BlockPos from, Direction face, int bits) {
         BlockEntity neighbour = level.getBlockEntity(from.relative(face));
-        int outward = face.getOpposite().ordinal();
-        if (neighbour instanceof CableBlockEntity cable) {
+        // The neighbour touches {@code from} at the opposite side of itself.
+        return valueFrom(neighbour, face.getOpposite().ordinal(), bits);
+    }
+
+    /**
+     * What {@code machine} drives out of the given face of its own block, or null if it is not a
+     * bus device. Controllers use this to reach a machine they are not touching.
+     */
+    public static BigInteger valueFrom(@Nullable BlockEntity machine, int outwardFace, int bits) {
+        if (machine instanceof CableBlockEntity cable) {
             return cable.getValue();
         }
-        if (neighbour instanceof CircuitBlockEntity chip) {
-            return chip.emittedValueForFace(outward, bits);
+        if (machine instanceof CircuitBlockEntity chip) {
+            return chip.emittedValueForFace(outwardFace, bits);
         }
-        if (neighbour instanceof CableBoxBlockEntity box) {
-            return box.publishedForFace(outward, bits);
+        if (machine instanceof CableBoxBlockEntity box) {
+            return box.publishedForFace(outwardFace, bits);
         }
-        if (neighbour instanceof RepeaterBlockEntity repeater) {
-            return repeater.emittedValueForFace(outward, bits);
+        if (machine instanceof RepeaterBlockEntity repeater) {
+            return repeater.emittedValueForFace(outwardFace, bits);
         }
-        if (neighbour instanceof ShiftRegisterBlockEntity register) {
-            return register.emittedValueForFace(outward, bits);
+        if (machine instanceof ShiftRegisterBlockEntity register) {
+            return register.emittedValueForFace(outwardFace, bits);
         }
-        if (neighbour instanceof MemoryBankBlockEntity bank) {
-            return bank.emittedValueForFace(outward, bits);
+        if (machine instanceof MemoryBankBlockEntity bank) {
+            return bank.emittedValueForFace(outwardFace, bits);
+        }
+        if (machine instanceof OutputControllerBlockEntity controller) {
+            return controller.emittedValueForFace(outwardFace, bits);
+        }
+        if (machine instanceof InputControllerBlockEntity controller) {
+            return controller.emittedValueForFace(outwardFace, bits);
+        }
+        if (machine instanceof KeyboardBlockEntity keyboard) {
+            return keyboard.emittedValueForFace(outwardFace, bits);
         }
         return null;
     }

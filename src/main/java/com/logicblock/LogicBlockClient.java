@@ -53,6 +53,12 @@ public final class LogicBlockClient {
         MenuScreens.ScreenConstructor<DiskRackMenu, DiskRackScreen> rackConstructor =
                 (menu, inventory, title) -> new DiskRackScreen(menu);
         event.register(LogicBlockMod.DISK_RACK_MENU.get(), rackConstructor);
+        MenuScreens.ScreenConstructor<ControllerMenu, ControllerScreen> controllerConstructor =
+                (menu, inventory, title) -> new ControllerScreen(menu);
+        event.register(LogicBlockMod.CONTROLLER_MENU.get(), controllerConstructor);
+        MenuScreens.ScreenConstructor<KeyboardMenu, KeyboardScreen> keyboardConstructor =
+                (menu, inventory, title) -> new KeyboardScreen(menu);
+        event.register(LogicBlockMod.KEYBOARD_MENU.get(), keyboardConstructor);
     }
 
     @SubscribeEvent

@@ -22,6 +22,7 @@ public final class ModNetwork {
         registrar.playToServer(SaveCircuitPayload.TYPE, SaveCircuitPayload.STREAM_CODEC, SaveCircuitPayload::handle);
         registrar.playToServer(GiveCircuitPayload.TYPE, GiveCircuitPayload.STREAM_CODEC, GiveCircuitPayload::handle);
         registrar.playToServer(EditDiskPayload.TYPE, EditDiskPayload.STREAM_CODEC, EditDiskPayload::handle);
+        registrar.playToServer(KeyboardKeyPayload.TYPE, KeyboardKeyPayload.STREAM_CODEC, KeyboardKeyPayload::handle);
     }
 
     private static CircuitDef parse(String json) {
@@ -94,6 +95,45 @@ public final class ModNetwork {
             });
         }
     }
+
+    /**
+     * A key on a keyboard block. {@code release} marks the left shift gesture that lets go of the
+     * capture rather than another character.
+     */
+    public record KeyboardKeyPayload(net.minecraft.core.BlockPos pos, int code, boolean release)
+            implements CustomPacketPayload {
+        public static final Type<KeyboardKeyPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "keyboard_key"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, KeyboardKeyPayload> STREAM_CODEC =
+                StreamCodec.composite(net.minecraft.core.BlockPos.STREAM_CODEC, KeyboardKeyPayload::pos,
+                        ByteBufCodecs.VAR_INT, KeyboardKeyPayload::code,
+                        ByteBufCodecs.BOOL, KeyboardKeyPayload::release,
+                        KeyboardKeyPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(KeyboardKeyPayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                if (player == null || player.blockPosition().distSqr(payload.pos()) > 64.0D) {
+                    // The panel only belongs to a keyboard the player is still standing at.
+                    return;
+                }
+                if (!(player.level().getBlockEntity(payload.pos()) instanceof KeyboardBlockEntity keyboard)) {
+                    return;
+                }
+                if (payload.release()) {
+                    keyboard.release();
+                } else {
+                    keyboard.press(payload.code());
+                }
+            });
+        }
+    }
+
 
     /**
      * One byte of a racked disk, edited from the hex panel. The address is relative to the window

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "P": {
+      "item": "minecraft:comparator"
+    }
+  },
+  "pattern": [
+    "IRI",
+    " P ",
+    "IRI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:output_controller"
+  }
+}
