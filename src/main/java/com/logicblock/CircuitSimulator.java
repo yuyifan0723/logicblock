@@ -90,14 +90,6 @@ public final class CircuitSimulator {
         switch (node.type) {
             case "INPUT" -> out.put("y", pad(inputsByNode.get(node.id), Math.max(1, node.bits)));
             case "OUTPUT" -> out.put("a", readIn(node, "a", ports, wireMap, values));
-            case "LATCH" -> {
-                int s = first(readIn(node, "S", ports, wireMap, values));
-                int r = first(readIn(node, "R", ports, wireMap, values));
-                int qPrev = previous(node, "Q", values);
-                int qnPrev = previous(node, "Qn", values);
-                out.put("Q", new int[] {!((r | qnPrev) != 0) ? 1 : 0});
-                out.put("Qn", new int[] {!((s | qPrev) != 0) ? 1 : 0});
-            }
             case "CHIP" -> {
                 if (node.chip != null) {
                     Map<String, int[]> chipIn = new HashMap<>();
@@ -156,11 +148,6 @@ public final class CircuitSimulator {
         return result;
     }
 
-    private static int previous(CircuitDef.Node node, String port, Map<Integer, Map<String, int[]>> values) {
-        int[] arr = values.getOrDefault(node.id, Map.of()).get(port);
-        return arr != null && arr.length > 0 ? arr[0] : 0;
-    }
-
     private static Map<String, CircuitDef.End> buildWireMap(CircuitDef circuit) {
         Map<String, CircuitDef.End> map = new HashMap<>();
         for (CircuitDef.Wire wire : circuit.wires) {
@@ -214,11 +201,21 @@ public final class CircuitSimulator {
             case 2 -> raw / 4;
             default -> raw;
         };
-        int[] result = new int[Math.max(1, bits)];
-        for (int i = 0; i < result.length; i++) {
+        return valueToBits(value, bits);
+    }
+
+    /** Binary representation of a value, least significant bit first. */
+    public static int[] valueToBits(int value, int bits) {
+        int size = Math.max(1, bits);
+        int[] result = new int[size];
+        for (int i = 0; i < size; i++) {
             result[i] = (value >> i) & 1;
         }
         return result;
+    }
+
+    public static int maskOf(int bits) {
+        return bits == 1 ? 1 : bits == 2 ? 3 : bits >= 31 ? Integer.MAX_VALUE : (1 << bits) - 1;
     }
 
     public static int valueToRaw(int value, int bits) {

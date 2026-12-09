@@ -18,8 +18,22 @@ public final class LogicBlockClient {
 
     @SubscribeEvent
     static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> Minecraft.getInstance().getBlockColors()
-                .register(LogicBlockClient::tintFace, LogicBlockMod.CIRCUIT_BLOCK.get()));
+        event.enqueueWork(() -> {
+            Minecraft.getInstance().getBlockColors().register(LogicBlockClient::tintFace,
+                    LogicBlockMod.CIRCUIT_BLOCK.get());
+            Minecraft.getInstance().getBlockColors().register(LogicBlockClient::tintCable,
+                    LogicBlockMod.CABLE_BLOCK.get());
+        });
+    }
+
+    private static int tintCable(BlockState state, BlockAndTintGetter level, BlockPos pos, int tintIndex) {
+        if (!(level.getBlockEntity(pos) instanceof CableBlockEntity cable)) {
+            return CircuitColors.rgb(CableType.LOSSY_4.colorIndex);
+        }
+        CableType type = cable.getCableType();
+        float ratio = cable.getValue().bitLength() == 0 ? 0.0F
+                : Math.min(1.0F, cable.getValue().floatValue() / Math.max(1, type.maxLaneValue()));
+        return CircuitColors.scaleRgb(type.colorIndex, 0.35F + 0.65F * ratio);
     }
 
     @SubscribeEvent
@@ -27,31 +41,43 @@ public final class LogicBlockClient {
         MenuScreens.ScreenConstructor<ChipTableMenu, ChipTableScreen> constructor =
                 (menu, inventory, title) -> new ChipTableScreen(menu);
         event.register(LogicBlockMod.CHIP_TABLE_MENU.get(), constructor);
+        MenuScreens.ScreenConstructor<CableBoxMenu, CableBoxScreen> boxConstructor =
+                (menu, inventory, title) -> new CableBoxScreen(menu);
+        event.register(LogicBlockMod.CABLE_BOX_MENU.get(), boxConstructor);
     }
 
     @SubscribeEvent
     static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
-        if (!Boolean.getBoolean("logicblock.devgui") || devGuiOpened) {
+        String mode = System.getProperty("logicblock.devgui", "");
+        if (mode.isEmpty() || devGuiOpened) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null && minecraft.level != null && minecraft.screen == null) {
-            devGuiOpened = true;
-            CircuitDef demo = CircuitDef.blank("Chip Demo");
-            CircuitDef.Node a = demo.addNode("INPUT", "A", 10, 20, 3, 4);
-            CircuitDef.Node chip = demo.addNode("CHIP", "Half Adder", 150, 120, 5, 1);
-            chip.chip = CircuitPresets.create("Half Adder");
-            CircuitDef.Node out = demo.addNode("OUTPUT", "Sum", 340, 20, 2, 4);
-            for (int bit = 0; bit < 4; bit++) {
-                demo.connect(CircuitDef.End.of(a.id, "y", bit), CircuitDef.End.of(out.id, "a", bit));
-            }
-            demo.connect(CircuitDef.End.of(a.id, "y", 3), CircuitDef.End.of(chip.id, "A", 0));
-            demo.refreshPorts();
-            minecraft.setScreen(new ChipTableScreen(
-                    new ChipTableMenu(-1, minecraft.player.getInventory(),
-                            minecraft.player.blockPosition(), minecraft.player.getInventory().selected),
-                    demo));
+        if (minecraft.player == null || minecraft.level == null || minecraft.screen == null) {
+            return;
         }
+        devGuiOpened = true;
+        if ("box".equals(mode)) {
+            BlockPos pos = minecraft.player.blockPosition().above();
+            minecraft.level.setBlock(pos, LogicBlockMod.CABLE_BOX.get().defaultBlockState(), 3);
+            minecraft.setScreen(new CableBoxScreen(
+                    new CableBoxMenu(-1, minecraft.player.getInventory(), pos)));
+            return;
+        }
+        CircuitDef demo = CircuitDef.blank("Chip Demo");
+        CircuitDef.Node a = demo.addNode("INPUT", "A", 10, 20, 3, 4);
+        CircuitDef.Node chip = demo.addNode("CHIP", "Half Adder", 150, 120, 5, 1);
+        chip.chip = CircuitPresets.create("Half Adder");
+        CircuitDef.Node out = demo.addNode("OUTPUT", "Sum", 340, 20, 2, 4);
+        for (int bit = 0; bit < 4; bit++) {
+            demo.connect(CircuitDef.End.of(a.id, "y", bit), CircuitDef.End.of(out.id, "a", bit));
+        }
+        demo.connect(CircuitDef.End.of(a.id, "y", 3), CircuitDef.End.of(chip.id, "A", 0));
+        demo.refreshPorts();
+        minecraft.setScreen(new ChipTableScreen(
+                new ChipTableMenu(-1, minecraft.player.getInventory(),
+                        minecraft.player.blockPosition(), minecraft.player.getInventory().selected),
+                demo));
     }
 
     private static boolean devGuiOpened;

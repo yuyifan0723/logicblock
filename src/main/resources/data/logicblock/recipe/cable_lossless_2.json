@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "L": {
+      "item": "logicblock:cable_lossless_1"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "S": {
+      "item": "minecraft:stone"
+    }
+  },
+  "pattern": [
+    "LRL",
+    "CSC",
+    "LRL"
+  ],
+  "result": {
+    "count": 4,
+    "id": "logicblock:cable_lossless_2"
+  }
+}

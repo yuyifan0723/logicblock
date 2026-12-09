@@ -1,0 +1,130 @@
+package com.logicblock;
+
+import java.math.BigInteger;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(LogicBlockMod.MODID)
+@PrefixGameTestTemplate(false)
+public class CableGameTests {
+    private static final BlockPos CHIP = new BlockPos(0, 1, 2);
+
+    /** A chip that reads a redstone block and forwards the value onto the east face. */
+    private static CircuitBlockEntity sourceChip(GameTestHelper helper, int outputColor) {
+        helper.setBlock(CHIP, LogicBlockMod.CIRCUIT_BLOCK.get());
+        CircuitBlockEntity chip = helper.getBlockEntity(CHIP);
+        CircuitDef def = CircuitDef.blank("Source");
+        CircuitDef.Node in = def.addNode("INPUT", "A", 0, 0, 0, 4);
+        CircuitDef.Node out = def.addNode("OUTPUT", "Y", 120, 0, outputColor, 4);
+        for (int bit = 0; bit < 4; bit++) {
+            def.connect(CircuitDef.End.of(in.id, "y", bit), CircuitDef.End.of(out.id, "a", bit));
+        }
+        chip.setCircuit(def);
+        chip.setFaceColor(Direction.DOWN.ordinal(), 0);
+        chip.setFaceColor(Direction.EAST.ordinal(), outputColor);
+        helper.setBlock(CHIP.below(), Blocks.REDSTONE_BLOCK);
+        return chip;
+    }
+
+    private static CableBlockEntity cable(GameTestHelper helper, BlockPos pos, CableType type) {
+        helper.setBlock(pos, LogicBlockMod.CABLE_BLOCK.get());
+        CableBlockEntity entity = helper.getBlockEntity(pos);
+        entity.setType(type);
+        return entity;
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void lossyCableLosesOnePointEveryTwoBlocks(GameTestHelper helper) {
+        sourceChip(helper, 3);
+        CableBlockEntity first = cable(helper, CHIP.east(), CableType.LOSSY_4);
+        CableBlockEntity second = cable(helper, CHIP.east(2), CableType.LOSSY_4);
+        CableBlockEntity third = cable(helper, CHIP.east(3), CableType.LOSSY_4);
+        CableBlockEntity fourth = cable(helper, CHIP.east(4), CableType.LOSSY_4);
+
+        helper.startSequence()
+                .thenExecuteAfter(4, () -> {
+                    helper.assertTrue(first.getValue().equals(BigInteger.valueOf(15)),
+                            "distance 0 should be 15, got " + first.getValue());
+                    helper.assertTrue(second.getValue().equals(BigInteger.valueOf(15)),
+                            "distance 1 should still be 15, got " + second.getValue());
+                    helper.assertTrue(third.getValue().equals(BigInteger.valueOf(14)),
+                            "distance 2 should decay to 14, got " + third.getValue());
+                    helper.assertTrue(fourth.getValue().equals(BigInteger.valueOf(14)),
+                            "distance 3 should still be 14, got " + fourth.getValue());
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void losslessCableDoesNotDecay(GameTestHelper helper) {
+        sourceChip(helper, 3);
+        CableBlockEntity near = cable(helper, CHIP.east(), CableType.LOSSLESS_8);
+        CableBlockEntity far = cable(helper, CHIP.east(6), CableType.LOSSLESS_8);
+        for (int step = 2; step <= 5; step++) {
+            cable(helper, CHIP.east(step), CableType.LOSSLESS_8);
+        }
+
+        helper.startSequence()
+                .thenExecuteAfter(4, () -> {
+                    helper.assertTrue(near.getValue().equals(BigInteger.valueOf(15)), "near lossless should be 15");
+                    helper.assertTrue(far.getValue().equals(BigInteger.valueOf(15)),
+                            "lossless must not decay, got " + far.getValue());
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void wideCableCannotBendButFourBitLossyCan(GameTestHelper helper) {
+        sourceChip(helper, 3);
+        cable(helper, CHIP.east(), CableType.LOSSY_8);
+        cable(helper, CHIP.east(2), CableType.LOSSY_8);
+
+        CableItem wide = LogicBlockMod.CABLE_ITEMS.get(CableType.LOSSY_8).get();
+        // A cable above the middle of the run would leave that cable with three links.
+        helper.assertTrue(!wide.isPlacementAllowed(helper.getLevel(), helper.absolutePos(CHIP.east(2).above())),
+                "8-bit lossy cable must not create a bend, but got "
+                        + wide.describePlacement(helper.getLevel(), helper.absolutePos(CHIP.east(2).above())));
+        helper.assertTrue(wide.isPlacementAllowed(helper.getLevel(), helper.absolutePos(CHIP.east(3))),
+                "8-bit lossy cable must continue straight");
+
+        BlockPos row = new BlockPos(1, 1, 0);
+        cable(helper, row, CableType.LOSSY_4);
+        cable(helper, row.east(), CableType.LOSSY_4);
+        CableItem thin = LogicBlockMod.CABLE_ITEMS.get(CableType.LOSSY_4).get();
+        helper.assertTrue(thin.isPlacementAllowed(helper.getLevel(), helper.absolutePos(row.east().above())),
+                "4-bit lossy cable is allowed to bend");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void chipReadsValueFromCable(GameTestHelper helper) {
+        sourceChip(helper, 3);
+        cable(helper, CHIP.east(), CableType.LOSSY_4);
+
+        BlockPos readerPos = CHIP.east(2);
+        helper.setBlock(readerPos, LogicBlockMod.CIRCUIT_BLOCK.get());
+        CircuitBlockEntity reader = helper.getBlockEntity(readerPos);
+        CircuitDef def = CircuitDef.blank("Reader");
+        CircuitDef.Node in = def.addNode("INPUT", "A", 0, 0, 3, 4);
+        CircuitDef.Node out = def.addNode("OUTPUT", "Y", 120, 0, 2, 4);
+        for (int bit = 0; bit < 4; bit++) {
+            def.connect(CircuitDef.End.of(in.id, "y", bit), CircuitDef.End.of(out.id, "a", bit));
+        }
+        reader.setCircuit(def);
+        reader.setFaceColor(Direction.WEST.ordinal(), 3);
+        reader.setFaceColor(Direction.EAST.ordinal(), 2);
+
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(reader.getOutput(Direction.EAST) == 15,
+                            "reader should emit 15 from the cable value, got " + reader.getOutput(Direction.EAST));
+                })
+                .thenSucceed();
+    }
+}

@@ -68,7 +68,7 @@ neoForge {
                 programArguments.addAll '--quickPlaySingleplayer', project.property('quickPlayWorld').toString()
             }
             if (project.hasProperty('devGui')) {
-                systemProperty 'logicblock.devgui', 'true'
+                systemProperty 'logicblock.devgui', project.property('devGui').toString()
             }
         }
 

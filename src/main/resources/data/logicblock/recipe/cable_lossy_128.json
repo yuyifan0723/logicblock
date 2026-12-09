@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "C": {
+      "item": "logicblock:cable_lossy_32"
+    }
+  },
+  "pattern": [
+    " C ",
+    "GCG",
+    " C "
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:cable_lossy_128"
+  }
+}

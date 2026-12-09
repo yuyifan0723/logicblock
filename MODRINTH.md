@@ -1,58 +1,79 @@
 # Logic Block / 逻辑方块
 
-可编程红石电路系统：在图形化编辑器里搭门电路，封装成芯片，再放置成方块运行。
+可编程红石电路系统：在图形化编辑器里搭门电路，封装成芯片，用线缆把芯片连成整机。
 A programmable redstone circuit system: build gate circuits in a graphical editor, package them
-into chips, then place them as blocks that run in-world.
+into chips, and wire those chips together with multi-bit cables.
 
 ---
 
 ## 中文说明
 
-### 它能做什么
+### 组件
 
-- **芯片封装台**：手持逻辑电路右键打开电路编辑器；编辑结果直接写回这块电路。
-- **逻辑电路**：既是可放置的方块，也是别的电路里的**黑盒芯片**。芯片内部细节默认隐藏，只保留端口名，避免引脚不明。
-- **逻辑扳手**：潜行右键任意方块循环当前总线颜色；右键电路方块的面即把该面涂成当前颜色；潜行右键电路方块可连同电路数据一起拾取回背包。
-- **1 tick 完成运算**：采用拉取式（pull-based）信号模型，输出缓存在方块实体里，邻居同 tick 就能读到新值，没有原版逐格衰减延迟。
+- **芯片封装台**：手持逻辑电路右键打开电路编辑器；编辑结果直接写回这块电路。`封装` 会把当前电路
+  复制成一块新的逻辑电路放入背包。
+- **逻辑电路**：既是可放置的方块，也是别的电路里的**黑盒芯片**。芯片内部细节默认隐藏，只保留端口名。
+- **逻辑扳手**：潜行右键任意方块循环当前总线颜色；右键电路方块的面即涂色；潜行右键电路方块可带数据
+  拾取；潜行右键线缆箱的面可切换该面角色（输入/输出/关闭）。
+- **红石线缆**：10 种规格，分**有损**（4/8/16/32/128 位）与**无损**（1/2/4/8/32 位）。有损线缆每 2 格
+  损失 1 点数值（可通过指令调整）；**只有单位无损线缆与 4 位有损线缆可以拐弯或分路**，其余必须接入
+  线缆箱。
+- **线缆箱**：转弯、分路、并线的枢纽。每面可设角色（输入/输出/关闭）、总线颜色、位宽（1/2/4/8/16/32/
+  64/128）与起始位；面板顶部有通道图，一格代表 8 位，可直观看到每面占用哪几段。同区块内单 tick 完成。
+- **液晶材料链**：液晶基材 → 向列相前驱 → 液晶，用于后续显示面板（见下方配方）。
 
-### 编辑器功能
+### 存储与状态
 
-- 元件库：与门 AND、或门 OR、非门 NOT、与非 NAND、或非 NOR、异或 XOR、同或 XNOR、SR 锁存器，以及输入/输出节点。
-- 画布：拖动节点摆放、从输出引脚拖到输入引脚连线（直角走线）、滚轮缩放、拖动空白平移、Delete 删除选中。
-- 调试面板：逐位切换输入电平，实时显示输出的二进制、数值与红石强度；图例为「高位在左 · =数值 →强度」。
-- 端口宽度：1 位 / 2 位 / 4 位，多位端口会标出位号（3 2 1 0），高位在上/在左。
-- 文件管理：保存与加载 `.logicblock` 电路文件，目录为 `config/logicblock/circuits/`。
+芯片内部**不做锁存**：门电路全部是组合逻辑，需要保存状态请使用寄存器 / 内存 / 磁盘等专门元件。
+这样芯片方块无需记录内部时序状态，便于做单 tick 批量求值与后续性能优化。
+
+### 编辑器
+
+- 元件库：AND、OR、NOT、NAND、NOR、XOR、XNOR，以及输入/输出节点与芯片。
+- 画布：拖动节点摆放；从输出引脚拖到输入引脚连线，**走线自动绕开其他元件本体**并保持直角；
+  滚轮缩放、拖动空白平移、Delete 删除选中。
+- 位序统一为**高位在左/在上**，引脚标注位号（如 `A 3`、`2`、`1`、`0`）。
+- 调试面板：逐位切换输入，输出显示 `二进制 =数值 →强度`。
+- 文件管理：`config/logicblock/circuits/*.logicblock`（JSON，与独立网页编辑器互通）。
 - 内置芯片：AND Demo、Half Adder（半加器）、Full Adder（全加器）。
 
-### 信号与位宽换算
+### 位宽与红石强度换算
 
-| 位宽 | 输入（红石强度 → 数值） | 输出（数值 → 红石强度） |
+| 位宽 | 输入（强度 → 数值） | 输出（数值 → 强度） |
 | --- | --- | --- |
 | 1 位 | 大于 0 记为 1 | 1 → 15，0 → 0 |
 | 2 位 | 0-3 → 0，4-7 → 1，8-11 → 2，12-15 → 3 | 0 → 0，1 → 7，2 → 11，3 → 15 |
 | 4 位 | 直接取 0-15 | 直接取 0-15 |
 
-门电路本身是**单比特**的，多位总线需要按位摆放多个门（与网页版编辑器一致）。
-
-### 颜色总线
-
-方块每个面可以涂成 6 种颜色之一。某个面涂成与输入节点相同的颜色，该面就读入这个端口；
-涂成与输出节点相同的颜色，该面就输出这个端口。一个端口可以绑定多个面。
+线缆按同一套映射承载更宽总线（最高 128 位），有损线缆按距离扣减数值。
 
 ### 兼容性
 
 - Minecraft **1.21.1**，NeoForge **21.1.236 及以上**，Java 21。
-- 逻辑扳手已登记到公共标签 `#c:tools/wrench`；其他模组的扳手若使用该标签或名称含 `wrench`
-  （例如 Create 机械动力的扳手），潜行右键我们的电路方块同样可以带数据拆除。
-- 电路文件 `.logicblock` 为 JSON 格式，与独立的网页版电路编辑器格式互通。
+- 逻辑扳手登记在公共标签 `#c:tools/wrench`；使用该标签或名称含 `wrench` 的第三方扳手
+  （例如 Create 机械动力）潜行右键我们的电路方块也能带数据拆除。
+- 线缆箱面板与电路编辑器共用同一套界面组件（配色、按钮、命中测试）。
 
 ### 合成
 
-| 产物 | 配方（3×3，从上到下、从左到右） |
+| 产物 | 配方 |
 | --- | --- |
 | 芯片封装台 | 望远镜 / 红石 / 剪刀 · 石头 / 铁锭 / 石头 · 木板 / 空 / 木板 |
-| 逻辑电路（空） | 空 / 红石火把 / 空 · 中继器 / 红石块 / 比较器 · 石头 / 石头 / 石头 |
-| 逻辑扳手 | 空 / 铁锭 / 空 · 铁锭 / 空 / 空 · 铁锭 / 空 / 空（另有左右镜像配方一张） |
+| 逻辑电路（空） | 空 / 红石火把 / 空 · 中继器 / 红石块 / 比较器 · 石头 ×3 |
+| 逻辑扳手 | 空 / 铁锭 / 空 · 铁锭 / 空 / 空 · 铁锭 / 空 / 空（另有左右镜像一张） |
+| 线缆箱 | 铁锭 / 平滑石头 / 铁锭 · 平滑石头 / 空 / 平滑石头 · 铁锭 / 平滑石头 / 铁锭 → 8 个 |
+| 4 位有损线缆 | 空 / 红石 / 空 · 红石 / 石头 / 红石 · 空 / 红石 / 空 → 4 个 |
+| 8/16/32 位有损线缆 | 上一级线缆 / 红石 / 上一级线缆 · 红石 / 石头 / 红石 · 上一级线缆 / 红石 / 上一级线缆 → 4 个 |
+| 128 位有损线路 | 空 / 32 位线缆 / 空 · 32 位线缆 / 金锭 / 32 位线缆 · 空 / 32 位线缆 / 空 → 1 个 |
+| 单位无损线缆 | 空 / 红石 / 空 · 铜锭 / 石头 / 铜锭 · 空 / 红石 / 空 → 4 个 |
+| 2/4/8 位无损线缆 | 上一级线缆 / 红石 / 上一级线缆 · 铜锭 / 石头 / 铜锭 · 上一级线缆 / 红石 / 上一级线缆 → 4 个 |
+| 32 位无损线路 | 空 / 8 位无损线缆 / 空 · 8 位无损线缆 / 金锭 / 8 位无损线缆 · 空 / 8 位无损线缆 / 空 → 1 个 |
+| 液晶基材 | 无序：地狱疣 ×2 + 蜂蜜瓶 + 萤石粉 → 2 个 |
+| 向列相前驱 | 空 / 基材 / 空 · 铜锭 / 红石 / 铜锭 · 空 / 基材 / 空 → 2 个 |
+| 液晶 | 空 / 玻璃板 / 空 · 前驱 / 金锭 / 前驱 · 空 / 玻璃板 / 空 → 2 个 |
+
+液晶配方链的设计依据：先由含胆甾醇的有机物（地狱疣 + 蜂蜜 + 萤石粉作氧化/掺杂源）制得**基材**，
+再用铜面做**取向层**得到向列相前驱，最后夹入玻璃盒与金电极封装成可用液晶。
 
 ### 已知限制
 
@@ -69,67 +90,50 @@ into chips, then place them as blocks that run in-world.
 
 ## English
 
-### What it does
+### Components
 
-- **Chip Packaging Table**: hold a logic circuit and right-click the table to open the circuit
-  editor. Your edits are written straight back into that circuit.
-- **Logic Circuit**: both a placeable block and a **black-box chip** inside other circuits.
-  Chip internals stay hidden while port names are preserved, so pins are never ambiguous.
-- **Logic Wrench**: sneak + right-click any block to cycle the active bus color; right-click a
-  circuit face to paint it; sneak + right-click a circuit block to pick it up with its data.
-- **Single-tick evaluation**: a pull-based signal model with cached outputs, so neighbours read
-  the new value in the same tick. No vanilla per-dust decay delay.
+- **Chip Packaging Table**: hold a logic circuit and right-click to edit it; edits are written
+  back into that circuit. `Chip` copies the current circuit into a new item.
+- **Logic Circuit**: a placeable block and a black-box chip inside other circuits. Internals are
+  hidden, port names stay visible.
+- **Logic Wrench**: sneak + right-click any block to cycle the bus colour; right-click a circuit
+  face to paint it; sneak + right-click a circuit to pick it up with data; sneak + right-click a
+  cable box face to cycle its role.
+- **Redstone Cable**: 10 specs, lossy (4/8/16/32/128 bit) and lossless (1/2/4/8/32 bit). Lossy
+  runs lose one value point every 2 blocks (adjustable by command). Only the 1-bit lossless and
+  the 4-bit lossy cable may bend or branch; everything else must terminate at a cable box.
+- **Cable Box**: the junction hub for bends, splits and merges. Each face has a role, a bus
+  colour, a lane width (1-128) and a lane offset; the panel shows a lane map where one cell is
+  8 bits. Same-chunk traffic resolves within one tick.
+- **Liquid crystal chain**: base → nematic precursor → liquid crystal, the material for display
+  panels.
+
+### State and storage
+
+Chips contain **no latches**: gate circuits are purely combinational. Use registers, memory or
+disks for state, which keeps chip blocks stateless and makes single-tick batch evaluation and
+later optimisations straightforward.
 
 ### Editor
 
-- Component palette: AND, OR, NOT, NAND, NOR, XOR, XNOR, SR latch, plus input and output nodes.
-- Canvas: drag nodes, drag from an output pin to an input pin to wire (right-angle routing),
-  scroll to zoom, drag empty space to pan, Delete removes the selection.
-- Simulation panel: toggle each input bit and watch outputs as binary, value and redstone
-  strength. Legend: MSB left, `= value`, `-> strength`.
-- Port widths of 1, 2 or 4 bits, with bit indices labelled (3 2 1 0), most significant first.
-- File manager: save and load `.logicblock` circuit files under `config/logicblock/circuits/`.
+- Palette: AND, OR, NOT, NAND, NOR, XOR, XNOR, input/output nodes and chips.
+- Canvas: drag nodes; drag from an output pin to an input pin to wire - routing now **bends
+  around component bodies** and stays orthogonal; scroll to zoom, drag empty space to pan,
+  Delete removes the selection.
+- Bit order is most-significant-first (left/top), pins are labelled with their bit index.
+- Simulation panel: toggle input bits; outputs read `binary =value ->strength`.
+- File manager: `config/logicblock/circuits/*.logicblock` (JSON, interchangeable with the
+  standalone web editor).
 - Built-in chips: AND Demo, Half Adder, Full Adder.
-
-### Signal mapping
-
-| Width | Input (strength to value) | Output (value to strength) |
-| --- | --- | --- |
-| 1 bit | any strength above 0 counts as 1 | 1 -> 15, 0 -> 0 |
-| 2 bit | 0-3 -> 0, 4-7 -> 1, 8-11 -> 2, 12-15 -> 3 | 0 -> 0, 1 -> 7, 2 -> 11, 3 -> 15 |
-| 4 bit | raw 0-15 | raw 0-15 |
-
-Gates themselves are single-bit, so a multi-bit bus needs one gate per bit (same as the
-standalone web editor).
-
-### Colors as buses
-
-Each block face can be painted with one of six colors. A face painted like an input node reads
-that port; a face painted like an output node emits it. One port may be bound to several faces.
 
 ### Compatibility
 
 - Minecraft **1.21.1**, NeoForge **21.1.236 or newer**, Java 21.
-- The Logic Wrench is registered under the common `#c:tools/wrench` tag. Wrenches from other
-  mods that use that tag or have `wrench` in their id (for example Create) can also pick up our
-  circuit blocks with their data intact when sneaking.
-- `.logicblock` files are JSON and interchangeable with the standalone web circuit editor.
-
-### Crafting
-
-| Result | 3x3 pattern, top-left to bottom-right |
-| --- | --- |
-| Chip Packaging Table | telescope / redstone / shears - stone / iron ingot / stone - planks / empty / planks |
-| Logic Circuit (empty) | empty / redstone torch / empty - repeater / block of redstone / comparator - stone / stone / stone |
-| Logic Wrench | empty / iron / empty - iron / empty / empty - iron / empty / empty (plus a mirrored recipe) |
-
-### Known limitations
-
-- Textures are placeholders for now and will be replaced.
-- On multiplayer servers, circuit files are stored in the server's own config directory.
-- NeoForge builds older than 21.1.236 are untested, so they are not declared compatible.
+- The wrench is registered under `#c:tools/wrench`; third-party wrenches using that tag or an id
+  containing `wrench` (e.g. Create) can also pick up circuit blocks with their data.
+- The cable box panel reuses the editor's UI kit (colours, buttons, hit testing).
 
 ### License and feedback
 
 MIT licensed. Source: https://github.com/yuyifan0723/logicblock
-Please open an issue on the repository for bugs or suggestions.
+Please open an issue for bugs or suggestions.

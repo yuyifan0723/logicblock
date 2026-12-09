@@ -14,13 +14,19 @@ A programmable redstone circuit system.
 
 ## Editor
 
-- Component palette: AND/OR/NOT/NAND/NOR/XOR/XNOR, latch, input/output, chips
+- Component palette: AND/OR/NOT/NAND/NOR/XOR/XNOR, input/output, chips
   (built-in half/full adder plus logic circuits in your inventory).
-- Drag nodes, drag from an output pin to an input pin to wire, scroll to zoom,
-  drag empty space to pan, Delete removes the selection.
+- Drag nodes, drag from an output pin to an input pin to wire; routing bends around component
+  bodies and stays orthogonal. Scroll to zoom, drag empty space to pan, Delete removes selection.
+- Bit order is most significant first and pins are labelled with their bit index.
 - Simulation panel toggles input bits and shows output bits live.
 - Files: save/load `.logicblock` JSON under `config/logicblock/circuits`.
   The format is compatible with the standalone HTML editor.
+
+## State and storage
+
+Chips are purely combinational: there are no latches inside a circuit. Use registers, memory or
+disks for state so chip blocks stay stateless and can be batch-evaluated in one tick.
 
 ## World behavior
 

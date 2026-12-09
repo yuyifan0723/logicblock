@@ -21,6 +21,7 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 @Mod(LogicBlockMod.MODID)
@@ -48,6 +49,47 @@ public class LogicBlockMod {
                     .strength(3.0F, 6.0F)
                     .sound(SoundType.METAL)));
 
+    public static final DeferredBlock<CableBlock> CABLE_BLOCK = BLOCKS.register("cable",
+            () -> new CableBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(0.4F)
+                    .sound(SoundType.AMETHYST)
+                    .noOcclusion()
+                    .noCollission()));
+
+    public static final DeferredBlock<CableBoxBlock> CABLE_BOX = BLOCKS.register("cable_box",
+            () -> new CableBoxBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(2.0F, 6.0F)
+                    .sound(SoundType.LANTERN)));
+
+    public static final DeferredItem<BlockItem> CABLE_BOX_ITEM = ITEMS.register("cable_box",
+            () -> new BlockItem(CABLE_BOX.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CableBoxBlockEntity>> CABLE_BOX_ENTITY =
+            BLOCK_ENTITIES.register("cable_box", () -> BlockEntityType.Builder
+                    .of(CableBoxBlockEntity::new, CABLE_BOX.get())
+                    .build(null));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<CableBoxMenu>> CABLE_BOX_MENU =
+            MENUS.register("cable_box", () -> IMenuTypeExtension.create(CableBoxMenu::new));
+
+    public static final java.util.Map<CableType, DeferredItem<CableItem>> CABLE_ITEMS =
+            new java.util.EnumMap<>(CableType.class);
+
+    static {
+        for (CableType type : CableType.values()) {
+            CABLE_ITEMS.put(type, ITEMS.register(type.itemName(),
+                    () -> new CableItem(type, CABLE_BLOCK.get(), new Item.Properties())));
+        }
+    }
+
+    @Nullable
+    public static ItemStack cableItemStack(CableType type) {
+        DeferredItem<CableItem> item = CABLE_ITEMS.get(type);
+        return item == null ? null : new ItemStack(item.get());
+    }
+
     public static final DeferredItem<BlockItem> CHIP_TABLE_ITEM = ITEMS.register("chip_table",
             () -> new BlockItem(CHIP_TABLE.get(), new Item.Properties()));
 
@@ -57,9 +99,24 @@ public class LogicBlockMod {
     public static final DeferredItem<WrenchItem> LOGIC_WRENCH = ITEMS.register("logic_wrench",
             () -> new WrenchItem(new Item.Properties().stacksTo(1)));
 
+    // Materials for display panels (see the liquid crystal chain in the recipes).
+    public static final DeferredItem<Item> LIQUID_CRYSTAL_BASE = ITEMS.register("liquid_crystal_base",
+            () -> new Item(new Item.Properties()));
+
+    public static final DeferredItem<Item> NEMATIC_PRECURSOR = ITEMS.register("nematic_precursor",
+            () -> new Item(new Item.Properties()));
+
+    public static final DeferredItem<Item> LIQUID_CRYSTAL = ITEMS.register("liquid_crystal",
+            () -> new Item(new Item.Properties()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CircuitBlockEntity>> CIRCUIT_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("circuit_block", () -> BlockEntityType.Builder
                     .of(CircuitBlockEntity::new, CIRCUIT_BLOCK.get())
+                    .build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CableBlockEntity>> CABLE_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register("cable", () -> BlockEntityType.Builder
+                    .of(CableBlockEntity::new, CABLE_BLOCK.get())
                     .build(null));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ChipTableMenu>> CHIP_TABLE_MENU =
@@ -73,6 +130,13 @@ public class LogicBlockMod {
                         output.accept(CHIP_TABLE.get());
                         output.accept(LOGIC_CIRCUIT.get());
                         output.accept(LOGIC_WRENCH.get());
+                        output.accept(CABLE_BOX.get());
+                        output.accept(LIQUID_CRYSTAL_BASE.get());
+                        output.accept(NEMATIC_PRECURSOR.get());
+                        output.accept(LIQUID_CRYSTAL.get());
+                        for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
+                            output.accept(item.get());
+                        }
                     })
                     .build());
 

@@ -28,24 +28,27 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     private static final int NODE_W = 64;
     private static final int PIN_SPACING = 8;
 
-    private static final int BG = 0xF00B1220;
-    private static final int PANEL = 0xF0121A28;
-    private static final int LINE = 0xFF22304A;
-    private static final int BUTTON = 0xFF1B2637;
-    private static final int BUTTON_HOVER = 0xFF2A3D58;
-    private static final int TEXT = 0xFFD6E2F2;
-    private static final int TEXT_DIM = 0xFF7C90AD;
-    private static final int ACCENT = 0xFF3B82C4;
-    private static final int OK = 0xFF34D399;
+    private static final int BG = EditorUi.BG;
+    private static final int PANEL = EditorUi.PANEL;
+    private static final int LINE = EditorUi.LINE;
+    private static final int BUTTON = EditorUi.BUTTON;
+    private static final int BUTTON_HOVER = EditorUi.BUTTON_HOVER;
+    private static final int TEXT = EditorUi.TEXT;
+    private static final int TEXT_DIM = EditorUi.TEXT_DIM;
+    private static final int ACCENT = EditorUi.ACCENT;
+    private static final int OK = EditorUi.OK;
 
     private static final String[] GATE_TYPES = {
-            "AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR", "LATCH"
+            "AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR"
     };
 
     private final ChipTableMenu menu;
     private final CircuitDef initialCircuit;
-    private final List<Hit> hits = new ArrayList<>();
+    private final List<EditorUi.Hit> hits = new ArrayList<>();
     private final List<Pin> pins = new ArrayList<>();
+    private final Map<Integer, List<double[]>> wirePaths = new HashMap<>();
+    private final Map<CircuitDef.Wire, CachedRoute> routeCache = new HashMap<>();
+    private long layoutRevision = 1;
 
     private CircuitDef circuit;
     private EditBox nameBox;
@@ -132,6 +135,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         labelBox.setResponder(value -> {
             if (selectedNode != null) {
                 selectedNode.label = value.isBlank() ? selectedNode.type : value;
+                layoutRevision++;
             }
         });
         addRenderableWidget(labelBox);
@@ -155,6 +159,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     }
 
     private void recompute() {
+        layoutRevision++;
         for (CircuitDef.Node node : circuit.nodes) {
             node.debugValues();
         }
@@ -232,6 +237,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             graphics.fill(canvasLeft, y, canvasRight, y + 1, 0xFF101B2C);
         }
 
+        wirePaths.clear();
         for (int i = 0; i < circuit.wires.size(); i++) {
             CircuitDef.Wire wire = circuit.wires.get(i);
             if (wire == null || wire.from == null || wire.to == null) {
@@ -243,12 +249,14 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
                 continue;
             }
             int color = i == selectedWireIndex ? 0xFFF59E0B : (bitAt(wire.from) != 0 ? OK : 0xFF40536E);
-            drawWire(graphics, from[0], from[1], to[0], to[1], color);
+            List<double[]> path = routedPath(wire, from, to);
+            wirePaths.put(i, path);
+            strokePath(graphics, path, color, false);
         }
         if (mode == Mode.WIRE && wireFrom != null) {
             double[] from = pinPosition(wireFrom);
             if (from != null) {
-                drawDashedWire(graphics, from[0], from[1], wireX, wireY, 0xFFF59E0B);
+                strokePath(graphics, livePath(from, wireX, wireY), 0xFFF59E0B, true);
             }
         }
 
@@ -257,19 +265,84 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         }
     }
 
-    private void drawWire(GuiGraphics graphics, double x1, double y1, double x2, double y2, int color) {
-        int mid = (int) ((x1 + x2) / 2);
-        graphics.fill(Math.min((int) x1, mid), (int) y1, Math.max((int) x1, mid) + 1, (int) y1 + 2, color);
-        graphics.fill(mid, (int) Math.min(y1, y2), mid + 2, (int) Math.max(y1, y2) + 2, color);
-        graphics.fill(Math.min(mid, (int) x2), (int) y2, Math.max(mid, (int) x2) + 1, (int) y2 + 2, color);
+    /** Screen polyline for a stored wire, cached in circuit space until the layout changes. */
+    private List<double[]> routedPath(CircuitDef.Wire wire, double[] start, double[] end) {
+        CachedRoute cached = routeCache.get(wire);
+        if (cached != null && cached.revision() == layoutRevision) {
+            return toScreen(cached.points());
+        }
+        List<WireRouter.Rect> obstacles = obstaclesExcept(wire.from.node, wire.to.node);
+        List<int[]> points = WireRouter.route(
+                (int) Math.round(toCircuitX(start[0])), (int) Math.round(toCircuitY(start[1])),
+                (int) Math.round(toCircuitX(end[0])), (int) Math.round(toCircuitY(end[1])), obstacles);
+        if (points == null) {
+            points = fallbackPoints((int) toCircuitX(start[0]), (int) toCircuitY(start[1]),
+                    (int) toCircuitX(end[0]), (int) toCircuitY(end[1]));
+        }
+        routeCache.put(wire, new CachedRoute(layoutRevision, points));
+        return toScreen(points);
     }
 
-    private void drawDashedWire(GuiGraphics graphics, double x1, double y1, double x2, double y2, int color) {
-        int mid = (int) ((x1 + x2) / 2);
-        dashedLine(graphics, (int) x1, (int) y1, mid, (int) y1, color);
-        dashedLine(graphics, mid, (int) y1, mid, (int) y2, color);
-        dashedLine(graphics, mid, (int) y2, (int) x2, (int) y2, color);
+    /** Live routing while a wire is being dragged; not cached because the cursor moves. */
+    private List<double[]> livePath(double[] start, double endX, double endY) {
+        List<WireRouter.Rect> obstacles = obstaclesExcept(wireFrom == null ? -1 : wireFrom.node, -1);
+        List<int[]> points = WireRouter.route(
+                (int) Math.round(toCircuitX(start[0])), (int) Math.round(toCircuitY(start[1])),
+                (int) Math.round(toCircuitX(endX)), (int) Math.round(toCircuitY(endY)), obstacles);
+        if (points == null) {
+            points = fallbackPoints((int) toCircuitX(start[0]), (int) toCircuitY(start[1]),
+                    (int) toCircuitX(endX), (int) toCircuitY(endY));
+        }
+        return toScreen(points);
     }
+
+    private List<WireRouter.Rect> obstaclesExcept(int keepNodeA, int keepNodeB) {
+        List<WireRouter.Rect> obstacles = new ArrayList<>();
+        for (CircuitDef.Node node : circuit.nodes) {
+            if (node.id == keepNodeA || node.id == keepNodeB) {
+                continue;
+            }
+            obstacles.add(new WireRouter.Rect(node.x - 2, node.y - 2,
+                    node.x + nodeWidth(node) + 2, node.y + layout(node).height() + 2));
+        }
+        return obstacles;
+    }
+
+    private static List<int[]> fallbackPoints(int x1, int y1, int x2, int y2) {
+        List<int[]> points = new ArrayList<>();
+        int mid = (x1 + x2) / 2;
+        points.add(new int[] {x1, y1});
+        points.add(new int[] {mid, y1});
+        points.add(new int[] {mid, y2});
+        points.add(new int[] {x2, y2});
+        return WireRouter.simplify(points);
+    }
+
+    private List<double[]> toScreen(List<int[]> points) {
+        List<double[]> result = new ArrayList<>(points.size());
+        for (int[] point : points) {
+            result.add(new double[] {canvasLeft + panX + point[0] * zoom, canvasTop + panY + point[1] * zoom});
+        }
+        return result;
+    }
+
+    private void strokePath(GuiGraphics graphics, List<double[]> path, int color, boolean dashed) {
+        for (int i = 1; i < path.size(); i++) {
+            double[] a = path.get(i - 1);
+            double[] b = path.get(i);
+            if (dashed) {
+                dashedLine(graphics, (int) a[0], (int) a[1], (int) b[0], (int) b[1], color);
+            } else {
+                graphics.fill(Math.min((int) a[0], (int) b[0]), Math.min((int) a[1], (int) b[1]),
+                        Math.max((int) a[0], (int) b[0]) + 1, Math.max((int) a[1], (int) b[1]) + 2, color);
+            }
+        }
+    }
+
+    private record CachedRoute(long revision, List<int[]> points) {
+    }
+
+
 
     private void dashedLine(GuiGraphics graphics, int x1, int y1, int x2, int y2, int color) {
         int dx = Integer.signum(x2 - x1);
@@ -429,13 +502,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     }
 
     private int button(GuiGraphics graphics, int x, int y, int w, int h, String label, int mouseX, int mouseY, Runnable action) {
-        boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-        graphics.fill(x, y, x + w, y + h, hovered ? BUTTON_HOVER : BUTTON);
-        graphics.fill(x, y, x + w, y + 1, hovered ? ACCENT : LINE);
-        String clipped = font.plainSubstrByWidth(label, w - 2);
-        graphics.drawString(font, clipped, x + (w - font.width(clipped)) / 2, y + (h - 8) / 2, TEXT, false);
-        hits.add(new Hit(x, y, w, h, action));
-        return x + w;
+        return EditorUi.button(graphics, font, hits, x, y, w, h, label, EditorUi.BUTTON, mouseX, mouseY, action);
     }
 
     private void drawPalette(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -530,7 +597,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
                 boolean hovered = mouseX >= bx && mouseX < bx + 15 && mouseY >= y + 14 && mouseY < y + 28;
                 graphics.fill(bx, y + 14, bx + 15, y + 28, on != 0 ? 0xFF14532D : (hovered ? BUTTON_HOVER : BUTTON));
                 graphics.drawString(font, String.valueOf(on), bx + 5, y + 18, on != 0 ? 0xFF86EFAC : TEXT_DIM, false);
-                hits.add(new Hit(bx, y + 14, 15, 14, () -> {
+                hits.add(new EditorUi.Hit(bx, y + 14, 15, 14, () -> {
                     values[bit] = values[bit] != 0 ? 0 : 1;
                     recompute();
                 }));
@@ -581,7 +648,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
                     graphics.fill(swx, y + 14, swx + 15, y + 15, 0xFFFFFFFF);
                 }
                 int index = i;
-                hits.add(new Hit(swx, y, 15, 15, () -> {
+                hits.add(new EditorUi.Hit(swx, y, 15, 15, () -> {
                     selectedNode.color = CircuitColors.HEX[index];
                     recompute();
                 }));
@@ -622,10 +689,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     }
 
     private static String shortGateName(String type) {
-        return switch (type) {
-            case "LATCH" -> "SR";
-            default -> type;
-        };
+        return type;
     }
 
     private void drawFileOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -655,7 +719,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (fileOverlay) {
             if (button == 0) {
-                for (Hit hit : List.copyOf(hits)) {
+                for (EditorUi.Hit hit : List.copyOf(hits)) {
                     if (hit.contains(mouseX, mouseY)) {
                         hit.action().run();
                         return true;
@@ -671,7 +735,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         // on nodes again after typing a name.
         setFocused(null);
         if (button == 0) {
-            for (Hit hit : List.copyOf(hits)) {
+            for (EditorUi.Hit hit : List.copyOf(hits)) {
                 if (hit.contains(mouseX, mouseY)) {
                     hit.action().run();
                     return true;
@@ -734,6 +798,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
                 if (selectedNode != null) {
                     selectedNode.x = (int) Math.round(toCircuitX(mouseX) - dragOffX);
                     selectedNode.y = (int) Math.round(toCircuitY(mouseY) - dragOffY);
+                    layoutRevision++;
                 }
             }
             case WIRE -> {
@@ -857,9 +922,6 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             case "OUTPUT" -> {
                 node = circuit.addNode("OUTPUT", uniqueLabel("OUT"), (int) centerX(), (int) centerY(), 2, 1);
             }
-            case "LATCH" -> {
-                node = circuit.addNode("LATCH", "LATCH", (int) centerX(), (int) centerY(), 5, 1);
-            }
             default -> {
                 node = circuit.addNode(type, type, (int) centerX(), (int) centerY(), 5, 1);
             }
@@ -971,21 +1033,14 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     }
 
     private int wireAt(double mouseX, double mouseY) {
-        for (int i = circuit.wires.size() - 1; i >= 0; i--) {
-            CircuitDef.Wire wire = circuit.wires.get(i);
-            if (wire == null || wire.from == null || wire.to == null) {
-                continue;
-            }
-            double[] a = pinPosition(wire.from);
-            double[] b = pinPosition(wire.to);
-            if (a == null || b == null) {
-                continue;
-            }
-            int mid = (int) ((a[0] + b[0]) / 2);
-            if (nearSegment(mouseX, mouseY, a[0], a[1], mid, a[1])
-                    || nearSegment(mouseX, mouseY, mid, a[1], mid, b[1])
-                    || nearSegment(mouseX, mouseY, mid, b[1], b[0], b[1])) {
-                return i;
+        for (Map.Entry<Integer, List<double[]>> entry : wirePaths.entrySet()) {
+            List<double[]> path = entry.getValue();
+            for (int i = 1; i < path.size(); i++) {
+                double[] a = path.get(i - 1);
+                double[] b = path.get(i);
+                if (nearSegment(mouseX, mouseY, a[0], a[1], b[0], b[1])) {
+                    return entry.getKey();
+                }
             }
         }
         return -1;
@@ -1060,9 +1115,4 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         }
     }
 
-    private record Hit(int x, int y, int w, int h, Runnable action) {
-        boolean contains(double mouseX, double mouseY) {
-            return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
-        }
-    }
 }

@@ -49,6 +49,23 @@ public class WrenchItem extends Item {
         Player player = context.getPlayer();
         ItemStack stack = context.getItemInHand();
 
+        if (level.getBlockEntity(pos) instanceof CableBoxBlockEntity box) {
+            int face = context.getClickedFace().ordinal();
+            if (!level.isClientSide) {
+                if (player != null && player.isShiftKeyDown()) {
+                    box.cycleRole(face);
+                    if (player != null) {
+                        player.displayClientMessage(Component.translatable("message.logicblock.box_face",
+                                Component.translatable("gui.logicblock.face." + context.getClickedFace().getName()),
+                                boxRoleName(box.getRole(face))), true);
+                    }
+                } else {
+                    box.cycleColor(face);
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         if (level.getBlockEntity(pos) instanceof CircuitBlockEntity circuit) {
             int color = getColor(stack);
             if (level.isClientSide) {
@@ -93,6 +110,14 @@ public class WrenchItem extends Item {
             serverPlayer.getInventory().setChanged();
             serverPlayer.inventoryMenu.broadcastChanges();
         }
+    }
+
+    private static String boxRoleName(int role) {
+        return switch (role) {
+            case CableBoxBlockEntity.ROLE_IN -> Component.translatable("gui.logicblock.box_role.in").getString();
+            case CableBoxBlockEntity.ROLE_OUT -> Component.translatable("gui.logicblock.box_role.out").getString();
+            default -> Component.translatable("gui.logicblock.box_role.off").getString();
+        };
     }
 
     @Override

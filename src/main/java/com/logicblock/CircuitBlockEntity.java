@@ -24,6 +24,7 @@ public class CircuitBlockEntity extends BlockEntity {
     private final int[] faceColors = {-1, -1, -1, -1, -1, -1};
     private final int[] inputs = new int[FACES];
     private final int[] outputs = new int[FACES];
+    private Map<Integer, Map<String, int[]>> nodeValues = Map.of();
 
     public CircuitBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.CIRCUIT_BLOCK_ENTITY.get(), pos, state);
@@ -41,6 +42,7 @@ public class CircuitBlockEntity extends BlockEntity {
         if ((changed & Changed.OUTPUTS) != 0) {
             setChanged();
             level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            CableNetwork.bump(level);
         }
         if (changed != 0) {
             if ((changed & Changed.PERSIST) != 0) {
@@ -68,23 +70,34 @@ public class CircuitBlockEntity extends BlockEntity {
             }
             int color = CircuitColors.indexOf(node.color);
             int raw = 0;
+            int cableValue = -1;
             if (color >= 0) {
                 for (int face = 0; face < FACES; face++) {
                     if (faceColors[face] == color) {
                         Direction direction = Direction.values()[face];
-                        raw = Math.max(raw, level.getSignal(worldPosition.relative(direction), direction));
+                        BlockPos neighbourPos = worldPosition.relative(direction);
+                        raw = Math.max(raw, level.getSignal(neighbourPos, direction));
+                        if (level.getBlockEntity(neighbourPos) instanceof CableBlockEntity cable) {
+                            int mask = CircuitSimulator.maskOf(node.bits);
+                            cableValue = Math.max(cableValue, cable.getValue().intValue() & mask);
+                        }
                     }
                 }
                 for (int face = 0; face < FACES; face++) {
                     if (faceColors[face] == color) {
-                        newInputs[face] = raw;
+                        newInputs[face] = cableValue >= 0
+                                ? CircuitSimulator.valueToRaw(cableValue, node.bits)
+                                : raw;
                     }
                 }
             }
-            nodeInputs.put(node.id, CircuitSimulator.rawToBits(raw, node.bits));
+            nodeInputs.put(node.id, cableValue >= 0
+                    ? CircuitSimulator.valueToBits(cableValue, node.bits)
+                    : CircuitSimulator.rawToBits(raw, node.bits));
         }
 
         Map<Integer, Map<String, int[]>> values = CircuitSimulator.evaluate(circuit, nodeInputs);
+        nodeValues = values;
 
         int[] newOutputs = new int[FACES];
         for (CircuitDef.Node node : circuit.nodes) {
@@ -125,6 +138,35 @@ public class CircuitBlockEntity extends BlockEntity {
 
     public int getFaceColor(int face) {
         return faceColors[face];
+    }
+
+    public boolean hasPaintedFace(int face) {
+        return faceColors[face] >= 0;
+    }
+
+    /**
+     * Value this block drives onto a cable touching {@code face}. Multiple output ports may
+     * share a colour; they are OR-ed, matching how several gates can feed one bus.
+     */
+    public java.math.BigInteger emittedValueForFace(int face, int cableBits) {
+        int color = faceColors[face];
+        if (color < 0) {
+            return null;
+        }
+        int result = 0;
+        for (CircuitDef.Node node : circuit.nodes) {
+            if (!"OUTPUT".equals(node.type) || CircuitColors.indexOf(node.color) != color) {
+                continue;
+            }
+            int[] bitsArray = nodeValues.getOrDefault(node.id, Map.of())
+                    .getOrDefault("a", new int[Math.max(1, node.bits)]);
+            result |= CircuitSimulator.bitsToValue(bitsArray);
+        }
+        if (result == 0) {
+            return java.math.BigInteger.ZERO;
+        }
+        int mask = cableBits >= 31 ? Integer.MAX_VALUE : (1 << Math.min(31, cableBits)) - 1;
+        return java.math.BigInteger.valueOf(result & mask);
     }
 
     public void setFaceColor(int face, int color) {

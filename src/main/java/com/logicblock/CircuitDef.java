@@ -192,16 +192,6 @@ public final class CircuitDef {
                 ins.add("a");
                 bits.put("a", node.bits);
             }
-            case "LATCH" -> {
-                ins.add("S");
-                ins.add("R");
-                outs.add("Q");
-                outs.add("Qn");
-                bits.put("S", 1);
-                bits.put("R", 1);
-                bits.put("Q", 1);
-                bits.put("Qn", 1);
-            }
             case "NOT" -> {
                 ins.add("a");
                 outs.add("y");

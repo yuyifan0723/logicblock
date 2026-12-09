@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": {
+      "item": "minecraft:glass_pane"
+    },
+    "N": {
+      "item": "logicblock:nematic_precursor"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    }
+  },
+  "pattern": [
+    " P ",
+    "NGN",
+    " P "
+  ],
+  "result": {
+    "count": 2,
+    "id": "logicblock:liquid_crystal"
+  }
+}
