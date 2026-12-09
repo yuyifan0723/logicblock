@@ -362,5 +362,6 @@
   "gui.logicblock.diag.oscillator": "晶振：周期 %s tick  相位 %s  输出 %s  运行 %s",
   "gui.logicblock.diag.not_kicked": "背面还在等一个起振脉冲",
   "gui.logicblock.controller_source": "数据来源：%s",
-  "gui.logicblock.diag.input_controller": "来源 %s　送出 %s　末词 %s"
+  "gui.logicblock.diag.input_controller": "来源 %s　送出 %s　末词 %s",
+  "gui.logicblock.create_display_source": "已解码文本"
 }

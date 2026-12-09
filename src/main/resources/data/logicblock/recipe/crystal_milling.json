@@ -1,0 +1,21 @@
+{
+  "type": "logicblock:milling_period",
+  "ingredients": [
+    {
+      "item": "logicblock:crystal_blank"
+    }
+  ],
+  "processing_time": 100,
+  "results": [
+    {
+      "count": 1,
+      "id": "logicblock:crystal_blank"
+    }
+  ],
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ]
+}

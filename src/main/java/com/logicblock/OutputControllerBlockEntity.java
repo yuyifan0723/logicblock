@@ -309,8 +309,48 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         return out;
     }
 
+    /** A line longer than this is a binary region rather than a message, so it is cut. */
+    private static final int MAX_LINE_CHARS = 64;
+
     public MediaFormat.Kind mediaKind() {
         return media.kind();
+    }
+
+    /**
+     * The decoded text of whatever is bound, as plain lines. The wall paints these through the frame
+     * buffer; an external display block - Create's linker, say - wants the same characters without a
+     * framebuffer in the way, so the reading lives here where the encoding switch already applies.
+     * Anything that is not text answers with nothing, because a picture shown as letters is noise.
+     */
+    public java.util.List<String> decodedLines(Level level, int maxLines) {
+        if (boundSource == null || effectiveMedia().kind() != MediaFormat.Kind.TEXT) {
+            return java.util.List.of();
+        }
+        byte[] raw = readSourceBytes(level, boundSource);
+        if (raw == null || raw.length == 0) {
+            return java.util.List.of();
+        }
+        int stop = 0;
+        while (stop < raw.length && raw[stop] != 0) {
+            stop++;
+        }
+        byte[] used = java.util.Arrays.copyOf(raw, stop);
+        String text = new String(used, textUtf8
+                ? java.nio.charset.StandardCharsets.UTF_8
+                : java.nio.charset.StandardCharsets.ISO_8859_1);
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (String line : text.split("\n")) {
+            String trimmed = line.endsWith("\r") ? line.substring(0, line.length() - 1) : line;
+            if (!trimmed.isBlank()) {
+                lines.add(trimmed.length() > MAX_LINE_CHARS
+                        ? trimmed.substring(0, MAX_LINE_CHARS)
+                        : trimmed);
+            }
+            if (lines.size() >= Math.max(1, maxLines)) {
+                break;
+            }
+        }
+        return java.util.List.copyOf(lines);
     }
 
     /** What the wall is actually being drawn as, which is the override if there is one. */

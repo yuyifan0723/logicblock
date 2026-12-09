@@ -37,6 +37,53 @@ repositories {
     }
 }
 
+// Create compat is optional at build time: the millstone recipe and the display source extend Create's
+// own classes, so src/compat/java is compiled only when the jar below is present in libs/. Nothing here
+// becomes a published dependency, and at runtime the layer engages only if Create is actually installed.
+def createJarName = 'create-1.21.1-6.0.10.jar'
+def createJarFile = new File(layout.projectDirectory.asFile, 'libs/' + createJarName)
+def createDownloadUrl = 'https://cdn.modrinth.com/data/LNytGWDc/versions/UjX6dr61/' + createJarName
+def createExpectedSha1 = '0e97e49837bed766e6f28a4c95b04885d6acc353'
+
+def sha1Of = { File f ->
+    def digest = java.security.MessageDigest.getInstance('SHA-1')
+    f.withInputStream { stream ->
+        byte[] buffer = new byte[1 << 16]
+        int read
+        while ((read = stream.read(buffer)) > 0) {
+            digest.update(buffer, 0, read)
+        }
+    }
+    digest.digest().collect { String.format('%02x', it) }.join()
+}
+
+tasks.register('fetchCreate') {
+    group = 'build setup'
+    description = 'Downloads the Create jar needed to compile the optional compat layer.'
+    outputs.file(createJarFile)
+    doLast {
+        createJarFile.parentFile.mkdirs()
+        createJarFile.withOutputStream { out ->
+            new URL(createDownloadUrl).withInputStream { out << it }
+        }
+        def actual = sha1Of(createJarFile)
+        if (actual != createExpectedSha1) {
+            createJarFile.delete()
+            throw new GradleException("Create jar sha1 mismatch, expected ${createExpectedSha1} got ${actual}")
+        }
+        logger.lifecycle("Create ${createJarName} ready (${createJarFile.length()} bytes)")
+    }
+}
+
+def createCompatAvailable = createJarFile.exists() && sha1Of(createJarFile) == createExpectedSha1
+if (createCompatAvailable) {
+    sourceSets.main.java.srcDir('src/compat/java')
+    dependencies { compileOnly files(createJarFile) }
+    logger.lifecycle("Logic Block: compiling the Create compat layer against ${createJarName}")
+} else {
+    logger.lifecycle("Logic Block: Create compat layer skipped (run ./gradlew fetchCreate to build it)")
+}
+
 base {
     archivesName = mod_id
 }

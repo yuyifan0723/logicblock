@@ -362,5 +362,6 @@
   "gui.logicblock.diag.oscillator": "Oscillator: period %s ticks  phase %s  out %s  running %s",
   "gui.logicblock.diag.not_kicked": "waiting for a start pulse on its back face",
   "gui.logicblock.controller_source": "source: %s",
-  "gui.logicblock.diag.input_controller": "source %s  words %s  last %s"
+  "gui.logicblock.diag.input_controller": "source %s  words %s  last %s",
+  "gui.logicblock.create_display_source": "Decoded text"
 }

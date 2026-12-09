@@ -407,6 +407,8 @@ public class LogicBlockMod {
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
+        // Compat registers one of its own serializers, so it has to speak before that registry closes.
+        CreateHooks.init(modEventBus, RECIPE_SERIALIZERS);
         RECIPE_SERIALIZERS.register(modEventBus);
         TRIGGERS.register(modEventBus);
         MicroscopeMaterials.ARMOR_MATERIALS.register(modEventBus);
