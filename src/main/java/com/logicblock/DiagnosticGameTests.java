@@ -194,6 +194,37 @@ public class DiagnosticGameTests {
         helper.succeed();
     }
 
+    /**
+     * One severity number drives both the HUD line and the particle cue, so the tiers have to be pinned
+     * rather than left to the wording of the warnings.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void severityTiersMatchTheWarnings(GameTestHelper helper) {
+        helper.assertTrue(DiagnosticView.severity(CableType.LOSSLESS_8, 8, 900, 2)
+                        == DiagnosticView.SEVERITY_NONE,
+                "a lossless run has nothing to complain about at any distance");
+        helper.assertTrue(DiagnosticView.severity(CableType.LOSSY_8, 8, 6, 2)
+                        == DiagnosticView.SEVERITY_WARN,
+                "three levels lost is a note, not an alarm");
+        helper.assertTrue(DiagnosticView.severity(CableType.LOSSY_8, 8, 40, 2)
+                        == DiagnosticView.SEVERITY_FATAL,
+                "past the lane ceiling it is fatal");
+        helper.assertTrue(DiagnosticView.severity(CableType.LOSSY_4, 32, 0, 2)
+                        == DiagnosticView.SEVERITY_FATAL,
+                "and a word wider than the cable is fatal at zero distance");
+
+        helper.setBlock(HERE, LogicBlockMod.CABLE_BLOCK.get());
+        CableBlockEntity cable = helper.getBlockEntity(HERE);
+        cable.setType(CableType.LOSSY_4);
+        cable.setDiagnosed(32, 0);
+        helper.assertTrue(has(DiagnosticView.inspect(cable), "gui.logicblock.diag.severity.fatal"),
+                "the readout carries the same verdict the particles use");
+        cable.setDiagnosed(4, 0);
+        helper.assertTrue(has(DiagnosticView.inspect(cable), "gui.logicblock.diag.severity.ok"),
+                "and the clean case says so too");
+        helper.succeed();
+    }
+
     private static final class PlayerProbe {
         boolean wearingNothing() {
             return MicroscopeItem.wornBy(null) || MicroscopeItem.activeFor(null);

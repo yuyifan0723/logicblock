@@ -67,6 +67,11 @@ cost per tick. The driver's width is probed without the cable's mask on purpose:
 construction never too wide for the cable, which would have made the clipping warning impossible to
 reach.
 
+The severity of a cable's problem is a single number that both the HUD line and the particle cue read, as
+the design asks for a visible cue rather than only text: sparks where the run is dead or the word is
+wider than the cable, smoke where it is merely fading, nothing otherwise. A test pins the tiers, including
+the fatal case at zero distance, which is the one that only a width check can catch.
+
 With Create installed the microscope merges with the engineer's goggles or the aviation goggles into a
 separate helmet of its own, which still carries the lens. Both combinations take their goggles from a
 `logicblock:goggles` or `logicblock:aviation_goggles` tag, so any pack can add to them, and both

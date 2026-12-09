@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -40,6 +41,7 @@ public final class MicroscopeHud {
         if (lines.isEmpty()) {
             return;
         }
+        spark(minecraft);
         GuiGraphics graphics = event.getGuiGraphics();
         int right = graphics.guiWidth() - MARGIN;
         int y = graphics.guiHeight() - MARGIN - lines.size() * LINE_HEIGHT;
@@ -50,6 +52,42 @@ public final class MicroscopeHud {
             graphics.drawString(minecraft.font, line, right - Math.min(BLOCK_WIDTH, width), y,
                     0xFFE4EEF8, true);
             y += LINE_HEIGHT;
+        }
+    }
+
+    private static int sparkCooldown;
+
+    /**
+     * The design suggests a particle cue for a cable whose widths or loss do not add up, and the reading
+     * and the effect must agree, so both come from the same severity call. Sparks mean the run is dead or
+     * clipping, smoke means it is merely fading.
+     */
+    private static void spark(Minecraft minecraft) {
+        if (sparkCooldown > 0) {
+            sparkCooldown--;
+            return;
+        }
+        sparkCooldown = 8;
+        if (!(minecraft.hitResult instanceof BlockHitResult blockHit)
+                || minecraft.hitResult.getType() != HitResult.Type.BLOCK || minecraft.level == null
+                || !(minecraft.level.getBlockEntity(blockHit.getBlockPos())
+                        instanceof CableBlockEntity cable)) {
+            return;
+        }
+        int signal = Math.max(cable.sourceBits(), cable.getValue().bitLength());
+        int severity = DiagnosticView.severity(cable.getCableType(), signal,
+                cable.hopsFromSource(), CableSettings.blocksPerLossPoint());
+        if (severity == DiagnosticView.SEVERITY_NONE) {
+            return;
+        }
+        net.minecraft.core.particles.ParticleOptions effect = severity == DiagnosticView.SEVERITY_FATAL
+                ? net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK
+                : net.minecraft.core.particles.ParticleTypes.SMOKE;
+        BlockPos at = blockHit.getBlockPos();
+        for (int index = 0; index < 3; index++) {
+            minecraft.level.addParticle(effect,
+                    at.getX() + 0.5 + (index - 1) * 0.3, at.getY() + 0.9, at.getZ() + 0.5,
+                    0.0, 0.05, 0.0);
         }
     }
 

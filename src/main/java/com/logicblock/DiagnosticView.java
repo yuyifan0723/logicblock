@@ -19,6 +19,29 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * whose DMA never drained. Those are what cost an afternoon to find by hand.
  */
 public final class DiagnosticView {
+    /** How loud the microscope should be about a cable: silent, a note, or a spark. */
+    public static final int SEVERITY_NONE = 0;
+    public static final int SEVERITY_WARN = 1;
+    public static final int SEVERITY_FATAL = 2;
+
+    /**
+     * One number that decides both the HUD line and whether to throw particles at the cable, so the
+     * rendering can never disagree with the reading.
+     */
+    public static int severity(CableType type, int sourceBits, int hops, int blocksPerLoss) {
+        if (!fits(type, sourceBits)) {
+            return SEVERITY_FATAL;
+        }
+        if (!type.lossy) {
+            return SEVERITY_NONE;
+        }
+        int lost = hops / Math.max(1, blocksPerLoss);
+        if (lost >= LANE_CEILING) {
+            return SEVERITY_FATAL;
+        }
+        return lost > 0 ? SEVERITY_WARN : SEVERITY_NONE;
+    }
+
     /** The highest level a lane holds, which is also the loss that kills it. */
     public static final int LANE_CEILING = 15;
 
@@ -78,8 +101,15 @@ public final class DiagnosticView {
             lines.add(Component.translatable("gui.logicblock.diag.cable",
                     type.bits, type.lossy ? 1 : 0, cable.getValue().bitLength(), type.maxLaneValue()));
             // The driver's own width, not this cable's: a masked reading could never be too wide.
-            lines.addAll(cableWarnings(type, Math.max(cable.sourceBits(), cable.getValue().bitLength()),
-                    cable.hopsFromSource(), CableSettings.blocksPerLossPoint()));
+            int signal = Math.max(cable.sourceBits(), cable.getValue().bitLength());
+            int blocksPerLoss = CableSettings.blocksPerLossPoint();
+            lines.addAll(cableWarnings(type, signal, cable.hopsFromSource(), blocksPerLoss));
+            lines.add(Component.translatable("gui.logicblock.diag.severity."
+                    + switch (severity(type, signal, cable.hopsFromSource(), blocksPerLoss)) {
+                        case SEVERITY_FATAL -> "fatal";
+                        case SEVERITY_WARN -> "warn";
+                        default -> "ok";
+                    }));
         } else if (entity instanceof ShiftRegisterBlockEntity register) {
             lines.add(Component.translatable("gui.logicblock.diag.register",
                     register.capacityBytes() * 8, register.dmaQueueDepth(), register.dmaInFlightDepth(),

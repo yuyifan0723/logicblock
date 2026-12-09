@@ -353,5 +353,8 @@
   "advancement.logicblock.screen_wall.description": "Drive at least two panels from one output controller",
   "advancement.logicblock.first_upload.title": "Bytes From Outside",
   "advancement.logicblock.first_upload.description": "Upload a file from your own machine through a terminal onto a disk",
-  "gui.logicblock.controller_capture": "capture: %s"
+  "gui.logicblock.controller_capture": "capture: %s",
+  "gui.logicblock.diag.severity.ok": "signal healthy",
+  "gui.logicblock.diag.severity.warn": "signal fading",
+  "gui.logicblock.diag.severity.fatal": "signal lost or clipped"
 }

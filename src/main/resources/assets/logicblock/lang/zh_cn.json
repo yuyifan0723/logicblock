@@ -353,5 +353,8 @@
   "advancement.logicblock.screen_wall.description": "让一台输出控制器同时驱动至少两块屏幕",
   "advancement.logicblock.first_upload.title": "界外的字节",
   "advancement.logicblock.first_upload.description": "通过终端把本机上的一个文件上传进磁盘",
-  "gui.logicblock.controller_capture": "写入：%s"
+  "gui.logicblock.controller_capture": "写入：%s",
+  "gui.logicblock.diag.severity.ok": "信号正常",
+  "gui.logicblock.diag.severity.warn": "信号在衰减",
+  "gui.logicblock.diag.severity.fatal": "信号丢失或被截断"
 }
