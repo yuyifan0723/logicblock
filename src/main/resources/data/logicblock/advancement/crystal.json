@@ -1,0 +1,29 @@
+{
+  "parent": "logicblock:circuit",
+  "display": {
+    "icon": {
+      "id": "logicblock:crystal_blank"
+    },
+    "title": {
+      "translate": "advancement.logicblock.crystal.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.crystal.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "get_crystal": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "logicblock:crystal_blank"
+          }
+        ]
+      }
+    }
+  }
+}

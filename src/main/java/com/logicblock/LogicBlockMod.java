@@ -36,6 +36,12 @@ public class LogicBlockMod {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+    public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
+            DeferredRegister.create(Registries.RECIPE_SERIALIZER, MODID);
+
+    public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>,
+            PeriodRecipe.Serializer> PERIOD_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("period",
+            PeriodRecipe.Serializer::new);
 
     public static final DeferredBlock<CircuitBlock> CIRCUIT_BLOCK = BLOCKS.register("circuit_block",
             () -> new CircuitBlock(BlockBehaviour.Properties.of()
@@ -109,6 +115,27 @@ public class LogicBlockMod {
     public static final DeferredItem<Item> LIQUID_CRYSTAL = ITEMS.register("liquid_crystal",
             () -> new Item(new Item.Properties()));
 
+    public static final DeferredBlock<OscillatorBlock> OSCILLATOR = BLOCKS.register("oscillator",
+            () -> new OscillatorBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_LIGHT_BLUE)
+                    .strength(2.5F, 8.0F)
+                    .sound(SoundType.AMETHYST)));
+
+    public static final DeferredItem<OscillatorItem> OSCILLATOR_ITEM = ITEMS.register("oscillator",
+            () -> new OscillatorItem(OSCILLATOR.get(), new Item.Properties().stacksTo(1)));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<OscillatorBlockEntity>> OSCILLATOR_ENTITY =
+            BLOCK_ENTITIES.register("oscillator", () -> BlockEntityType.Builder
+                    .of(OscillatorBlockEntity::new, OSCILLATOR.get())
+                    .build(null));
+
+    public static final DeferredItem<CrystalItem> CRYSTAL_BLANK = ITEMS.register("crystal_blank",
+            () -> new CrystalItem(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredItem<GlassCutterItem> GLASS_CUTTER = ITEMS.register("glass_cutter",
+            () -> new GlassCutterItem(new Item.Properties().stacksTo(1)
+                    .durability(GlassCutterItem.USES)));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CircuitBlockEntity>> CIRCUIT_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("circuit_block", () -> BlockEntityType.Builder
                     .of(CircuitBlockEntity::new, CIRCUIT_BLOCK.get())
@@ -134,6 +161,9 @@ public class LogicBlockMod {
                         output.accept(LIQUID_CRYSTAL_BASE.get());
                         output.accept(NEMATIC_PRECURSOR.get());
                         output.accept(LIQUID_CRYSTAL.get());
+                        output.accept(CRYSTAL_BLANK.get());
+                        output.accept(GLASS_CUTTER.get());
+                        output.accept(OSCILLATOR.get());
                         for (DeferredItem<CableItem> item : CABLE_ITEMS.values()) {
                             output.accept(item.get());
                         }
@@ -146,6 +176,7 @@ public class LogicBlockMod {
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
+        RECIPE_SERIALIZERS.register(modEventBus);
         modEventBus.addListener(ModNetwork::register);
         LOGGER.info("Logic Block loaded");
     }

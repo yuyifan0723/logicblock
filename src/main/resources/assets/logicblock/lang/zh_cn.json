@@ -86,5 +86,20 @@
   "item.logicblock.liquid_crystal_base": "液晶基材",
   "item.logicblock.nematic_precursor": "向列相前驱",
   "item.logicblock.liquid_crystal": "液晶",
-  "tooltip.logicblock.liquid_crystal": "用于制作显示面板的材料"
+  "tooltip.logicblock.liquid_crystal": "用于制作显示面板的材料",
+  "block.logicblock.oscillator": "晶振",
+  "item.logicblock.oscillator": "晶振（%s tick/次）",
+  "item.logicblock.crystal_blank": "晶振晶体（%s tick/次）",
+  "item.logicblock.glass_cutter": "玻璃刀",
+  "tooltip.logicblock.crystal_period": "每 %s tick 振荡一次",
+  "tooltip.logicblock.crystal_usage": "两块晶体合并可降频，切割可升频",
+  "tooltip.logicblock.cutter_usage": "切割晶振晶体（剩余 %s 次）",
+  "tooltip.logicblock.oscillator_usage": "背面需要起振信号，上升沿同时用于同步相位",
+  "message.logicblock.oscillator_info": "晶振：每 %s tick 一次（%s）",
+  "message.logicblock.oscillator_running": "运行中",
+  "message.logicblock.oscillator_idle": "未起振",
+  "advancement.logicblock.crystal.title": "谐振",
+  "advancement.logicblock.crystal.description": "制得一块晶振晶体",
+  "advancement.logicblock.oscillator.title": "时钟源",
+  "advancement.logicblock.oscillator.description": "合成一台晶振"
 }

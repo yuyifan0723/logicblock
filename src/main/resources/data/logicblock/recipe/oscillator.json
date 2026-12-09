@@ -1,0 +1,31 @@
+{
+  "type": "logicblock:period",
+  "mode": "copy",
+  "ingredients": [
+    {
+      "tag": "logicblock:crystal_blanks"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "minecraft:stone"
+    },
+    {
+      "item": "minecraft:stone"
+    },
+    {
+      "item": "minecraft:stone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:oscillator"
+  }
+}

@@ -86,5 +86,20 @@
   "item.logicblock.liquid_crystal_base": "Liquid Crystal Base",
   "item.logicblock.nematic_precursor": "Nematic Precursor",
   "item.logicblock.liquid_crystal": "Liquid Crystal",
-  "tooltip.logicblock.liquid_crystal": "Handle with care: used to build display panels"
+  "tooltip.logicblock.liquid_crystal": "Handle with care: used to build display panels",
+  "block.logicblock.oscillator": "Crystal Oscillator",
+  "item.logicblock.oscillator": "Crystal Oscillator (%s ticks)",
+  "item.logicblock.crystal_blank": "Crystal Blank (%s ticks)",
+  "item.logicblock.glass_cutter": "Glass Cutter",
+  "tooltip.logicblock.crystal_period": "Resonates every %s ticks",
+  "tooltip.logicblock.crystal_usage": "Combine two blanks to slow them down, cut one to speed it up",
+  "tooltip.logicblock.cutter_usage": "Trims crystal blanks (%s uses left)",
+  "tooltip.logicblock.oscillator_usage": "Needs a start signal on its back; the edge also syncs phases",
+  "message.logicblock.oscillator_info": "Oscillator: %s ticks per cycle (%s)",
+  "message.logicblock.oscillator_running": "running",
+  "message.logicblock.oscillator_idle": "idle",
+  "advancement.logicblock.crystal.title": "Resonance",
+  "advancement.logicblock.crystal.description": "Grow a crystal blank",
+  "advancement.logicblock.oscillator.title": "Clock Source",
+  "advancement.logicblock.oscillator.description": "Build a crystal oscillator"
 }

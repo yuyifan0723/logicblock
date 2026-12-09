@@ -1,0 +1,16 @@
+{
+  "type": "logicblock:period",
+  "mode": "cut",
+  "ingredients": [
+    {
+      "tag": "logicblock:crystal_blanks"
+    },
+    {
+      "tag": "logicblock:glass_cutters"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "logicblock:crystal_blank"
+  }
+}
