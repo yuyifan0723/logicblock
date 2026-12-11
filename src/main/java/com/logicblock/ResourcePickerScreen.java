@@ -31,6 +31,8 @@ public class ResourcePickerScreen extends Screen {
     private static final int HEIGHT = 210;
     private static final int HEX_LEFT = 12 + LIST_WIDTH + 10;
     private static final int HEX_TOP = 34;
+    /** Room kept for the dump even when nothing has arrived yet, so nothing below it moves. */
+    private static final int HEX_RESERVE = 96;
 
     private final BlockPos pos;
     private final int containerId;
@@ -47,7 +49,7 @@ public class ResourcePickerScreen extends Screen {
     private int topPos;
 
     public ResourcePickerScreen(BlockPos pos, int containerId) {
-        super(Component.translatable("container.logicblock.resource_picker"));
+        super(EditorUi.text("container.logicblock.resource_picker"));
         this.pos = pos;
         this.containerId = containerId;
     }
@@ -77,7 +79,7 @@ public class ResourcePickerScreen extends Screen {
         int y = topPos;
         EditorUi.panel(graphics, x, y, WIDTH, HEIGHT);
         graphics.drawString(font, title, x + 8, y + 6, EditorUi.TEXT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.picker_summary",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.picker_summary",
                         sources.size(), output == null ? "?" : output.sourceSummary()),
                 x + 8, y + 20, EditorUi.TEXT_DIM, false);
 
@@ -91,19 +93,19 @@ public class ResourcePickerScreen extends Screen {
                     chosen ? EditorUi.BUTTON_ACTIVE : EditorUi.BUTTON, mouseX, mouseY,
                     () -> pick(source));
         }
-        int pagerY = y + HEX_TOP + LIST_ROWS * 12 + 6;
+        int pagerY = y + HEIGHT - 60;
         EditorUi.button(graphics, font, hits, x + 8, pagerY, 50, 14,
-                Component.translatable("gui.logicblock.picker_back").getString(),
+                EditorUi.text("gui.logicblock.picker_back").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> listPage = Math.max(0, listPage - 1));
         EditorUi.button(graphics, font, hits, x + 62, pagerY, 50, 14,
-                Component.translatable("gui.logicblock.picker_onward").getString(),
+                EditorUi.text("gui.logicblock.picker_onward").getString(),
                 EditorUi.BUTTON, mouseX, mouseY,
                 () -> listPage = Math.min(Math.max(0, (sources.size() - 1) / LIST_ROWS), listPage + 1));
 
         int hexX = x + HEX_LEFT;
         graphics.drawString(font, picked == null
-                        ? Component.translatable("gui.logicblock.picker_none").getString()
-                        : Component.translatable("gui.logicblock.picker_boxed",
+                        ? EditorUi.text("gui.logicblock.picker_none").getString()
+                        : EditorUi.text("gui.logicblock.picker_boxed",
                                 selectFrom, selectTo < 0 ? selectFrom : selectTo,
                                 order == ResourceSource.ORDER_BIG ? "BE" : "LE").getString(),
                 hexX, y + 20, EditorUi.TEXT_FAINT, false);
@@ -112,27 +114,30 @@ public class ResourcePickerScreen extends Screen {
         HexView.draw(graphics, font, hexX, y + HEX_TOP, window, (int) windowStart,
                 (int) selectFrom, (int) selectTo, EditorUi.TEXT, EditorUi.TEXT_FAINT, EditorUi.WARN);
         if (picked != null && window.length == 0) {
-            graphics.drawString(font, Component.translatable("gui.logicblock.picker_waiting"),
+            graphics.drawString(font, EditorUi.text("gui.logicblock.picker_waiting"),
                     hexX + 40, y + HEX_TOP + 40, EditorUi.TEXT_FAINT, false);
         }
         OutputControllerBlockEntity owner = controller();
-        graphics.drawString(font, Component.translatable("gui.logicblock.picker_kind",
-                        Component.translatable(MediaFormat.keyFor(MediaFormat.detect(window).kind())).getString(),
-                        Component.translatable(MediaFormat.keyFor(owner == null
+        // Anchored to a reserved height rather than to the dump's own, so an empty window cannot pull
+        // these lines up onto the control row below them.
+        int hexBottom = y + HEX_TOP + Math.max(HexView.height(), HEX_RESERVE);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.picker_kind",
+                        EditorUi.text(MediaFormat.keyFor(MediaFormat.detect(window).kind())).getString(),
+                        EditorUi.text(MediaFormat.keyFor(owner == null
                                 ? MediaFormat.Kind.UNKNOWN : owner.shownKind())).getString()),
-                hexX, y + HEX_TOP + HexView.height() + 6, EditorUi.TEXT_DIM, false);
-        int typeY = y + HEX_TOP + HexView.height() + 18;
+                hexX, hexBottom + 6, EditorUi.TEXT_DIM, false);
+        int typeY = hexBottom + 18;
         EditorUi.button(graphics, font, hits, hexX, typeY, 84, 14,
-                Component.translatable("gui.logicblock.picker_type", owner == null ? "-"
-                        : Component.translatable(MediaFormat.keyFor(owner.kindOverride() == null
+                EditorUi.text("gui.logicblock.picker_type", owner == null ? "-"
+                        : EditorUi.text(MediaFormat.keyFor(owner.kindOverride() == null
                                 ? MediaFormat.Kind.UNKNOWN : owner.kindOverride())).getString()).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_MEDIA));
         EditorUi.button(graphics, font, hits, hexX + 91, typeY, 74, 14,
-                Component.translatable("gui.logicblock.picker_encoding", owner != null
+                EditorUi.text("gui.logicblock.picker_encoding", owner != null
                         && owner.textUtf8() ? "UTF-8" : "1 byte").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.TOGGLE_ENCODING));
         EditorUi.button(graphics, font, hits, hexX + 169, typeY, 78, 14,
-                Component.translatable("gui.logicblock.picker_pixels", owner == null || owner.pixelFormat() == null
+                EditorUi.text("gui.logicblock.picker_pixels", owner == null || owner.pixelFormat() == null
                         ? "auto" : owner.pixelFormat().name()).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_PIXEL_FORMAT));
 
@@ -140,27 +145,27 @@ public class ResourcePickerScreen extends Screen {
         int cx = x + 8;
 
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 56, 16,
-                Component.translatable("gui.logicblock.picker_prev").getString(),
+                EditorUi.text("gui.logicblock.picker_prev").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> slide(-1)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 56, 16,
-                Component.translatable("gui.logicblock.picker_next").getString(),
+                EditorUi.text("gui.logicblock.picker_next").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> slide(1)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 46, 16,
-                Component.translatable("gui.logicblock.picker_order",
+                EditorUi.text("gui.logicblock.picker_order",
                         order == ResourceSource.ORDER_BIG ? "BE" : "LE").getString(),
                 EditorUi.BUTTON, mouseX, mouseY,
                 () -> order = order == ResourceSource.ORDER_BIG
                         ? ResourceSource.ORDER_LITTLE : ResourceSource.ORDER_BIG) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 52, 16,
-                Component.translatable("gui.logicblock.picker_clear").getString(),
+                EditorUi.text("gui.logicblock.picker_clear").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> {
                     selectFrom = -1L;
                     selectTo = -1L;
                 }) + 3;
         EditorUi.button(graphics, font, hits, cx, rowY, 78, 16,
-                Component.translatable("gui.logicblock.picker_bind").getString(),
+                EditorUi.text("gui.logicblock.picker_bind").getString(),
                 picked == null ? EditorUi.LINE : EditorUi.ACCENT, mouseX, mouseY, this::commit);
-        graphics.drawString(font, Component.translatable("gui.logicblock.picker_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.picker_hint"),
                 x + 8, y + HEIGHT - 16, EditorUi.TEXT_FAINT, false);
     }
 

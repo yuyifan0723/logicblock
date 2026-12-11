@@ -123,7 +123,10 @@ public class GlitteringRedstoneBlock extends Block {
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         int power = state.getValue(POWER);
         Vec3 colour = COLORS[power];
-        for (int puff = 0; puff < 1 + random.nextInt(3); puff++) {
+        // Vanilla throws its dust puffs only from a powered line, and so do we: the sparkle that never stops
+        // was the tell that this block ignored the strength it carries.
+        int puffs = power == 0 ? 0 : 1 + random.nextInt(3);
+        for (int puff = 0; puff < puffs; puff++) {
             level.addParticle(new DustParticleOptions(colour.toVector3f(), 1.0F),
                     pos.getX() + random.nextFloat(), pos.getY() + 0.25F + random.nextFloat() * 0.1F,
                     pos.getZ() + random.nextFloat(), 0.0, 0.0, 0.0);

@@ -1,4 +1,5 @@
 {
+  "parent": "minecraft:block/block",
   "textures": {
     "plate": "logicblock:block/plate",
     "chip_table": "logicblock:block/chip_table",

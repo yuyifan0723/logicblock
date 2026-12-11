@@ -16,6 +16,16 @@ import net.minecraft.network.chat.Component;
  * roles share one screen because they are the same machine pointed in opposite directions.
  */
 public class ControllerScreen extends Screen implements MenuAccess<ControllerMenu> {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int WIDTH = 210;
     private static final int HEIGHT = 118;
     /** The input half carries one more row: which source the word comes from. */
@@ -27,7 +37,7 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
     private int topPos;
 
     public ControllerScreen(ControllerMenu menu) {
-        super(Component.translatable(menu.role() == ControllerMenu.Role.OUTPUT
+        super(EditorUi.text(menu.role() == ControllerMenu.Role.OUTPUT
                 ? "container.logicblock.output_controller" : "container.logicblock.input_controller"));
         this.menu = menu;
     }
@@ -58,45 +68,45 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
         graphics.drawString(font, title, x + 8, y + 8, EditorUi.TEXT, false);
 
         String bound = boundDescription();
-        graphics.drawString(font, Component.translatable("gui.logicblock.controller_status", bound),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.controller_status", bound),
                 x + 8, y + 26, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.controller_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.controller_hint"),
                 x + 8, y + 40, EditorUi.TEXT_FAINT, false);
 
         EditorUi.button(graphics, font, hits, x + 8, y + 62, 92, 18,
-                Component.translatable("gui.logicblock.controller_bind").getString(),
+                EditorUi.text("gui.logicblock.controller_bind").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.BIND_NEAREST));
         EditorUi.button(graphics, font, hits, x + 106, y + 62, 92, 18,
-                Component.translatable("gui.logicblock.controller_clear").getString(),
+                EditorUi.text("gui.logicblock.controller_clear").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CLEAR_BINDING));
         if (menu.role() == ControllerMenu.Role.INPUT) {
             EditorUi.button(graphics, font, hits, x + 8, y + 86, 96, 18,
-                    Component.translatable("gui.logicblock.controller_face", inputFaceName()).getString(),
+                    EditorUi.text("gui.logicblock.controller_face", inputFaceName()).getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_INPUT_FACE));
             EditorUi.button(graphics, font, hits, x + 106, y + 86, 96, 18,
-                    Component.translatable("gui.logicblock.controller_capture", captureName()).getString(),
+                    EditorUi.text("gui.logicblock.controller_capture", captureName()).getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_CAPTURE));
             EditorUi.button(graphics, font, hits, x + 8, y + 110, 194, 18,
-                    Component.translatable("gui.logicblock.controller_source", sourceName()).getString(),
+                    EditorUi.text("gui.logicblock.controller_source", sourceName()).getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_SOURCE));
             // The binding page: what this controller gathers from, named by block and position, because a
             // controller that quietly reads three racks is indistinguishable from one that reads one.
-            graphics.drawString(font, Component.translatable("gui.logicblock.controller_bindings",
+            graphics.drawString(font, EditorUi.text("gui.logicblock.controller_bindings",
                             bindingNames()).getString(),
                     x + 8, y + 134, EditorUi.TEXT_DIM, false);
             // The output page: the design in hand becomes the transform applied to the gathered word.
-            graphics.drawString(font, Component.translatable("gui.logicblock.machine_program",
+            graphics.drawString(font, EditorUi.text("gui.logicblock.machine_program",
                             programLabel()).getString(),
                     x + 8, y + 148, EditorUi.TEXT_FAINT, false);
             EditorUi.button(graphics, font, hits, x + 8, y + 162, 96, 18,
-                    Component.translatable("gui.logicblock.machine_program_install").getString(),
+                    EditorUi.text("gui.logicblock.machine_program_install").getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.INSTALL_PROGRAM));
             EditorUi.button(graphics, font, hits, x + 106, y + 162, 96, 18,
-                    Component.translatable("gui.logicblock.machine_program_clear").getString(),
+                    EditorUi.text("gui.logicblock.machine_program_clear").getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CLEAR_PROGRAM));
         } else {
             EditorUi.button(graphics, font, hits, x + 8, y + 86, 190, 18,
-                    Component.translatable("gui.logicblock.controller_sources").getString(),
+                    EditorUi.text("gui.logicblock.controller_sources").getString(),
                     EditorUi.BUTTON, mouseX, mouseY, this::openPicker);
         }
     }
@@ -110,7 +120,7 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
         }
         var bound = controller.bindings();
         if (bound.isEmpty()) {
-            return Component.translatable("gui.logicblock.controller_unbound").getString();
+            return EditorUi.text("gui.logicblock.controller_unbound").getString();
         }
         StringBuilder line = new StringBuilder();
         for (BlockPos at : bound) {
@@ -143,7 +153,7 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
         var level = Minecraft.getInstance().level;
         if (level == null || !(level.getBlockEntity(menu.getPos()) instanceof ControllerBlockEntity controller)
                 || !controller.isBound()) {
-            return Component.translatable("gui.logicblock.controller_unbound").getString();
+            return EditorUi.text("gui.logicblock.controller_unbound").getString();
         }
         return String.format("%d, %d, %d  (%.1f)", controller.bound().getX(), controller.bound().getY(),
                 controller.bound().getZ(), Math.sqrt(controller.boundDistance()));
@@ -155,7 +165,7 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
         if (level != null && level.getBlockEntity(menu.getPos()) instanceof InputControllerBlockEntity input) {
             face = input.inputFace();
         }
-        return Component.translatable("gui.logicblock.face." + face.getName()).getString();
+        return EditorUi.text("gui.logicblock.face." + face.getName()).getString();
     }
 
     private String captureName() {

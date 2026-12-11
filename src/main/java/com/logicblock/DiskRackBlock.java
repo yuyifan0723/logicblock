@@ -83,9 +83,18 @@ public class DiskRackBlock extends BaseEntityBlock {
     }
 
     @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state,
+            net.minecraft.world.entity.player.Player player) {
+        CreativeBreaks.record(level, pos, player);
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (!state.is(newState.getBlock()) && !moving
+        boolean creative = CreativeBreaks.consume(level, pos);
+        if (!state.is(newState.getBlock()) && !moving && !creative
                 && level.getBlockEntity(pos) instanceof DiskRackBlockEntity rack) {
+            // A creative break is not a harvest: the rack keeps its disks instead of spilling them.
             rack.dropContents(null);
         }
         super.onRemove(state, level, pos, newState, moving);

@@ -13,6 +13,16 @@ import org.lwjgl.glfw.GLFW;
  * having to close a window first.
  */
 public class KeyboardScreen extends Screen implements MenuAccess<KeyboardMenu> {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int WIDTH = 220;
     private static final int HEIGHT = 118;
     private final KeyboardMenu menu;
@@ -20,7 +30,7 @@ public class KeyboardScreen extends Screen implements MenuAccess<KeyboardMenu> {
     private int sent;
 
     public KeyboardScreen(KeyboardMenu menu) {
-        super(Component.translatable("container.logicblock.keyboard"));
+        super(EditorUi.text("container.logicblock.keyboard"));
         this.menu = menu;
     }
 
@@ -41,15 +51,15 @@ public class KeyboardScreen extends Screen implements MenuAccess<KeyboardMenu> {
         int y = (height - HEIGHT) / 2;
         EditorUi.panel(graphics, x, y, WIDTH, HEIGHT);
         graphics.drawString(font, title, x + 8, y + 8, EditorUi.TEXT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.keyboard_code",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.keyboard_code",
                         lastCode < 0 ? "--" : String.format("%02x", lastCode),
-                        lastCode >= 32 && lastCode < 127 ? (char) lastCode : ' '),
+                        lastCode >= 32 && lastCode < 127 ? String.valueOf((char) lastCode) : "空白"),
                 x + 8, y + 26, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.keyboard_sent", sent),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.keyboard_sent", sent),
                 x + 8, y + 40, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.keyboard_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.keyboard_hint"),
                 x + 8, y + 62, EditorUi.TEXT_FAINT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.keyboard_release"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.keyboard_release"),
                 x + 8, y + 74, EditorUi.TEXT_FAINT, false);
 
         for (int index = 0; index < 16; index++) {

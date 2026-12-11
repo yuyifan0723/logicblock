@@ -18,6 +18,16 @@ import net.minecraft.network.chat.Component;
  * listing, not to hand out an editor for somebody else's disk.
  */
 public class DiskViewerScreen extends Screen {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int WIDTH = HexView.width() + 24;
     private static final int HEIGHT = 176;
 
@@ -31,7 +41,7 @@ public class DiskViewerScreen extends Screen {
     private boolean requested;
 
     public DiskViewerScreen(String imageId, long sizeBytes) {
-        super(Component.translatable("container.logicblock.disk_viewer"));
+        super(EditorUi.text("container.logicblock.disk_viewer"));
         this.imageId = imageId;
         this.sizeBytes = sizeBytes;
     }
@@ -65,15 +75,15 @@ public class DiskViewerScreen extends Screen {
         int x = leftPos;
         int y = topPos;
         EditorUi.panel(graphics, x, y, WIDTH, HEIGHT);
-        graphics.drawString(font, Component.translatable("container.logicblock.disk_viewer"),
+        graphics.drawString(font, EditorUi.text("container.logicblock.disk_viewer"),
                 x + 8, y + 6, EditorUi.TEXT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.disk_viewer_id", imageId, sizeBytes),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.disk_viewer_id", imageId, sizeBytes),
                 x + 8, y + 20, EditorUi.TEXT_DIM, false);
 
         byte[] data = pages.get(page);
         int base = page * DiskStore.PAGE_SIZE;
         if (data == null) {
-            graphics.drawString(font, Component.translatable("gui.logicblock.disk_viewer_waiting"),
+            graphics.drawString(font, EditorUi.text("gui.logicblock.disk_viewer_waiting"),
                     x + 10, y + 44, EditorUi.TEXT_FAINT, false);
             data = new byte[0];
         }
@@ -86,18 +96,18 @@ public class DiskViewerScreen extends Screen {
         int rowY = y + HEIGHT - 36;
         int cx = x + 8;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 64, 18,
-                Component.translatable("gui.logicblock.disk_viewer_prev").getString(),
+                EditorUi.text("gui.logicblock.disk_viewer_prev").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> turn(-1)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 64, 18,
-                Component.translatable("gui.logicblock.disk_viewer_next").getString(),
+                EditorUi.text("gui.logicblock.disk_viewer_next").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> turn(1)) + 3;
         EditorUi.button(graphics, font, hits, cx, rowY, 64, 18,
-                Component.translatable("gui.logicblock.disk_viewer_reload").getString(),
+                EditorUi.text("gui.logicblock.disk_viewer_reload").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> requestPage(page));
-        graphics.drawString(font, Component.translatable("gui.logicblock.disk_viewer_page",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.disk_viewer_page",
                         page, Math.max(1, (int) (sizeBytes / DiskStore.PAGE_SIZE))),
                 cx + 72, rowY + 5, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.disk_viewer_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.disk_viewer_hint"),
                 x + 8, y + HEIGHT - 14, EditorUi.TEXT_FAINT, false);
     }
 

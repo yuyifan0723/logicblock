@@ -16,6 +16,16 @@ import net.minecraft.network.chat.Component;
  * what would otherwise be thirty two unreadable bit fields.
  */
 public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int WIDTH = HexView.width() + 20;
     private static final int HEIGHT = 224;
 
@@ -26,7 +36,7 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
     private int hoverByte = -1;
 
     public RegisterScreen(RegisterMenu menu) {
-        super(Component.translatable("container.logicblock.shift_register"));
+        super(EditorUi.text("container.logicblock.shift_register"));
         this.menu = menu;
     }
 
@@ -52,7 +62,7 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
         graphics.drawString(font, title, x + 8, y + 6, EditorUi.TEXT, false);
 
         ShiftRegisterBlockEntity register = register();
-        graphics.drawString(font, Component.translatable("gui.logicblock.register_capacity",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.register_capacity",
                         register == null ? 0 : register.capacityBytes() * 8,
                         register == null ? 0 : register.dmaQueueDepth() + register.dmaInFlightDepth()),
                 x + 8, y + 20, EditorUi.TEXT_DIM, false);
@@ -61,7 +71,7 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
         int hexTop = y + 32;
         HexView.draw(graphics, font, x + 10, hexTop, data, 0, hoverByte,
                 EditorUi.TEXT, EditorUi.TEXT_FAINT, EditorUi.WARN);
-        graphics.drawString(font, Component.translatable("gui.logicblock.register_legend"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.register_legend"),
                 x + 10, y + 164, EditorUi.TEXT_FAINT, false);
 
         int clockY = y + 176;
@@ -69,22 +79,22 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
         boolean paused = register != null && register.clock().paused();
         int cx = x + 8;
         cx = EditorUi.button(graphics, font, hits, cx, clockY, 46, 16,
-                Component.translatable("gui.logicblock.clock_slower").getString(),
+                EditorUi.text("gui.logicblock.clock_slower").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(RegisterMenu.CLOCK_SLOWER)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, clockY, 46, 16,
-                Component.translatable("gui.logicblock.clock_faster").getString(),
+                EditorUi.text("gui.logicblock.clock_faster").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(RegisterMenu.CLOCK_FASTER)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, clockY, 52, 16,
-                Component.translatable(paused ? "gui.logicblock.clock_run" : "gui.logicblock.clock_pause").getString(),
+                EditorUi.text(paused ? "gui.logicblock.clock_run" : "gui.logicblock.clock_pause").getString(),
                 paused ? EditorUi.BUTTON_ACTIVE : EditorUi.BUTTON, mouseX, mouseY,
                 () -> act(RegisterMenu.CLOCK_PAUSE)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, clockY, 40, 16,
-                Component.translatable("gui.logicblock.clock_step").getString(),
+                EditorUi.text("gui.logicblock.clock_step").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(RegisterMenu.CLOCK_STEP)) + 3;
         EditorUi.button(graphics, font, hits, cx, clockY, 44, 16,
-                Component.translatable("gui.logicblock.register_halt").getString(),
+                EditorUi.text("gui.logicblock.register_halt").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(RegisterMenu.HALT));
-        graphics.drawString(font, Component.translatable("gui.logicblock.clock_rate",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.clock_rate",
                 clockDivider), x + WIDTH - 96, clockY + 4, EditorUi.TEXT_DIM, false);
 
         int faceY = y + 198;
@@ -105,11 +115,13 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
         if (register != null && hoverByte >= 0 && hoverByte < data.length) {
             int slot = register.slotAtByte(hoverByte);
             boolean known = slot >= 0;
-            graphics.drawString(font, Component.translatable("gui.logicblock.register_byte_probe",
+            graphics.drawString(font, EditorUi.text("gui.logicblock.register_byte_probe",
                             hoverByte, data[hoverByte] & 0xFF, known ? slot : "-",
-                            known && register.slotValid(slot) ? 'V' : '-',
-                            known && register.slotDirty(slot) ? 'D' : '-',
-                            known && register.slotBusy(slot) ? 'B' : '-'),
+                            // A char argument is not one of the types a translatable accepts, and the client
+                            // takes the whole screen down trying to render it: these have to be strings.
+                            known && register.slotValid(slot) ? "V" : "-",
+                            known && register.slotDirty(slot) ? "D" : "-",
+                            known && register.slotBusy(slot) ? "B" : "-"),
                     x + 8, y + HEIGHT - 12, EditorUi.TEXT_DIM, false);
         }
     }
@@ -117,7 +129,7 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
     private void faceButton(GuiGraphics graphics, List<EditorUi.Hit> hits, int x, int y, int width,
             String key, int action, Direction face, int mouseX, int mouseY) {
         EditorUi.button(graphics, font, hits, x, y, width, 16,
-                Component.translatable(key, faceName(face.ordinal())).getString(),
+                EditorUi.text(key, faceName(face.ordinal())).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(action));
     }
 
@@ -135,7 +147,7 @@ public class RegisterScreen extends Screen implements MenuAccess<RegisterMenu> {
     }
 
     private static String faceName(int face) {
-        return Component.translatable("gui.logicblock.face." + Direction.values()[face].getName()).getString();
+        return EditorUi.text("gui.logicblock.face." + Direction.values()[face].getName()).getString();
     }
 
     @Override

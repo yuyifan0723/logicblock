@@ -17,6 +17,16 @@ import org.lwjgl.glfw.GLFW;
  * of everybody else's way and needs no text field that would swallow the delete key.
  */
 public class DiskRackScreen extends Screen implements MenuAccess<DiskRackMenu> {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int WIDTH = 396;
     private static final int HEIGHT = 236;
     private static final int BAY_WIDTH = 88;
@@ -31,7 +41,7 @@ public class DiskRackScreen extends Screen implements MenuAccess<DiskRackMenu> {
     private int typed = -1;
 
     public DiskRackScreen(DiskRackMenu menu) {
-        super(Component.translatable("container.logicblock.disk_rack"));
+        super(EditorUi.text("container.logicblock.disk_rack"));
         this.menu = menu;
     }
 
@@ -62,8 +72,8 @@ public class DiskRackScreen extends Screen implements MenuAccess<DiskRackMenu> {
             ItemStack disk = rack == null || bay >= rack.disks().size()
                     ? ItemStack.EMPTY : rack.disks().get(bay);
             String label = disk.isEmpty()
-                    ? Component.translatable("gui.logicblock.rack_bay_empty", bay + 1).getString()
-                    : Component.translatable("gui.logicblock.rack_bay", bay + 1,
+                    ? EditorUi.text("gui.logicblock.rack_bay_empty", bay + 1).getString()
+                    : EditorUi.text("gui.logicblock.rack_bay", bay + 1,
                             SolidStateDiskItem.getGrade(disk).serializedName.toUpperCase(),
                             SolidStateDiskItem.getSizeBytes(disk) / (1024 * 1024),
                             SolidStateDiskItem.getWrites(disk),
@@ -76,10 +86,10 @@ public class DiskRackScreen extends Screen implements MenuAccess<DiskRackMenu> {
         int buttonY = y + 24 + DiskRackBlockEntity.MAX_DISKS * 18 + 6;
         int cx = x + 6;
         cx = EditorUi.button(graphics, font, hits, cx, buttonY, 42, 16,
-                Component.translatable("gui.logicblock.rack_eject").getString(),
+                EditorUi.text("gui.logicblock.rack_eject").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.EJECT)) + 3;
         EditorUi.button(graphics, font, hits, cx, buttonY, 42, 16,
-                Component.translatable("gui.logicblock.rack_format").getString(),
+                EditorUi.text("gui.logicblock.rack_format").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.FORMAT));
 
         byte[] window = rack == null ? new byte[0] : rack.viewBytes();
@@ -91,12 +101,12 @@ public class DiskRackScreen extends Screen implements MenuAccess<DiskRackMenu> {
         int controlsY = y + HEX_TOP + HexView.height() + 6;
         cx = hexX;
         cx = EditorUi.button(graphics, font, hits, cx, controlsY, 54, 16,
-                Component.translatable("gui.logicblock.bank_prev").getString(),
+                EditorUi.text("gui.logicblock.bank_prev").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.PAGE_BACK)) + 3;
         EditorUi.button(graphics, font, hits, cx, controlsY, 54, 16,
-                Component.translatable("gui.logicblock.bank_next").getString(),
+                EditorUi.text("gui.logicblock.bank_next").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.PAGE_FORWARD));
-        graphics.drawString(font, Component.translatable("gui.logicblock.rack_cursor",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.rack_cursor",
                         cursor < 0 ? "-" : Integer.toHexString(base + cursor),
                         cursor < 0 || window.length <= cursor ? "-" : Integer.toHexString(window[cursor] & 0xFF),
                         typed < 0 ? "_" : Integer.toHexString(typed)),
@@ -107,57 +117,57 @@ public class DiskRackScreen extends Screen implements MenuAccess<DiskRackMenu> {
         int shipY = controlsY + 20;
         cx = hexX;
         cx = EditorUi.button(graphics, font, hits, cx, shipY, 54, 16,
-                Component.translatable("gui.logicblock.rack_ship").getString(),
+                EditorUi.text("gui.logicblock.rack_ship").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.SHIP_NOW)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, shipY, 62, 16,
-                Component.translatable("gui.logicblock.rack_pump",
+                EditorUi.text("gui.logicblock.rack_pump",
                         rack != null && rack.isPumping()
-                                ? Component.translatable("gui.logicblock.rack_pump_on").getString()
-                                : Component.translatable("gui.logicblock.rack_pump_off").getString()).getString(),
+                                ? EditorUi.text("gui.logicblock.rack_pump_on").getString()
+                                : EditorUi.text("gui.logicblock.rack_pump_off").getString()).getString(),
                 rack != null && rack.isPumping() ? EditorUi.BUTTON_ACTIVE : EditorUi.BUTTON,
                 mouseX, mouseY, () -> act(DiskRackMenu.TOGGLE_PUMP)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, shipY, 56, 16,
-                Component.translatable("gui.logicblock.rack_face", rack == null ? "up"
-                        : Component.translatable("gui.logicblock.face." + rack.shipFace().getName())
+                EditorUi.text("gui.logicblock.rack_face", rack == null ? "up"
+                        : EditorUi.text("gui.logicblock.face." + rack.shipFace().getName())
                                 .getString()).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.CYCLE_SHIP_FACE)) + 3;
         EditorUi.button(graphics, font, hits, cx, shipY, 46, 16,
-                Component.translatable("gui.logicblock.rack_rate",
+                EditorUi.text("gui.logicblock.rack_rate",
                         rack == null ? 4 : rack.pumpPeriod()).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.CYCLE_PERIOD));
 
         // A program is what lets a rack take a bus word as something other than a page number.
         int progY = shipY + 20;
         EditorUi.button(graphics, font, hits, hexX, progY, 154, 16,
-                Component.translatable("gui.logicblock.machine_program",
+                EditorUi.text("gui.logicblock.machine_program",
                         rack == null ? "raw" : rack.programLabel()).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.INSTALL_PROGRAM));
         EditorUi.button(graphics, font, hits, hexX + 158, progY, 60, 16,
-                Component.translatable("gui.logicblock.machine_program_clear").getString(),
+                EditorUi.text("gui.logicblock.machine_program_clear").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.CLEAR_PROGRAM));
         cx = hexX + 222;
         EditorUi.button(graphics, font, hits, cx, progY, 40, 16,
-                Component.translatable("gui.logicblock.rack_in", rack == null ? "-"
+                EditorUi.text("gui.logicblock.rack_in", rack == null ? "-"
                         : faceName(rack.inputFace())).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.CYCLE_INPUT_FACE));
         EditorUi.button(graphics, font, hits, cx + 44, progY, 40, 16,
-                Component.translatable("gui.logicblock.rack_out", rack == null ? "-"
+                EditorUi.text("gui.logicblock.rack_out", rack == null ? "-"
                         : faceName(rack.outputFace())).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(DiskRackMenu.CYCLE_OUTPUT_FACE));
 
         List<String> files = rack == null ? List.of() : rack.files();
         int fileY = y + HEIGHT - 42;
-        graphics.drawString(font, Component.translatable("gui.logicblock.rack_files",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.rack_files",
                 files.isEmpty() ? "-" : String.join("  ", files)),
                 x + 8, fileY, EditorUi.TEXT_FAINT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.rack_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.rack_hint"),
                 x + 8, y + HEIGHT - 22, EditorUi.TEXT_FAINT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.rack_wear"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.rack_wear"),
                 x + 8, y + HEIGHT - 12, EditorUi.TEXT_FAINT, false);
     }
 
     private static String faceName(int face) {
-        return Component.translatable("gui.logicblock.face."
+        return EditorUi.text("gui.logicblock.face."
                 + net.minecraft.core.Direction.values()[Math.abs(face)
                         % net.minecraft.core.Direction.values().length].getName()).getString();
     }

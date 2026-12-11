@@ -19,6 +19,17 @@ import org.jetbrains.annotations.Nullable;
  * of a register's DMA queue, the bad page count of a disk.
  */
 public class MicroscopeItem extends ArmorItem implements LensBearing {
+    /**
+     * The armour tooltip block - defence points and the "when equipped in the head slot" line - describes
+     * combat gear. This is a tool that merely occupies the head slot and grants no protection, so the
+     * attributes are reported as empty and the tooltip keeps only what the mod itself says.
+     */
+    @Override
+    public net.minecraft.world.item.component.ItemAttributeModifiers getDefaultAttributeModifiers(
+            net.minecraft.world.item.ItemStack stack) {
+        return net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY;
+    }
+
     public MicroscopeItem(net.minecraft.core.Holder<ArmorMaterial> material, Properties properties) {
         super(material, ArmorItem.Type.HELMET, properties);
     }

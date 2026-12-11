@@ -1,6 +1,15 @@
 {
   "variants": {
-    "": {
+    "axis=x": {
+      "model": "logicblock:block/cable",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "logicblock:block/cable",
+      "x": 90
+    },
+    "axis=z": {
       "model": "logicblock:block/cable"
     }
   }

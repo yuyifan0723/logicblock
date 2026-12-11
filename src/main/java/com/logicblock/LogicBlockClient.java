@@ -62,14 +62,16 @@ public final class LogicBlockClient {
             return CircuitColors.rgb(CableType.LOSSY_4.colorIndex);
         }
         CableType type = cable.getCableType();
-        float ratio = cable.getValue().bitLength() == 0 ? 0.0F
-                : Math.min(1.0F, cable.getValue().floatValue() / Math.max(1, type.maxLaneValue()));
-        return CircuitColors.scaleRgb(type.colorIndex, 0.35F + 0.65F * ratio);
+        // A cable is a bus, not a redstone level: the tint is the bus colour it carries, at full brightness.
+        // Scaling it by the word made an idle cable render almost black, which read as a broken block.
+        return CircuitColors.rgb(type.colorIndex);
     }
 
     /** The same colour vanilla gives a redstone line at this strength, so the two are indistinguishable. */
     private static int tintDust(BlockState state, BlockAndTintGetter level, BlockPos pos, int tintIndex) {
-        float ratio = state.getValue(GlitteringRedstoneBlock.POWER) / 15.0F;
+        // The stuff glows whether or not a signal is on it, so the red never drops to vanilla's near black
+        // resting colour - which is what made an unpowered line look like a missing texture.
+        float ratio = 0.55F + 0.45F * state.getValue(GlitteringRedstoneBlock.POWER) / 15.0F;
         float red = ratio * 0.6F + (ratio > 0.0F ? 0.4F : 0.3F);
         float green = Math.min(1.0F, Math.max(0.0F, ratio * ratio * 0.7F - 0.5F));
         float blue = Math.min(1.0F, Math.max(0.0F, ratio * ratio * 0.6F - 0.7F));

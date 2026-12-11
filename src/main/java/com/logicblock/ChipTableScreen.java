@@ -22,6 +22,16 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu> {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int PALETTE_W = 96;
     /** How many chip rows the wheel has moved the left list down, since the list no longer fits on screen. */
     private int chipScroll;
@@ -96,7 +106,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
 
     /** Development-only entry point used to preview the editor without a block. */
     public ChipTableScreen(ChipTableMenu menu, CircuitDef initialCircuit) {
-        super(Component.translatable("container.logicblock.chip_table"));
+        super(EditorUi.text("container.logicblock.chip_table"));
         this.menu = menu;
         this.initialCircuit = initialCircuit;
     }
@@ -212,7 +222,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         drawPalette(graphics, mouseX, mouseY);
         drawDebug(graphics, mouseX, mouseY);
 
-        graphics.drawString(font, Component.translatable("gui.logicblock.editor_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.editor_hint"),
                 PALETTE_W + 6, height - 12, 0xFF516A8A, false);
 
         if (statusTicks > 0 && !status.isEmpty()) {
@@ -276,11 +286,11 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             markPin(graphics, end, 0xFF34D399);
         }
         if (!busFrom.isEmpty() || !busTo.isEmpty()) {
-            graphics.drawString(font, Component.translatable("gui.logicblock.status.bus_pending",
+            graphics.drawString(font, EditorUi.text("gui.logicblock.status.bus_pending",
                             busFrom.size(), busTo.size()).getString(),
                     canvasLeft + 6, canvasBottom - 14, EditorUi.WARN, false);
         } else {
-            graphics.drawString(font, Component.translatable("gui.logicblock.bus_hint").getString(),
+            graphics.drawString(font, EditorUi.text("gui.logicblock.bus_hint").getString(),
                     canvasLeft + 6, canvasBottom - 25, EditorUi.TEXT_FAINT, false);
         }
     }
@@ -521,10 +531,10 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         x = button(graphics, x, y, 34, 16, "+", mouseX, mouseY, () -> setZoom(zoom * 1.15));
         x = button(graphics, x + 3, y, 34, 16, "-", mouseX, mouseY, () -> setZoom(zoom / 1.15));
         x = button(graphics, x + 3, y, 30, 16, "Fit", mouseX, mouseY, this::fitView);
-        x = button(graphics, x + 3, y, 34, 16, Component.translatable("gui.logicblock.save").getString(), mouseX, mouseY, this::saveToItem);
-        x = button(graphics, x + 3, y, 34, 16, Component.translatable("gui.logicblock.package").getString(), mouseX, mouseY, this::packageChip);
-        x = button(graphics, x + 3, y, 34, 16, Component.translatable("gui.logicblock.files").getString(), mouseX, mouseY, this::refreshFiles);
-        x = button(graphics, x + 3, y, 34, 16, Component.translatable("gui.logicblock.clear").getString(), mouseX, mouseY, this::clearCircuit);
+        x = button(graphics, x + 3, y, 34, 16, EditorUi.text("gui.logicblock.save").getString(), mouseX, mouseY, this::saveToItem);
+        x = button(graphics, x + 3, y, 34, 16, EditorUi.text("gui.logicblock.package").getString(), mouseX, mouseY, this::packageChip);
+        x = button(graphics, x + 3, y, 34, 16, EditorUi.text("gui.logicblock.files").getString(), mouseX, mouseY, this::refreshFiles);
+        x = button(graphics, x + 3, y, 34, 16, EditorUi.text("gui.logicblock.clear").getString(), mouseX, mouseY, this::clearCircuit);
         button(graphics, x + 3, y, 16, 16, "x", mouseX, mouseY, this::onClose);
     }
 
@@ -535,7 +545,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     private void drawPalette(GuiGraphics graphics, int mouseX, int mouseY) {
         int x = 4;
         int y = 8;
-        graphics.drawString(font, Component.translatable("gui.logicblock.palette"), x, y, TEXT, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.palette"), x, y, TEXT, false);
         y += 14;
 
         int col = 0;
@@ -552,13 +562,13 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             y += 17;
         }
 
-        graphics.drawString(font, Component.translatable("gui.logicblock.io"), x, y, TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.io"), x, y, TEXT_DIM, false);
         y += 12;
         int bx = button(graphics, x, y, 42, 14, "IN", mouseX, mouseY, () -> addNode("INPUT"));
         button(graphics, bx + 3, y, 42, 14, "OUT", mouseX, mouseY, () -> addNode("OUTPUT"));
         y += 20;
 
-        graphics.drawString(font, Component.translatable("gui.logicblock.chips"), x, y, TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.chips"), x, y, TEXT_DIM, false);
         y += 12;
         // Presets plus whatever circuits the player is carrying, which is more than the panel holds once a
         // project grows, so the list is clipped to the space above the name field and the wheel moves it.
@@ -576,10 +586,10 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
                     + " / " + choices.size(), x + 52, height - 60, EditorUi.TEXT_FAINT, false);
         }
 
-        graphics.drawString(font, Component.translatable("gui.logicblock.circuit_name"), x, height - 58, TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.circuit_name"), x, height - 58, TEXT_DIM, false);
         String held = heldStack().getItem() instanceof CircuitItem
-                ? Component.translatable("gui.logicblock.held_yes").getString()
-                : Component.translatable("gui.logicblock.held_no").getString();
+                ? EditorUi.text("gui.logicblock.held_yes").getString()
+                : EditorUi.text("gui.logicblock.held_no").getString();
         graphics.drawString(font, held, x, height - 22, 0xFF6B7F9C, false);
     }
 
@@ -616,10 +626,10 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     private void drawDebug(GuiGraphics graphics, int mouseX, int mouseY) {
         int x = width - DEBUG_W + 6;
         int y = 8;
-        graphics.drawString(font, Component.translatable("gui.logicblock.debug"), x, y, TEXT, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.debug"), x, y, TEXT, false);
         y += 14;
 
-        graphics.drawString(font, Component.translatable("gui.logicblock.legend"), x, y, TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.legend"), x, y, TEXT_DIM, false);
         y += 12;
 
         for (CircuitDef.Node node : circuit.nodes) {
@@ -669,19 +679,19 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         // A design with a dozen inputs pushes the panel past the bottom of the screen, and the identity is the
         // one line a player always needs, so it is pinned to the last visible row instead of wherever y landed.
         int identityY = Math.min(y, height - 12);
-        graphics.drawString(font, Component.translatable("gui.logicblock.design_identity",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.design_identity",
                 circuit.identity()), x, identityY, EditorUi.TEXT_FAINT, false);
         y = identityY + 11;
         String recognised = CircuitSignature.match(circuit);
         if (recognised != null) {
-            graphics.drawString(font, Component.translatable("gui.logicblock.recognised", recognised),
+            graphics.drawString(font, EditorUi.text("gui.logicblock.recognised", recognised),
                     x, y, EditorUi.OK, false);
             y += 11;
         }
 
         y += 6;
         if (selectedNode != null) {
-            graphics.drawString(font, Component.translatable("gui.logicblock.selected", selectedNode.type),
+            graphics.drawString(font, EditorUi.text("gui.logicblock.selected", selectedNode.type),
                     x, y, TEXT_DIM, false);
             y += 11;
             y += 12;
@@ -721,7 +731,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
                 y += 18;
             } else if (!"CHIP".equals(selectedNode.type)) {
                 CircuitDef.Node node = selectedNode;
-                button(graphics, x, y, 66, 14, Component.translatable("gui.logicblock.cycle_type").getString(),
+                button(graphics, x, y, 66, 14, EditorUi.text("gui.logicblock.cycle_type").getString(),
                         mouseX, mouseY, () -> {
                             node.type = nextGateType(node.type);
                             node.label = node.type;
@@ -754,11 +764,11 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         int y = 30;
         int w = canvasRight - canvasLeft - 40;
         graphics.fill(x - 6, y - 6, x + w + 6, height - 30, 0xF0182233);
-        graphics.drawString(font, Component.translatable("gui.logicblock.files_title"), x, y, TEXT, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.files_title"), x, y, TEXT, false);
         y += 16;
         int saveW = 60;
-        button(graphics, x, y, saveW, 16, Component.translatable("gui.logicblock.save_file").getString(), mouseX, mouseY, this::saveFile);
-        button(graphics, x + saveW + 4, y, 60, 16, Component.translatable("gui.logicblock.close").getString(), mouseX, mouseY, () -> fileOverlay = false);
+        button(graphics, x, y, saveW, 16, EditorUi.text("gui.logicblock.save_file").getString(), mouseX, mouseY, this::saveFile);
+        button(graphics, x + saveW + 4, y, 60, 16, EditorUi.text("gui.logicblock.close").getString(), mouseX, mouseY, () -> fileOverlay = false);
         y += 22;
         for (Path file : files) {
             String fileName = file.getFileName().toString();
@@ -766,7 +776,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             y += 17;
         }
         if (files.isEmpty()) {
-            graphics.drawString(font, Component.translatable("gui.logicblock.no_files"), x, y, TEXT_DIM, false);
+            graphics.drawString(font, EditorUi.text("gui.logicblock.no_files"), x, y, TEXT_DIM, false);
         }
     }
 
@@ -909,10 +919,10 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             CircuitDef.End end = CircuitDef.End.of(pin.nodeId, pin.port, pin.idx);
             if (busFrom.isEmpty()) {
                 busFrom.add(end);
-                say(Component.translatable("gui.logicblock.status.bus_start", 1).getString());
+                say(EditorUi.text("gui.logicblock.status.bus_start", 1).getString());
             } else if (pinDir(busFrom.get(0)).equals(pinDir(end)) && sameComponent(end, busFrom.get(0))) {
                 busFrom.add(end);
-                say(Component.translatable("gui.logicblock.status.bus_start", busFrom.size()).getString());
+                say(EditorUi.text("gui.logicblock.status.bus_start", busFrom.size()).getString());
             } else {
                 busTo.add(end);
                 commitBus();
@@ -945,7 +955,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     private void commitBus() {
         if (busFrom.isEmpty() || busFrom.size() != busTo.size()) {
             if (!busFrom.isEmpty()) {
-                say(Component.translatable("gui.logicblock.status.bus_pending",
+                say(EditorUi.text("gui.logicblock.status.bus_pending",
                         busFrom.size(), busTo.size()).getString());
             }
             return;
@@ -953,7 +963,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
         int wired = circuit.connectBus(busFrom, busTo);
         clearBus();
         recompute();
-        say(Component.translatable("gui.logicblock.status.bus_wired", wired).getString());
+        say(EditorUi.text("gui.logicblock.status.bus_wired", wired).getString());
     }
 
     private void clearBus() {
@@ -1000,7 +1010,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             }
             if (!busFrom.isEmpty() || !busTo.isEmpty()) {
                 clearBus();
-                say(Component.translatable("gui.logicblock.status.bus_cleared").getString());
+                say(EditorUi.text("gui.logicblock.status.bus_cleared").getString());
                 return true;
             }
             if (selectedNode != null) {
@@ -1045,7 +1055,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
     }
 
     private void status(String key) {
-        status = Component.translatable("gui.logicblock.status." + key).getString();
+        status = EditorUi.text("gui.logicblock.status." + key).getString();
         statusTicks = 100;
     }
 

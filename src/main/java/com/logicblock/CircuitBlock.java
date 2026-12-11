@@ -93,7 +93,8 @@ public class CircuitBlock extends BaseEntityBlock {
      */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (!state.is(newState.getBlock()) && !moving && !level.isClientSide
+        boolean creative = CreativeBreaks.consume(level, pos);
+        if (!state.is(newState.getBlock()) && !moving && !level.isClientSide && !creative
                 && level.getBlockEntity(pos) instanceof CircuitBlockEntity circuit) {
             net.minecraft.world.level.block.Block.popResource(level, pos, circuit.createItem());
         }

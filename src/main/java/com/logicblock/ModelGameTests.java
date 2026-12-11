@@ -157,6 +157,49 @@ public class ModelGameTests {
     }
 
     /**
+     * A blockstate that lists one variant while the block has properties is a silent hole: the game renders the
+     * missing combinations as nothing at all, and the only symptom in the log is nothing at all. So every state
+     * a block can actually be in has to have a variant, and this asks the file for each key.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void everyVariantHasAModel(GameTestHelper helper) {
+        TreeSet<String> missing = new TreeSet<>();
+        int checked = 0;
+        for (var entry : BuiltInRegistries.BLOCK.entrySet()) {
+            var id = entry.getKey().location();
+            if (!LogicBlockMod.MODID.equals(id.getNamespace())) {
+                continue;
+            }
+            JsonObject state = read("blockstates/" + id.getPath() + ".json");
+            if (state == null || !state.has("variants")) {
+                missing.add(id.getPath() + " (no blockstate)");
+                continue;
+            }
+            var variants = state.getAsJsonObject("variants");
+            if (variants.has("")) {
+                checked++;
+                continue;
+            }
+            for (var blockstate : entry.getValue().getStateDefinition().getPossibleStates()) {
+                checked++;
+                StringBuilder key = new StringBuilder();
+                for (var property : blockstate.getValues().keySet()) {
+                    if (key.length() > 0) {
+                        key.append(',');
+                    }
+                    key.append(property.getName()).append('=').append(blockstate.getValue(property));
+                }
+                if (!variants.has(key.toString())) {
+                    missing.add(id.getPath() + " [" + key + "]");
+                }
+            }
+        }
+        helper.assertTrue(checked >= 20, "the walk has to see the states, counted " + checked);
+        helper.assertTrue(missing.isEmpty(), "every block state needs a variant, absent " + missing);
+        helper.succeed();
+    }
+
+    /**
      * A model that quietly falls back to a cube with one picture on it still loads, still resolves and still
      * shows a texture, so nothing here today notices the difference. Since the machines are built from parts
      * now - inset body, corner brackets, sockets, slots - this walks each model and refuses anything that went

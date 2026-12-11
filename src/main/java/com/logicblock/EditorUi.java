@@ -4,12 +4,54 @@ import java.util.List;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 /**
  * Shared look and feel for the mod's panels: the circuit editor and the cable box both draw
  * their buttons, frames and hit testing from here so the two screens stay consistent.
  */
 final class EditorUi {
+    /**
+     * A translation with arguments, made safe.
+     *
+     * <p>{@code Component.translatable} throws at construction time on any argument that is not a Component, a
+     * Number, a Boolean or a String, and a screen that throws while rendering takes the whole client down with
+     * it - which is exactly how a {@code 'V'} in the register panel and a {@code (char)} in the keyboard panel
+     * crashed the game. Every panel builds its text through here, so a character or an enum cannot reach the
+     * chat layer unconverted.
+     */
+    /**
+     * A byte count the way a person reads one: 1536 becomes 1.5 KB rather than 0x600 or 1536.
+     */
+    public static String bytes(long count) {
+        if (count < 1024L) {
+            return count + " B";
+        }
+        String[] units = {"KB", "MB", "GB", "TB"};
+        double value = count / 1024.0D;
+        for (String unit : units) {
+            if (value < 1024.0D || unit.equals(units[units.length - 1])) {
+                return (value < 10.0D ? String.format("%.1f", value) : String.valueOf(Math.round(value))) + " " + unit;
+            }
+            value /= 1024.0D;
+        }
+        return count + " B";
+    }
+
+    public static Component text(String key, Object... args) {
+        Object[] safe = new Object[args.length];
+        for (int index = 0; index < args.length; index++) {
+            Object arg = args[index];
+            if (arg instanceof Component || arg instanceof Number || arg instanceof Boolean
+                    || arg instanceof String || arg == null) {
+                safe[index] = arg == null ? "-" : arg;
+            } else {
+                safe[index] = String.valueOf(arg);
+            }
+        }
+        return Component.translatable(key, safe);
+    }
+
     static final int BG = 0xF00B1220;
     static final int PANEL = 0xF0121A28;
     static final int PANEL_ALT = 0xF0142032;

@@ -17,6 +17,16 @@ import net.minecraft.world.item.ItemStack;
  * being copied wholesale into a client packet.
  */
 public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMenu> {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int WIDTH = HexView.width() + 20;
     private static final int HEIGHT = 272;
     private static final int HEX_TOP = 44;
@@ -28,7 +38,7 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
     private int hoverByte = -1;
 
     public MemoryBankScreen(MemoryBankMenu menu) {
-        super(Component.translatable("container.logicblock.memory_bank"));
+        super(EditorUi.text("container.logicblock.memory_bank"));
         this.menu = menu;
     }
 
@@ -55,9 +65,9 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
 
         MemoryBankBlockEntity bank = bank();
         int capacityKb = bank == null ? 0 : bank.capacityBytes() / 1024;
-        graphics.drawString(font, Component.translatable("gui.logicblock.bank_capacity", capacityKb),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.bank_capacity", capacityKb),
                 x + 8, y + 18, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.bank_sticks", stickLine(bank)),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.bank_sticks", stickLine(bank)),
                 x + 8, y + 29, EditorUi.TEXT, false);
 
         int base = bank == null ? 0 : bank.viewOffset();
@@ -68,69 +78,69 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
         int rowY = y + HEIGHT - 96;
         int cx = x + 8;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 54, 16,
-                Component.translatable("gui.logicblock.bank_prev").getString(),
+                EditorUi.text("gui.logicblock.bank_prev").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.PAGE_BACK)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 54, 16,
-                Component.translatable("gui.logicblock.bank_next").getString(),
+                EditorUi.text("gui.logicblock.bank_next").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.PAGE_FORWARD)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 46, 16,
-                Component.translatable("gui.logicblock.clock_slower").getString(),
+                EditorUi.text("gui.logicblock.clock_slower").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.CLOCK_SLOWER)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 46, 16,
-                Component.translatable("gui.logicblock.clock_faster").getString(),
+                EditorUi.text("gui.logicblock.clock_faster").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.CLOCK_FASTER)) + 3;
         boolean paused = bank != null && bank.clock().paused();
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 52, 16,
-                Component.translatable(paused ? "gui.logicblock.clock_run" : "gui.logicblock.clock_pause").getString(),
+                EditorUi.text(paused ? "gui.logicblock.clock_run" : "gui.logicblock.clock_pause").getString(),
                 paused ? EditorUi.BUTTON_ACTIVE : EditorUi.BUTTON, mouseX, mouseY,
                 () -> act(MemoryBankMenu.CLOCK_PAUSE)) + 3;
         EditorUi.button(graphics, font, hits, cx, rowY, 40, 16,
-                Component.translatable("gui.logicblock.clock_step").getString(),
+                EditorUi.text("gui.logicblock.clock_step").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.CLOCK_STEP));
         int clockDivider = bank == null
                 ? MemoryBankBlockEntity.MIN_TICKS_BETWEEN_CYCLES : bank.clock().divider();
-        graphics.drawString(font, Component.translatable("gui.logicblock.clock_rate", clockDivider),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.clock_rate", clockDivider),
                 x + WIDTH - 112, rowY + 4, EditorUi.TEXT_DIM, false);
 
         int faceY = y + HEIGHT - 76;
         EditorUi.button(graphics, font, hits, x + 8, faceY, 96, 16,
-                Component.translatable("gui.logicblock.bank_input",
+                EditorUi.text("gui.logicblock.bank_input",
                         faceName(bank == null ? 4 : bank.getInputFace())).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.INPUT_FACE_BASE));
         EditorUi.button(graphics, font, hits, x + 108, faceY, 96, 16,
-                Component.translatable("gui.logicblock.bank_output",
+                EditorUi.text("gui.logicblock.bank_output",
                         faceName(bank == null ? 5 : bank.getOutputFace())).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.OUTPUT_FACE_BASE));
         EditorUi.button(graphics, font, hits, x + WIDTH - 42, faceY, 34, 16,
-                Component.translatable("gui.logicblock.bank_eject").getString(),
+                EditorUi.text("gui.logicblock.bank_eject").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.EJECT_STICK));
 
         // The program is what makes this bus word mean something other than the raw command layout.
         int progY = y + HEIGHT - 56;
         EditorUi.button(graphics, font, hits, x + 8, progY, 154, 16,
-                Component.translatable("gui.logicblock.machine_program",
+                EditorUi.text("gui.logicblock.machine_program",
                         bank == null ? "raw" : bank.programLabel()).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.INSTALL_PROGRAM));
         EditorUi.button(graphics, font, hits, x + 166, progY, 60, 16,
-                Component.translatable("gui.logicblock.machine_program_clear").getString(),
+                EditorUi.text("gui.logicblock.machine_program_clear").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(MemoryBankMenu.CLEAR_PROGRAM));
-        graphics.drawString(font, Component.translatable("gui.logicblock.machine_program_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.machine_program_hint"),
                 x + 230, progY + 4, EditorUi.TEXT_FAINT, false);
 
         int stick = bank == null ? -1 : bank.stickAt(Math.max(0, hoverByte));
-        graphics.drawString(font, Component.translatable("gui.logicblock.bank_last",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.bank_last",
                         bank == null ? "-" : String.valueOf(bank.lastAddress()),
                         bank == null ? 0 : bank.operationsPerformed()),
                 x + 8, y + HEIGHT - 32, EditorUi.TEXT_DIM, false);
         if (bank != null && hoverByte >= 0) {
-            graphics.drawString(font, Component.translatable("gui.logicblock.bank_probe",
+            graphics.drawString(font, EditorUi.text("gui.logicblock.bank_probe",
                             hoverByte, stick >= 0 ? stick + 1 : "-",
                             stick >= 0 ? hoverByte - stickBase(bank, stick) : 0),
                     x + 160, y + HEIGHT - 32, EditorUi.TEXT_DIM, false);
         }
-        graphics.drawString(font, Component.translatable("gui.logicblock.bank_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.bank_hint"),
                 x + 8, y + HEIGHT - 22, EditorUi.TEXT_FAINT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.bank_timing"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.bank_timing"),
                 x + 8, y + HEIGHT - 12, EditorUi.TEXT_FAINT, false);
     }
 
@@ -182,7 +192,7 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
     }
 
     private static String faceName(int face) {
-        return Component.translatable("gui.logicblock.face." + Direction.values()[face].getName()).getString();
+        return EditorUi.text("gui.logicblock.face." + Direction.values()[face].getName()).getString();
     }
 
     @Override

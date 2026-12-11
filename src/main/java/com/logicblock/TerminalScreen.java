@@ -21,6 +21,16 @@ import net.minecraft.network.chat.Component;
  * megabyte upload neither blocks the render thread nor asks the server to hold the whole thing.
  */
 public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int WIDTH = 268;
     private static final int HEIGHT = 168;
     /** Pieces sent per tick: enough to move a megabyte a second, small enough to stay invisible. */
@@ -40,7 +50,7 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
     private boolean finished;
 
     public TerminalScreen(TerminalMenu menu) {
-        super(Component.translatable("container.logicblock.terminal"));
+        super(EditorUi.text("container.logicblock.terminal"));
         this.menu = menu;
     }
 
@@ -54,8 +64,8 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
         leftPos = (width - WIDTH) / 2;
         topPos = (height - HEIGHT) / 2;
         pathBox = new EditBox(font, leftPos + 10, topPos + 44, WIDTH - 20, 18,
-                Component.translatable("gui.logicblock.terminal_path"));
-        pathBox.setHint(Component.translatable("gui.logicblock.terminal_path_hint"));
+                EditorUi.text("gui.logicblock.terminal_path"));
+        pathBox.setHint(EditorUi.text("gui.logicblock.terminal_path_hint"));
         addRenderableWidget(pathBox);
     }
 
@@ -69,7 +79,7 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
         int y = topPos;
         EditorUi.panel(graphics, x, y, WIDTH, HEIGHT);
         graphics.drawString(font, title, x + 8, y + 8, EditorUi.TEXT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.terminal_target",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.terminal_target",
                         terminal == null ? "none" : terminal.targetDescription(),
                         terminal != null && terminal.isBound() ? "yes" : "no"),
                 x + 8, y + 22, EditorUi.TEXT_DIM, false);
@@ -85,13 +95,13 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
         int rowY = y + 92;
         int cx = x + 8;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 84, 18,
-                Component.translatable("gui.logicblock.controller_bind").getString(),
+                EditorUi.text("gui.logicblock.controller_bind").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(TerminalMenu.BIND_RACK)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 62, 18,
-                Component.translatable("gui.logicblock.controller_clear").getString(),
+                EditorUi.text("gui.logicblock.controller_clear").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(TerminalMenu.CLEAR_BINDING)) + 3;
         EditorUi.button(graphics, font, hits, cx, rowY, 76, 18,
-                Component.translatable("gui.logicblock.terminal_slot",
+                EditorUi.text("gui.logicblock.terminal_slot",
                         terminal == null ? 1 : terminal.slot() + 1).getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(TerminalMenu.CYCLE_SLOT));
 
@@ -100,26 +110,26 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
         boolean streaming = terminal == null || terminal.isStreaming();
         boolean deleteAfter = terminal == null || terminal.isDeleteAfter();
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 96, 18,
-                Component.translatable(streaming
+                EditorUi.text(streaming
                         ? "gui.logicblock.terminal_streaming" : "gui.logicblock.terminal_buffered").getString(),
                 streaming ? EditorUi.BUTTON_ACTIVE : EditorUi.BUTTON, mouseX, mouseY,
                 () -> act(TerminalMenu.TOGGLE_STREAMING)) + 3;
         cx = EditorUi.button(graphics, font, hits, cx, rowY, 96, 18,
-                Component.translatable(deleteAfter
+                EditorUi.text(deleteAfter
                         ? "gui.logicblock.terminal_delete_on" : "gui.logicblock.terminal_delete_off").getString(),
                 deleteAfter ? EditorUi.BUTTON_ACTIVE : EditorUi.BUTTON, mouseX, mouseY,
                 () -> act(TerminalMenu.TOGGLE_DELETE_AFTER)) + 3;
         EditorUi.button(graphics, font, hits, cx, rowY, 40, 18,
-                Component.translatable("gui.logicblock.terminal_cancel").getString(),
+                EditorUi.text("gui.logicblock.terminal_cancel").getString(),
                 EditorUi.BUTTON, mouseX, mouseY, () -> act(TerminalMenu.CANCEL));
 
         rowY += 24;
         int sendWidth = WIDTH - 20;
         EditorUi.button(graphics, font, hits, x + 10, rowY, sendWidth, 20,
-                Component.translatable("gui.logicblock.terminal_send").getString(),
+                EditorUi.text("gui.logicblock.terminal_send").getString(),
                 EditorUi.ACCENT, mouseX, mouseY, this::startUpload);
 
-        graphics.drawString(font, Component.translatable("gui.logicblock.terminal_limit",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.terminal_limit",
                 StorageSettings.terminalUploadMb()),
                 x + 10, y + HEIGHT - 12, EditorUi.TEXT_FAINT, false);
     }
@@ -133,19 +143,19 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
 
     private void startUpload() {
         if (source != null) {
-            message = Component.translatable("gui.logicblock.terminal_busy").getString();
+            message = EditorUi.text("gui.logicblock.terminal_busy").getString();
             return;
         }
         Path file = Paths.get(pathBox.getValue().trim());
         if (!Files.isRegularFile(file)) {
-            message = Component.translatable("gui.logicblock.terminal_missing").getString();
+            message = EditorUi.text("gui.logicblock.terminal_missing").getString();
             return;
         }
         long size;
         try {
             size = Files.size(file);
         } catch (IOException e) {
-            message = Component.translatable("gui.logicblock.terminal_missing").getString();
+            message = EditorUi.text("gui.logicblock.terminal_missing").getString();
             return;
         }
         TerminalBlockEntity terminal = terminal();
@@ -166,13 +176,13 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
             source = Files.newInputStream(file);
         } catch (IOException e) {
             source = null;
-            message = Component.translatable("gui.logicblock.terminal_missing").getString();
+            message = EditorUi.text("gui.logicblock.terminal_missing").getString();
             return;
         }
         total = size;
         sent = 0L;
         finished = false;
-        message = Component.translatable("gui.logicblock.terminal_started", size).getString();
+        message = EditorUi.text("gui.logicblock.terminal_started", size).getString();
     }
 
     /** Called by the menu tick: pushes a few chunks toward the terminal each game tick. */
@@ -210,7 +220,7 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
             finished = true;
             closeSource();
             connection.send(new ModNetwork.UploadFinishPayload(sessionId, true));
-            message = Component.translatable("gui.logicblock.terminal_missing").getString();
+            message = EditorUi.text("gui.logicblock.terminal_missing").getString();
             return;
         }
         if (sent >= total) {
@@ -218,7 +228,7 @@ public class TerminalScreen extends Screen implements MenuAccess<TerminalMenu> {
             closeSource();
             connection.send(new ModNetwork.UploadFinishPayload(sessionId, false));
             sessionId = null;
-            message = Component.translatable("gui.logicblock.terminal_done", total).getString();
+            message = EditorUi.text("gui.logicblock.terminal_done", total).getString();
         }
     }
 

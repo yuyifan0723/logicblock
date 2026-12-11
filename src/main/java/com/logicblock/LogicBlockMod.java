@@ -59,13 +59,13 @@ public class LogicBlockMod {
             () -> new CircuitBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_GRAY)
                     .strength(2.0F, 6.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredBlock<ChipTableBlock> CHIP_TABLE = BLOCKS.register("chip_table",
             () -> new ChipTableBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BLACK)
                     .strength(3.0F, 6.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredBlock<CableBlock> CABLE_BLOCK = BLOCKS.register("cable",
             () -> new CableBlock(BlockBehaviour.Properties.of()
@@ -74,14 +74,20 @@ public class LogicBlockMod {
                     // Redstone cable is drawn cable on a stone core, so it sounds like the block it is laid
                     // on rather than like a crystal, which the amethyst default made every click ring.
                     .sound(SoundType.STONE)
+                    // noCollission is deliberately absent. That flag is what stops a state blocking motion,
+                    // and a block which does not block motion is one water may occupy - which is how a
+                    // flowing stream used to carry a whole cable run away. The thin collision shape on
+                    // CableBlock is what keeps the run walkable instead. forceSolidOn says so outright,
+                    // because solidity is otherwise measured from the collision shape, and a thin core
+                    // would read as a block water is free to take over.
                     .noOcclusion()
-                    .noCollission()));
+                    .forceSolidOn()));
 
     public static final DeferredBlock<CableBoxBlock> CABLE_BOX = BLOCKS.register("cable_box",
             () -> new CableBoxBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(2.0F, 6.0F)
-                    .sound(SoundType.LANTERN)));
+                    .sound(SoundType.LANTERN).noOcclusion()));
 
     public static final DeferredItem<BlockItem> CABLE_BOX_ITEM = ITEMS.register("cable_box",
             () -> new BlockItem(CABLE_BOX.get(), new Item.Properties()));
@@ -141,7 +147,7 @@ public class LogicBlockMod {
             () -> new OscillatorBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.TERRACOTTA_LIGHT_BLUE)
                     .strength(2.5F, 8.0F)
-                    .sound(SoundType.AMETHYST)));
+                    .sound(SoundType.AMETHYST).noOcclusion()));
 
     public static final DeferredItem<OscillatorItem> OSCILLATOR_ITEM = ITEMS.register("oscillator",
             () -> new OscillatorItem(OSCILLATOR.get(), new Item.Properties().stacksTo(1)));
@@ -155,7 +161,7 @@ public class LogicBlockMod {
             () -> new RepeaterBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
                     .mapColor(net.minecraft.world.level.material.MapColor.COLOR_ORANGE)
                     .strength(2.0F, 6.0F)
-                    .sound(net.minecraft.world.level.block.SoundType.STONE)));
+                    .sound(net.minecraft.world.level.block.SoundType.STONE).noOcclusion()));
 
     public static final DeferredItem<BlockItem> REPEATER_ITEM = ITEMS.register("signal_repeater",
             () -> new BlockItem(REPEATER.get(), new Item.Properties()));
@@ -169,7 +175,7 @@ public class LogicBlockMod {
             () -> new ShiftRegisterBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.0F, 9.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredItem<BlockItem> SHIFT_REGISTER_ITEM = ITEMS.register("shift_register",
             () -> new BlockItem(SHIFT_REGISTER.get(), new Item.Properties()));
@@ -195,7 +201,7 @@ public class LogicBlockMod {
             () -> new MemoryBankBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.0F, 9.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredItem<BlockItem> MEMORY_BANK_ITEM = ITEMS.register("memory_bank",
             () -> new BlockItem(MEMORY_BANK.get(), new Item.Properties()));
@@ -221,7 +227,7 @@ public class LogicBlockMod {
             () -> new DiskRackBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.5F, 9.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredItem<BlockItem> DISK_RACK_ITEM = ITEMS.register("disk_rack",
             () -> new BlockItem(DISK_RACK.get(), new Item.Properties()));
@@ -238,7 +244,7 @@ public class LogicBlockMod {
             () -> new TerminalBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.5F, 9.0F)
-                    .sound(SoundType.STONE)));
+                    .sound(SoundType.STONE).noOcclusion()));
 
     public static final DeferredItem<BlockItem> TERMINAL_ITEM = ITEMS.register("terminal",
             () -> new BlockItem(TERMINAL.get(), new Item.Properties()));
@@ -260,7 +266,7 @@ public class LogicBlockMod {
             () -> new MouseBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(2.5F, 7.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredItem<BlockItem> MOUSE_ITEM = ITEMS.register("mouse",
             () -> new BlockItem(MOUSE.get(), new Item.Properties()));
@@ -284,7 +290,7 @@ public class LogicBlockMod {
                     .mapColor(MapColor.METAL)
                     .strength(3.0F, 9.0F)
                     .sound(SoundType.METAL)
-                    .noOcclusion()));
+                    .noOcclusion().forceSolidOn()));
 
     public static final DeferredItem<BlockItem> SCREEN_ITEM = ITEMS.register("screen",
             () -> new BlockItem(SCREEN.get(), new Item.Properties()));
@@ -298,7 +304,7 @@ public class LogicBlockMod {
             () -> new OutputControllerBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.0F, 9.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredItem<BlockItem> OUTPUT_CONTROLLER_ITEM = ITEMS.register("output_controller",
             () -> new BlockItem(OUTPUT_CONTROLLER.get(), new Item.Properties()));
@@ -312,7 +318,7 @@ public class LogicBlockMod {
             () -> new InputControllerBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.0F, 9.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion()));
 
     public static final DeferredItem<BlockItem> INPUT_CONTROLLER_ITEM = ITEMS.register("input_controller",
             () -> new BlockItem(INPUT_CONTROLLER.get(), new Item.Properties()));
@@ -332,7 +338,7 @@ public class LogicBlockMod {
             () -> new KeyboardBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
                     .strength(2.5F, 7.0F)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL).noOcclusion().forceSolidOn()));
 
     public static final DeferredItem<BlockItem> KEYBOARD_ITEM = ITEMS.register("keyboard",
             () -> new BlockItem(KEYBOARD.get(), new Item.Properties()));

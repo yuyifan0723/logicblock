@@ -16,6 +16,16 @@ import net.minecraft.network.chat.Component;
  * the circuit editor) and adds a lane map so the slice each face owns is visible at a glance.
  */
 public class CableBoxScreen extends Screen implements MenuAccess<CableBoxMenu> {
+    /**
+     * Opening a panel does not stop the world. Vanilla pauses in single player for its own
+     * inventories only when the screen says so, and a circuit editor that freezes the tick would
+     * freeze the very signals the player is watching.
+     */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static final int WIDTH = 200;
     private static final int HEIGHT = 176;
     private static final int ROW_HEIGHT = 18;
@@ -27,7 +37,7 @@ public class CableBoxScreen extends Screen implements MenuAccess<CableBoxMenu> {
     private int topPos;
 
     public CableBoxScreen(CableBoxMenu menu) {
-        super(Component.translatable("container.logicblock.cable_box"));
+        super(EditorUi.text("container.logicblock.cable_box"));
         this.menu = menu;
     }
 
@@ -56,7 +66,7 @@ public class CableBoxScreen extends Screen implements MenuAccess<CableBoxMenu> {
 
         // Lane map: one cell per 8 bits of the internal bus.
         int mapY = y + 18;
-        graphics.drawString(font, Component.translatable("gui.logicblock.box_lanes"), x + 8, mapY, EditorUi.TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.box_lanes"), x + 8, mapY, EditorUi.TEXT_DIM, false);
         int cellWidth = (WIDTH - 16) / LANE_CELLS;
         int mapRowY = mapY + 11;
         graphics.fill(x + 8, mapRowY, x + 8 + cellWidth * LANE_CELLS, mapRowY + 10, EditorUi.ITEM_BG);
@@ -81,10 +91,10 @@ public class CableBoxScreen extends Screen implements MenuAccess<CableBoxMenu> {
         }
 
         int headerY = mapRowY + 16;
-        graphics.drawString(font, Component.translatable("gui.logicblock.box_role"), x + 46, headerY, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.box_color"), x + 78, headerY, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.box_width"), x + 112, headerY, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.box_offset"), x + 150, headerY, EditorUi.TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.box_role"), x + 46, headerY, EditorUi.TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.box_color"), x + 78, headerY, EditorUi.TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.box_width"), x + 112, headerY, EditorUi.TEXT_DIM, false);
+        graphics.drawString(font, EditorUi.text("gui.logicblock.box_offset"), x + 150, headerY, EditorUi.TEXT_DIM, false);
 
         int rowsY = headerY + 12;
         for (int face = 0; face < CableBoxBlockEntity.FACES; face++) {
@@ -97,9 +107,9 @@ public class CableBoxScreen extends Screen implements MenuAccess<CableBoxMenu> {
         }
 
         String bus = box == null ? "-" : toHex(box.busValue());
-        graphics.drawString(font, Component.translatable("gui.logicblock.box_bus", bus),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.box_bus", bus),
                 x + 8, y + HEIGHT - 24, EditorUi.TEXT_DIM, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.box_hint"),
+        graphics.drawString(font, EditorUi.text("gui.logicblock.box_hint"),
                 x + 8, y + HEIGHT - 12, EditorUi.TEXT_FAINT, false);
     }
 
@@ -135,21 +145,21 @@ public class CableBoxScreen extends Screen implements MenuAccess<CableBoxMenu> {
     }
 
     private static String faceName(int face) {
-        return Component.translatable("gui.logicblock.face." + Direction.values()[face].getName()).getString();
+        return EditorUi.text("gui.logicblock.face." + Direction.values()[face].getName()).getString();
     }
 
     private static String roleText(CableBoxBlockEntity box, int face) {
         int role = box == null ? CableBoxBlockEntity.ROLE_OFF : box.getRole(face);
         return switch (role) {
-            case CableBoxBlockEntity.ROLE_IN -> Component.translatable("gui.logicblock.box_role.in").getString();
-            case CableBoxBlockEntity.ROLE_OUT -> Component.translatable("gui.logicblock.box_role.out").getString();
-            default -> Component.translatable("gui.logicblock.box_role.off").getString();
+            case CableBoxBlockEntity.ROLE_IN -> EditorUi.text("gui.logicblock.box_role.in").getString();
+            case CableBoxBlockEntity.ROLE_OUT -> EditorUi.text("gui.logicblock.box_role.out").getString();
+            default -> EditorUi.text("gui.logicblock.box_role.off").getString();
         };
     }
 
     private static String colorText(CableBoxBlockEntity box, int face) {
         int color = box == null ? -1 : box.getColor(face);
-        return color < 0 ? "-" : Component.translatable("color.logicblock." + CircuitColors.NAMES[color]).getString();
+        return color < 0 ? "-" : EditorUi.text("color.logicblock." + CircuitColors.NAMES[color]).getString();
     }
 
     private static String widthText(CableBoxBlockEntity box, int face) {

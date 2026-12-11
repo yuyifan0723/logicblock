@@ -1,4 +1,5 @@
 {
+  "parent": "minecraft:block/block",
   "textures": {
     "signal_repeater": "logicblock:block/signal_repeater",
     "plate": "logicblock:block/plate",

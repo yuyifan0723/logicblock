@@ -16,8 +16,68 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public class CableBlock extends BaseEntityBlock {
+    /**
+     * Which way the run lies. The cable has to say so in its state, because a bar drawn along one axis looks
+     * wrong on a run that goes another way, and because F3 with no axis label left a player with no way to tell
+     * what the block thought it was.
+     */
+    public static final net.minecraft.world.level.block.state.properties.EnumProperty<net.minecraft.core.Direction.Axis> AXIS =
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+
+    private static final net.minecraft.world.phys.shapes.VoxelShape ALONG_X =
+            net.minecraft.world.level.block.Block.box(0, 5, 5, 16, 11, 11);
+    private static final net.minecraft.world.phys.shapes.VoxelShape ALONG_Y =
+            net.minecraft.world.level.block.Block.box(5, 0, 5, 11, 16, 11);
+    private static final net.minecraft.world.phys.shapes.VoxelShape ALONG_Z =
+            net.minecraft.world.level.block.Block.box(5, 5, 0, 11, 11, 16);
+
+    @Override
+    protected void createBlockStateDefinition(
+            net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block,
+                    BlockState> builder) {
+        builder.add(AXIS);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+        BlockState base = super.getStateForPlacement(context);
+        if (base == null) {
+            return null;
+        }
+        net.minecraft.core.Direction face = context.getClickedFace();
+        // Laid against a surface, the cable runs perpendicular to it; a free placement stays along north-south.
+        return base.setValue(AXIS, face == null ? net.minecraft.core.Direction.Axis.Z : face.getAxis());
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        return switch (state.getValue(AXIS)) {
+            case X -> ALONG_X;
+            case Y -> ALONG_Y;
+            case Z -> ALONG_Z;
+        };
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(BlockState state,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        // Thin enough to walk past, solid enough that a player can actually click it.
+        return getShape(state, level, pos, context);
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state,
+            net.minecraft.world.entity.player.Player player) {
+        CreativeBreaks.record(level, pos, player);
+        return super.playerWillDestroy(level, pos, state, player);
+    }
     public CableBlock(Properties properties) {
         super(properties);
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(AXIS, net.minecraft.core.Direction.Axis.Z));
     }
 
     @Override
@@ -82,7 +142,10 @@ public class CableBlock extends BaseEntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!state.is(newState.getBlock())) {
             CableNetwork.bump(level);
-            if (!moving && !level.isClientSide && level.getBlockEntity(pos) instanceof CableBlockEntity cable) {
+            // A creative break is not a harvest: vanilla hands nothing back, and neither does a cable.
+            boolean creative = CreativeBreaks.consume(level, pos);
+            if (!moving && !level.isClientSide && !creative
+                    && level.getBlockEntity(pos) instanceof CableBlockEntity cable) {
                 ItemStack drop = LogicBlockMod.cableItemStack(cable.getCableType());
                 if (drop != null) {
                     net.minecraft.world.level.block.Block.popResource(level, pos, drop);

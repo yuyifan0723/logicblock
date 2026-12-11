@@ -9,6 +9,7 @@ carry a facing property, and a model that pretends otherwise looks wrong from th
 Each model is written with every face spelled out, since Minecraft renders only the faces a element lists.
 """
 
+import collections
 import json
 import os
 
@@ -161,7 +162,12 @@ def main():
         if not textures:
             raise SystemExit("%s uses no textures of ours, which cannot be right" % name)
         textures["particle"] = sorted(textures.values())[0]
-        body = {"textures": textures, "elements": model["elements"]}
+        # block/block is where the display transforms come from: the 30/225 degree turn that makes an
+        # inventory icon read as a solid cube, and the reduced scale that keeps a held model from filling
+        # the screen. Without this parent a model renders flat in the inventory and oversized in hand.
+        body = collections.OrderedDict([("parent", "minecraft:block/block")])
+        body["textures"] = textures
+        body["elements"] = model["elements"]
         path = os.path.join(ROOT, name + ".json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(body, handle, indent=2)

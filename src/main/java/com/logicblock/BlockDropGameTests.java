@@ -144,4 +144,63 @@ public class BlockDropGameTests {
                 "the design must come back even with nobody swinging at it, got " + describe(drops));
         helper.succeed();
     }
+
+    /**
+     * Creative breaking is not harvesting. Vanilla gives nothing back for a creative click on any block, and a
+     * cable that popped an item anyway filled the inventory with duplicates every time a player rearranged a run.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void aCreativeBreakLeavesNothingOnTheGround(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        helper.setBlock(at, LogicBlockMod.CABLE_BLOCK.get());
+        // An in-level mock player cannot be used here: Create broadcasts to every player in the level each
+        // tick, and a mock has no client to receive it, which takes the server down. The creative break is
+        // therefore driven through the two hooks the game itself calls, in order.
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+        var level = helper.getLevel();
+        var state = helper.getBlockState(at);
+        level.getBlockState(helper.absolutePos(at)).getBlock()
+                .playerWillDestroy(level, helper.absolutePos(at), state, player);
+        level.destroyBlock(helper.absolutePos(at), false, player);
+        helper.assertTrue(helper.getLevel().getEntitiesOfClass(
+                        net.minecraft.world.entity.item.ItemEntity.class,
+                        new net.minecraft.world.phys.AABB(helper.absolutePos(at)).inflate(3)).isEmpty(),
+                "no cable item is left lying where the block stood");
+        helper.succeed();
+    }
+
+    /** A cable is thin but not absent: it records which way it runs and has a shape a crosshair can land on. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void aCableHasAShapeOfItsOwn(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        helper.setBlock(at, LogicBlockMod.CABLE_BLOCK.get());
+        var state = helper.getBlockState(at);
+        helper.assertTrue(state.hasProperty(CableBlock.AXIS), "a cable records which way it runs");
+        var shape = state.getCollisionShape(helper.getLevel(), helper.absolutePos(at));
+        helper.assertTrue(!shape.isEmpty(), "and it has a collision shape, got empty");
+        helper.assertTrue(shape.max(net.minecraft.core.Direction.Axis.X) < 1.0
+                        && shape.min(net.minecraft.core.Direction.Axis.X) > 0.0,
+                "which is a core rather than a whole block, got " + shape.bounds());
+        helper.succeed();
+    }
+
+    /**
+     * A cable that water can carry off is not wiring, it is a flower. The block is thin and does not occlude,
+     * which is exactly the shape vanilla lets a current into, so this pins that a flowing stream leaves a run
+     * of cable standing.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void waterDoesNotWashACableAway(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        helper.setBlock(at, LogicBlockMod.CABLE_BLOCK.get());
+        helper.assertTrue(helper.getBlockState(at).blocksMotion(),
+                "a cable has to block motion, or water is allowed to occupy the space it sits in");
+        helper.setBlock(at.west(), net.minecraft.world.level.block.Blocks.WATER);
+        helper.startSequence().thenExecuteAfter(30, () -> {
+            helper.assertTrue(helper.getBlockState(at).is(LogicBlockMod.CABLE_BLOCK.get()),
+                    "the cable has to survive thirty ticks of water next to it, found "
+                            + helper.getBlockState(at).getBlock());
+            helper.succeed();
+        });
+    }
 }

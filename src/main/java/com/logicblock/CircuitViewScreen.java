@@ -31,7 +31,7 @@ public class CircuitViewScreen extends Screen {
     private double lastMouseY;
 
     public CircuitViewScreen(String uuid, String json) {
-        super(Component.translatable("container.logicblock.circuit_view"));
+        super(EditorUi.text("container.logicblock.circuit_view"));
         this.uuid = uuid;
         CircuitDef parsed;
         try {
@@ -55,9 +55,9 @@ public class CircuitViewScreen extends Screen {
         int panelTop = 24;
                 graphics.fill(0, 0, width, panelTop, EditorUi.PANEL);
         graphics.drawString(font, title, 8, 8, EditorUi.TEXT, false);
-        graphics.drawString(font, Component.translatable("gui.logicblock.circuit_view_title",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.circuit_view_title",
                         circuit.name, uuid, circuit.nodes.size(), circuit.wires.size()),
-                width - font.width(Component.translatable("gui.logicblock.circuit_view_title",
+                width - font.width(EditorUi.text("gui.logicblock.circuit_view_title",
                         circuit.name, uuid, circuit.nodes.size(), circuit.wires.size())) - 8, 8,
                 EditorUi.TEXT_DIM, false);
 
@@ -74,7 +74,7 @@ public class CircuitViewScreen extends Screen {
         }
 
         String recognised = CircuitSignature.match(circuit);
-        graphics.drawString(font, Component.translatable("gui.logicblock.circuit_view_hint",
+        graphics.drawString(font, EditorUi.text("gui.logicblock.circuit_view_hint",
                         String.format("%.2f", zoom),
                         recognised == null ? "unknown" : recognised),
                 8, height - 14, EditorUi.TEXT_FAINT, false);

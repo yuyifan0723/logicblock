@@ -16,6 +16,13 @@ import net.minecraft.world.item.TooltipFlag;
  * point of the combination is that you keep the goggles.
  */
 public class GoggleMicroscopeItem extends ArmorItem implements LensBearing {
+    /** Same reasoning as {@link MicroscopeItem}: worn, but not armour. */
+    @Override
+    public net.minecraft.world.item.component.ItemAttributeModifiers getDefaultAttributeModifiers(
+            net.minecraft.world.item.ItemStack stack) {
+        return net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY;
+    }
+
     private final String kind;
 
     public GoggleMicroscopeItem(Holder<ArmorMaterial> material, String kind, Item.Properties properties) {
