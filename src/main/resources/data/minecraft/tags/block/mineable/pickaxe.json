@@ -1,20 +1,19 @@
 {
   "values": [
+    "logicblock:circuit_block",
+    "logicblock:chip_table",
     "logicblock:cable",
     "logicblock:cable_box",
-    "logicblock:chip_table",
-    "logicblock:circuit_block",
-    "logicblock:disk_rack",
-    "logicblock:glittering_redstone",
-    "logicblock:input_controller",
-    "logicblock:keyboard",
-    "logicblock:memory_bank",
-    "logicblock:mouse",
     "logicblock:oscillator",
-    "logicblock:output_controller",
-    "logicblock:screen",
-    "logicblock:shift_register",
     "logicblock:signal_repeater",
-    "logicblock:terminal"
+    "logicblock:shift_register",
+    "logicblock:memory_bank",
+    "logicblock:disk_rack",
+    "logicblock:terminal",
+    "logicblock:mouse",
+    "logicblock:screen",
+    "logicblock:output_controller",
+    "logicblock:input_controller",
+    "logicblock:keyboard"
   ]
 }

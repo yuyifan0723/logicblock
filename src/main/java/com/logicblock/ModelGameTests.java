@@ -31,27 +31,40 @@ public class ModelGameTests {
      * helps - which is invisible to every other gate here because the blocks still break and still drop.
      */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
-    public static void everyMachineIsPickaxeMineable(GameTestHelper helper) {
-        java.util.List<String> missing = new java.util.ArrayList<>();
+    public static void everyBlockHasItsTool(GameTestHelper helper) {
+        java.util.List<String> untagged = new java.util.ArrayList<>();
+        java.util.List<String> wrongTool = new java.util.ArrayList<>();
         int checked = 0;
         for (net.minecraft.resources.ResourceLocation id
                 : net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet()) {
             if (!LogicBlockMod.MODID.equals(id.getNamespace())) {
                 continue;
             }
-            net.minecraft.world.level.block.Block block =
-                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id);
+            net.minecraft.world.level.block.state.BlockState state =
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id).defaultBlockState();
             checked++;
-            net.minecraft.world.level.block.state.BlockState state = block.defaultBlockState();
-            if (!state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)) {
-                missing.add(id.getPath());
+            boolean pickaxe = state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE);
+            boolean shovel = state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL);
+            if (!pickaxe && !shovel) {
+                untagged.add(id.getPath());
                 continue;
+            }
+            // One tool per block, and the tool that matches the material: the conductive dust block sounds
+            // like sand and digs like sand, while everything with a machine inside it is pickaxe work. A
+            // block listed under both would pass a check that only asks "is the right tag there", so the
+            // wrong tag is an error too.
+            boolean dust = "glittering_redstone".equals(id.getPath());
+            boolean rightTool = dust ? (shovel && !pickaxe) : (pickaxe && !shovel);
+            if (!rightTool) {
+                wrongTool.add(id.getPath() + " under " + (pickaxe ? "pickaxe" : "")
+                        + (pickaxe && shovel ? " and " : "") + (shovel ? "shovel" : "")
+                        + (pickaxe || shovel ? "" : "no tag"));
             }
         }
         helper.assertTrue(checked >= 16, "the audit has to see every registered block, got " + checked);
-        // The tag is what vanilla consults for both the tool speed multiplier and the tool tier, so there
-        // is nothing else to check: an entry here is a pickaxe that works, and its absence is hand speed.
-        helper.assertTrue(missing.isEmpty(), "our machines should yield to a pickaxe, missing " + missing);
+        helper.assertTrue(untagged.isEmpty(),
+                "a block with no mineable tag mines at hand speed forever, found " + untagged);
+        helper.assertTrue(wrongTool.isEmpty(), "and the tool has to match the material, mismatched " + wrongTool);
         helper.succeed();
     }
 
