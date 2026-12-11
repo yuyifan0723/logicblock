@@ -43,7 +43,7 @@ set of trophies.
     ordering="NONE"
     side="BOTH"
 
-[[dependencies.${mod_id}]]
+${create_dependency}[[dependencies.${mod_id}]]
     modId="minecraft"
     type="required"
     versionRange="${minecraft_version_range}"

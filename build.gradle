@@ -237,6 +237,16 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : mod_version,
+            // The compat variant needs Create present; saying so in the metadata is far kinder than the
+            // NoClassDefFoundError a player would otherwise get from installing the wrong file.
+            create_dependency      : createCompatAvailable ? '''[[dependencies.''' + mod_id + ''']]
+    modId="create"
+    type="required"
+    versionRange="[6.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+''' : '',
     ]
     inputs.properties replaceProperties
     expand replaceProperties
