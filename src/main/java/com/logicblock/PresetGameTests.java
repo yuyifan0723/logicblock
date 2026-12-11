@@ -154,13 +154,11 @@ public class PresetGameTests {
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void statefulCircuitsKeepTheGeneralPath(GameTestHelper helper) {
         CircuitDef withCell = CircuitDef.blank("With Cell");
+        // The editor no longer installs a cell, so a design that wants one places it here.
+        CircuitDef.Node cell = withCell.addNode(CircuitDef.MEMORY_TYPE, "MEM", 250, 210,
+                CircuitColors.DEFAULT, 4);
         CircuitDef.Node out = withCell.addNode("OUTPUT", "Q", 400, 0, 2, 4);
-        for (CircuitDef.Node node : withCell.nodes) {
-            if (CircuitDef.MEMORY_TYPE.equals(node.type)) {
-                withCell.connect(CircuitDef.End.of(node.id, "q", 0),
-                        CircuitDef.End.of(out.id, "a", 0));
-            }
-        }
+        withCell.connect(CircuitDef.End.of(cell.id, "q", 0), CircuitDef.End.of(out.id, "a", 0));
         withCell.refreshPorts();
         helper.assertTrue(!CircuitSimulator.usesFastPath(withCell),
                 "the memory cell needs state, so it must not take the compiled path");

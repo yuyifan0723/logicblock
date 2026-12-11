@@ -43,7 +43,7 @@ public class ChipRegistryGameTests {
         ChipRegistry.Entry entry = ChipRegistry.find(uuid);
         helper.assertTrue(entry != null, "the placed chip must be remembered");
         helper.assertTrue("Ledger Test".equals(entry.name()), "and named, got " + entry.name());
-        helper.assertTrue(entry.nodes() >= 2, "with its node count, got " + entry.nodes());
+        helper.assertTrue(entry.nodes() >= 1, "with its node count, got " + entry.nodes());
         helper.assertTrue(helper.absolutePos(HERE).getY() == entry.y(),
                 "at the block's own position, got " + entry.y());
         helper.succeed();

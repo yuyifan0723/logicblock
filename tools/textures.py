@@ -484,6 +484,50 @@ def storage_unit():
     return image
 
 
+# --------------------------------------------------------------------------------- armor layer
+
+
+def armor_layer():
+    """The head half of a 64x32 humanoid armour sheet.
+
+    A helmet is drawn from the first 32x16 block of layer_1, laid out as top, bottom, then right, front,
+    left and back across the second row. Filling anything outside that leaves the chest bare, which is what
+    made the worn microscope look like a smudge: the old sheet painted a rectangle into the body region.
+    """
+    image = Image.new("RGBA", (64, 32), CLEAR)
+    draw = ImageDraw.Draw(image)
+    leather = (62, 52, 42, 255)
+    rim = (150, 120, 70, 255)
+    lens = (230, 178, 92, 255)
+
+    def plate(x0, y0, x1, y1):
+        box(draw, x0, y0, x1, y1, leather)
+        frame(draw, x0, y0, x1, y1, rim)
+
+    # head: top and bottom on the first row, then the four sides on the second
+    plate(8, 0, 15, 7)
+    plate(16, 0, 23, 7)
+    plate(0, 8, 7, 15)
+    plate(16, 8, 23, 15)
+    plate(24, 8, 31, 15)
+    # the face: a strap across the brow and two brass rings where the lenses sit
+    front = (8, 8, 15, 15)
+    plate(*front)
+    box(draw, 8, 9, 15, 10, rim)
+    draw.ellipse([9, 11, 11, 14], outline=rim)
+    draw.ellipse([12, 11, 14, 14], outline=rim)
+    box(draw, 9, 12, 10, 13, lens)
+    box(draw, 12, 12, 13, 13, lens)
+    # the back of the head carries the strap buckle, so the profile is not a plain box
+    box(draw, 26, 10, 29, 12, rim)
+    return image
+
+
+def armor_layer_2():
+    """Legs sheet: nothing is worn below the head, so this stays empty rather than smearing leather."""
+    return Image.new("RGBA", (64, 32), CLEAR)
+
+
 BLOCKS = {
     "plate": shared_plate,
     "cable": cable,
@@ -527,6 +571,9 @@ def main():
         save(build().convert("RGBA"), "block", name)
     for name, build in ITEMS.items():
         save(build().convert("RGBA"), "item", name)
+    # The worn model reads these, under textures/models/armor rather than textures/block.
+    save(armor_layer().convert("RGBA"), os.path.join("models", "armor"), "microscope_layer_1")
+    save(armor_layer_2().convert("RGBA"), os.path.join("models", "armor"), "microscope_layer_2")
 
 
 if __name__ == "__main__":

@@ -44,6 +44,8 @@ public final class LogicBlockClient {
                         viewer.showPage(payload.page(), payload.data());
                     }
                 });
+        ClientPayloadRouter.bind(ModNetwork.LinkStatePayload.class,
+                (payload, context) -> BindingFeedback.setAnchor(payload.anchor().orElse(null)));
         ClientPayloadRouter.bind(ModNetwork.OpenCircuitViewPayload.class,
                 (payload, context) -> Minecraft.getInstance()
                         .setScreen(new CircuitViewScreen(payload.uuid(), payload.json())));
@@ -110,6 +112,7 @@ public final class LogicBlockClient {
 
     @SubscribeEvent
     static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        BindingFeedback.onClientTick();
         String mode = System.getProperty("logicblock.devgui", "");
         if (mode.isEmpty() || devGuiOpened) {
             return;

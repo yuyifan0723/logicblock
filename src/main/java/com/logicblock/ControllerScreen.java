@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -18,7 +19,7 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
     private static final int WIDTH = 210;
     private static final int HEIGHT = 118;
     /** The input half carries one more row: which source the word comes from. */
-    private static final int INPUT_HEIGHT = 142;
+    private static final int INPUT_HEIGHT = 192;
 
     private final ControllerMenu menu;
     private final List<EditorUi.Hit> hits = new ArrayList<>();
@@ -78,11 +79,59 @@ public class ControllerScreen extends Screen implements MenuAccess<ControllerMen
             EditorUi.button(graphics, font, hits, x + 8, y + 110, 194, 18,
                     Component.translatable("gui.logicblock.controller_source", sourceName()).getString(),
                     EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CYCLE_SOURCE));
+            // The binding page: what this controller gathers from, named by block and position, because a
+            // controller that quietly reads three racks is indistinguishable from one that reads one.
+            graphics.drawString(font, Component.translatable("gui.logicblock.controller_bindings",
+                            bindingNames()).getString(),
+                    x + 8, y + 134, EditorUi.TEXT_DIM, false);
+            // The output page: the design in hand becomes the transform applied to the gathered word.
+            graphics.drawString(font, Component.translatable("gui.logicblock.machine_program",
+                            programLabel()).getString(),
+                    x + 8, y + 148, EditorUi.TEXT_FAINT, false);
+            EditorUi.button(graphics, font, hits, x + 8, y + 162, 96, 18,
+                    Component.translatable("gui.logicblock.machine_program_install").getString(),
+                    EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.INSTALL_PROGRAM));
+            EditorUi.button(graphics, font, hits, x + 106, y + 162, 96, 18,
+                    Component.translatable("gui.logicblock.machine_program_clear").getString(),
+                    EditorUi.BUTTON, mouseX, mouseY, () -> act(ControllerMenu.CLEAR_PROGRAM));
         } else {
             EditorUi.button(graphics, font, hits, x + 8, y + 86, 190, 18,
                     Component.translatable("gui.logicblock.controller_sources").getString(),
                     EditorUi.BUTTON, mouseX, mouseY, this::openPicker);
         }
+    }
+
+    /** Every machine this controller was linked to, as one readable line. */
+    private String bindingNames() {
+        var level = Minecraft.getInstance().level;
+        if (level == null
+                || !(level.getBlockEntity(menu.getPos()) instanceof ControllerBlockEntity controller)) {
+            return "-";
+        }
+        var bound = controller.bindings();
+        if (bound.isEmpty()) {
+            return Component.translatable("gui.logicblock.controller_unbound").getString();
+        }
+        StringBuilder line = new StringBuilder();
+        for (BlockPos at : bound) {
+            if (line.length() > 0) {
+                line.append(", ");
+            }
+            line.append(level.getBlockState(at).getBlock().getName().getString())
+                    .append(" ").append(at.getX()).append(",")
+                    .append(at.getY()).append(",")
+                    .append(at.getZ());
+        }
+        return line.toString();
+    }
+
+    private String programLabel() {
+        var level = Minecraft.getInstance().level;
+        if (level == null
+                || !(level.getBlockEntity(menu.getPos()) instanceof InputControllerBlockEntity input)) {
+            return "raw";
+        }
+        return input.programLabel();
     }
 
     /** The range picker is a screen of its own: box the bytes there, then hand the choice back. */

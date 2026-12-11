@@ -25,6 +25,8 @@ public class ControllerMenu extends AbstractContainerMenu {
     public static final int CYCLE_CAPTURE = 15;
     public static final int CYCLE_PIXEL_FORMAT = 17;
     public static final int CYCLE_SOURCE = 18;
+    public static final int INSTALL_PROGRAM = 19;
+    public static final int CLEAR_PROGRAM = 20;
 
     private final BlockPos pos;
     private final Role role;
@@ -114,6 +116,18 @@ public class ControllerMenu extends AbstractContainerMenu {
             }
             if (id == CYCLE_SOURCE) {
                 input.cycleSource(level);
+                return true;
+            }
+            if (id == INSTALL_PROGRAM) {
+                // The circuit in hand is a configuration, not an ingredient, so it is not consumed.
+                if (!input.installProgram(player.getMainHandItem())) {
+                    return false;
+                }
+                LogicBlockMod.STORAGE_EVENT.get().fire(player, StorageEventTrigger.PROGRAM_MACHINE);
+                return true;
+            }
+            if (id == CLEAR_PROGRAM) {
+                input.clearProgram();
                 return true;
             }
         }

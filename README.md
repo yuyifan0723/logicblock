@@ -5,8 +5,8 @@ A programmable redstone circuit system.
 ## Release state
 
 `1.1.0-beta.1` is the current build number and it is deliberately a pre-release: everything the design
-document asks for is implemented and held by 239 headless game test legs (242 with the Create compat layer,
-239 with Short Circuit loaded), but the parts no automated test can judge - how the generated textures and
+document asks for is implemented and held by 245 headless game test legs (248 with the Create compat layer,
+245 with Short Circuit loaded), but the parts no automated test can judge - how the generated textures and
 models look, the microscope HUD layout, and whether the crafting and decay numbers are fun - still need a
 human pass in a real client. Nothing gets tagged as a formal release until that pass says so.
 
@@ -56,14 +56,24 @@ human pass in a real client. Nothing gets tagged as a formal release until that 
 
 - **Logic Screen** – a 16 by 16 panel of four bit pixels. A 64-bit frame carries a row, which half
   of it, and eight colour indices, so a full refresh is 32 frames. An idle word leaves the picture
-  alone and one opcode blanks it. The panel is drawn by a block entity renderer, and the wrench aims
-  the display face and the bus face separately.
+  alone and one opcode blanks it. The panel is a plate two pixels thick that stands at the face the
+  block is pointing at - the direction is in the block state, so the model turns with it - and the
+  picture is drawn on that one face only, by a block entity renderer. The wrench still aims the
+  display face and the bus face separately.
 - **Output Controller** – binds a machine within ten blocks (straight line, not a box) and re-emits its
   64-bit word on every
   other face, so a bus can cross a room it cannot be cabled through.
-- **Input Controller** – reads a word off its own face and pushes it into a bound device, which is
-  how a keyboard reaches a register in another room. Both halves bind by nearest search and refuse
-  anything out of range.
+- **Input Controller** – reads a word off its own face and pushes it into the devices it is linked
+  to, which is how a keyboard reaches a register in another room. It links to **several** devices at
+  once, because one bank rarely holds a whole program, and what it sends out is whatever its own
+  design says the gathered word means: hold a logic circuit and load it into the panel to turn the
+  raw word into page, enable and data fields, the same way a rack or a bank is configured.
+- **Linking** – shift and left click a controller to pick it up, then shift and left click the
+  machines it should reach, one after another, and click the controller again to put it down. While
+  a link is held the client draws a dotted line to whatever the cursor is on and to everything
+  already attached, which is the feedback Create gives when you lay track. Nothing binds on a single
+  click, a block that is not a machine is refused with a chat line, and an idle link expires after a
+  minute so nobody leaves a server holding positions in chunks they walked away from.
 - **Data Terminal** – uploads a file from the operator's machine into a disk in a bound rack, in one
   of two modes. Streaming hands each page to the image as it arrives, so a large file costs one page
   of buffer and the drive fills while you watch; buffered keeps the transfer in a staging file under
@@ -165,10 +175,13 @@ file cannot be removed.
 
 ## State and storage
 
-Every design carries one **memory cell** that cannot be deleted. It has `d[8]`, `ld` and `clk`
-as inputs and `q[8]` as its output: gate logic wired around it decides when it latches, and it
-commits on a rising clock edge with the value appearing the next tick. A programmed design gets
-a UUID, which the editor shows and commands can refer to.
+A design carries no state of its own. The **memory cell** (`d[8]`, `ld`, `clk` in, `q[8]` out, latching on a
+rising edge with the value appearing the next tick) is a component an author places, not something the
+packaging table installs: opening an editor to look at a circuit should not leave it holding a numbered
+program, so the UUID arrives when the design is committed - saved to the item, or placed as a block. Files
+that already contain a cell keep working, and the cell can now be deleted like anything else. Real storage
+belongs to the memory bank, the register and the disks, whose own panels are where a player goes to look at
+bytes.
 
 Chips other than that cell stay combinational, so a circuit block can be batch-evaluated in one
 tick. Real state belongs in the register, the memory bank and the disks.
@@ -506,7 +519,9 @@ exist, the parts gate by dropping one model back to `cube_all` and flooding one 
 each went red by name.
 
 The art itself is generated, so it can be retouched as code: `python tools/textures.py` rewrites the 16x16
-plates under `textures/`, `python tools/models.py` rewrites the machine models from box recipes, and
+plates under `textures/` and the 64x32 sheet the worn microscope is cut from (the head half of layer_1, laid out
+as top, bottom and then the four sides, because painting anywhere else is what made the helmet look like a
+smudge), `python tools/models.py` rewrites the machine models from box recipes, and
 `python tools/preview.py` renders both into `build/preview` as isometric sheets. The preview is a sketch of
 shape and texture only - no ambient occlusion, no neighbour culling, no block state rotation - so the last word
 on how anything looks still belongs to a real client.
@@ -529,9 +544,9 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Both sides are tested. The ordinary build runs 239 legs with no Create and confirms the three gated
+Both sides are tested. The ordinary build runs 245 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 242: the
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 248: the
 grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
 `MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
 floor is refused; the display source Create finds for an output manager is ours and names itself without
@@ -548,7 +563,7 @@ variant is meant to be published as a second file beside the main one.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 239 headless game tests, exits on its own
+gradlew runGameTestServer      # 245 headless game tests, exits on its own
 gradlew runGameTestServer -PwithCreate       # the same suite plus the Create legs
 gradlew runGameTestServer -PwithShortCircuit  # Short Circuit loaded, to check the bridge coexists
 gradlew runClient              # only when a human needs to look at it

@@ -1,5 +1,7 @@
 package com.logicblock;
 
+import javax.annotation.Nullable;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -118,6 +120,19 @@ public final class StorageBus {
     public static Segment segmentFor(DeviceRef ref) {
         int length = (int) Math.max(1L, Math.min(ref.sizeBytes(), SegmentStore.MAX_REQUEST_BYTES));
         return new Segment(ref.kind(), ref.id().toString(), 0L, length);
+    }
+
+    /**
+     * The devices a single block contributes to the bus. A disk rack answers with every disk it holds, a bank
+     * with its own store, and anything that is not storage with nothing, which is how a link knows whether the
+     * block under the cursor is worth attaching.
+     */
+    public static java.util.List<DeviceRef> devicesAt(@Nullable BlockEntity entity) {
+        java.util.List<DeviceRef> refs = new java.util.ArrayList<>();
+        if (entity != null) {
+            collect(entity, refs, new java.util.HashSet<>());
+        }
+        return refs;
     }
 
     /** Wipe the cache, which tests and chunk unloads need. */

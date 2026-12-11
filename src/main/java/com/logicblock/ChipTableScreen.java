@@ -23,6 +23,8 @@ import org.lwjgl.glfw.GLFW;
 
 public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu> {
     private static final int PALETTE_W = 96;
+    /** How many chip rows the wheel has moved the left list down, since the list no longer fits on screen. */
+    private int chipScroll;
     private static final int DEBUG_W = 124;
     private static final int TOOLBAR_H = 26;
     private static final int NODE_W = 64;
@@ -279,7 +281,7 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
                     canvasLeft + 6, canvasBottom - 14, EditorUi.WARN, false);
         } else {
             graphics.drawString(font, Component.translatable("gui.logicblock.bus_hint").getString(),
-                    canvasLeft + 6, canvasBottom - 14, EditorUi.TEXT_FAINT, false);
+                    canvasLeft + 6, canvasBottom - 25, EditorUi.TEXT_FAINT, false);
         }
     }
 
@@ -558,18 +560,20 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
 
         graphics.drawString(font, Component.translatable("gui.logicblock.chips"), x, y, TEXT_DIM, false);
         y += 12;
-        for (var entry : CircuitPresets.all().entrySet()) {
-            button(graphics, x, y, 88, 14, entry.getKey(), mouseX, mouseY, () -> addChipNode(entry.getValue()));
-            y += 17;
+        // Presets plus whatever circuits the player is carrying, which is more than the panel holds once a
+        // project grows, so the list is clipped to the space above the name field and the wheel moves it.
+        java.util.List<CircuitDef> choices = chipChoices();
+        int listTop = y;
+        int rows = Math.max(1, (height - 62 - listTop) / 17);
+        chipScroll = Math.max(0, Math.min(chipScroll, Math.max(0, choices.size() - rows)));
+        int drawn = 0;
+        for (int index = chipScroll; index < choices.size() && drawn < rows; index++, drawn++) {
+            CircuitDef chip = choices.get(index);
+            button(graphics, x, listTop + drawn * 17, 88, 14, chip.name, mouseX, mouseY, () -> addChipNode(chip));
         }
-        for (int i = 0; i < 8; i++) {
-            ItemStack stack = inventoryCircuit(i);
-            if (stack == null) {
-                continue;
-            }
-            CircuitDef chip = CircuitItem.getCircuit(stack);
-            button(graphics, x, y, 88, 14, chip.name, mouseX, mouseY, () -> addChipNode(chip));
-            y += 17;
+        if (choices.size() > rows) {
+            graphics.drawString(font, (chipScroll + 1) + "-" + Math.min(choices.size(), chipScroll + rows)
+                    + " / " + choices.size(), x + 52, height - 60, EditorUi.TEXT_FAINT, false);
         }
 
         graphics.drawString(font, Component.translatable("gui.logicblock.circuit_name"), x, height - 58, TEXT_DIM, false);
@@ -577,6 +581,18 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
                 ? Component.translatable("gui.logicblock.held_yes").getString()
                 : Component.translatable("gui.logicblock.held_no").getString();
         graphics.drawString(font, held, x, height - 22, 0xFF6B7F9C, false);
+    }
+
+    /** The chips the list offers: the built in presets, then the circuits in the player's inventory. */
+    private java.util.List<CircuitDef> chipChoices() {
+        java.util.List<CircuitDef> choices = new java.util.ArrayList<>(CircuitPresets.all().values());
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inventoryCircuit(i);
+            if (stack != null) {
+                choices.add(CircuitItem.getCircuit(stack));
+            }
+        }
+        return choices;
     }
 
     private ItemStack inventoryCircuit(int skip) {
@@ -650,9 +666,12 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             y += 11;
         }
 
+        // A design with a dozen inputs pushes the panel past the bottom of the screen, and the identity is the
+        // one line a player always needs, so it is pinned to the last visible row instead of wherever y landed.
+        int identityY = Math.min(y, height - 12);
         graphics.drawString(font, Component.translatable("gui.logicblock.design_identity",
-                circuit.identity()), x, y, EditorUi.TEXT_FAINT, false);
-        y += 11;
+                circuit.identity()), x, identityY, EditorUi.TEXT_FAINT, false);
+        y = identityY + 11;
         String recognised = CircuitSignature.match(circuit);
         if (recognised != null) {
             graphics.drawString(font, Component.translatable("gui.logicblock.recognised", recognised),
@@ -665,11 +684,6 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
             graphics.drawString(font, Component.translatable("gui.logicblock.selected", selectedNode.type),
                     x, y, TEXT_DIM, false);
             y += 11;
-            if (selectedNode.builtin) {
-                graphics.drawString(font, Component.translatable("gui.logicblock.mem_locked").getString(),
-                        x, y, EditorUi.TEXT_FAINT, false);
-                y += 11;
-            }
             y += 12;
             labelBox.setX(x);
             labelBox.setY(y);
@@ -954,6 +968,10 @@ public class ChipTableScreen extends Screen implements MenuAccess<ChipTableMenu>
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX < canvasLeft && !fileOverlay) {
+            chipScroll += scrollY > 0 ? -1 : 1;
+            return true;
+        }
         if (mouseX >= canvasLeft && mouseX < canvasRight) {
             setZoom(zoom * (scrollY > 0 ? 1.1 : 1 / 1.1));
             return true;

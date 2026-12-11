@@ -35,6 +35,8 @@ public final class ModNetwork {
         registrar.playToServer(DiskPageRequestPayload.TYPE, DiskPageRequestPayload.STREAM_CODEC,
                 DiskPageRequestPayload::handle);
         registrar.playToClient(DiskPagePayload.TYPE, DiskPagePayload.STREAM_CODEC, DiskPagePayload::handle);
+        registrar.playToClient(LinkStatePayload.TYPE, LinkStatePayload.STREAM_CODEC,
+                LinkStatePayload::handle);
         registrar.playToClient(OpenCircuitViewPayload.TYPE, OpenCircuitViewPayload.STREAM_CODEC,
                 OpenCircuitViewPayload::handle);
         registrar.playToServer(ViewClosedPayload.TYPE, ViewClosedPayload.STREAM_CODEC,
@@ -462,6 +464,29 @@ public final class ModNetwork {
         }
 
         public static void handle(DiskPagePayload payload, IPayloadContext context) {
+            ClientPayloadRouter.route(payload, context);
+        }
+    }
+
+    /**
+     * Which controller this client is laying a link from, or nothing once the link ends. Only the one player
+     * drawing lines cares, so it goes to that player alone.
+     */
+    public record LinkStatePayload(java.util.Optional<net.minecraft.core.BlockPos> anchor)
+            implements CustomPacketPayload {
+        public static final Type<LinkStatePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "link_state"));
+        // A plain ByteBuf codec, which the registrar accepts for any buffer it writes into.
+        public static final StreamCodec<io.netty.buffer.ByteBuf, LinkStatePayload> STREAM_CODEC =
+                ByteBufCodecs.optional(net.minecraft.core.BlockPos.STREAM_CODEC)
+                        .map(LinkStatePayload::new, LinkStatePayload::anchor);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(LinkStatePayload payload, IPayloadContext context) {
             ClientPayloadRouter.route(payload, context);
         }
     }

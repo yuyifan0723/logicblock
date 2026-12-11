@@ -88,6 +88,25 @@ public abstract class ControllerBlockEntity extends BlockEntity {
         return false;
     }
 
+    /**
+     * Attaches the block a player pointed at while linking. A controller takes one target - an output manager
+     * drives a single screen or machine - so this is the plain bind; the input controller overrides it to add to
+     * its list instead, since it exists to gather from several devices at once.
+     */
+    public boolean attachTo(BlockPos target) {
+        // Only a machine is worth attaching: a wall or a stray stone is refused, which is what makes the chat
+        // line "this controller cannot take that" reachable rather than theoretical.
+        if (level == null || !DiagnosticView.isReadable(level.getBlockEntity(target))) {
+            return false;
+        }
+        return bind(target);
+    }
+
+    /** Everything the panel should list as attached, in the order it was bound. */
+    public java.util.List<BlockPos> bindings() {
+        return bound == null ? java.util.List.of() : java.util.List.of(bound);
+    }
+
     public boolean bind(BlockPos target) {
         if (!acceptable(target)) {
             return false;

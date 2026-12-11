@@ -9,8 +9,10 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * The built in memory cell every design carries: it latches its data input on a rising clock
- * edge while load is high, it cannot be deleted, and the design it belongs to has an identity.
+ * The memory cell: a component an author wires into a design, which latches its data input on a rising clock
+ * edge while load is high. The packaging table no longer installs one on its own - storage belongs to the
+ * memory bank's own panel - so these designs place the node explicitly, and an old file that already has one
+ * keeps working.
  */
 @GameTestHolder(LogicBlockMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -28,8 +30,8 @@ public class MemoryCellGameTests {
     /** Builds a design with D, LOAD and CLOCK inputs feeding the cell and Q coming out of it. */
     private static CircuitDef wired(GameTestHelper helper) {
         CircuitDef def = CircuitDef.blank("Cell");
-        CircuitDef.Node cell = cellOf(def);
-        helper.assertTrue(cell != null && cell.builtin, "every design must ship with a memory cell");
+        CircuitDef.Node cell = def.addNode(CircuitDef.MEMORY_TYPE, "MEM", 250, 210, CircuitColors.DEFAULT, 1);
+        helper.assertTrue(cellOf(def) == cell, "the author placed the cell the design runs on");
 
         CircuitDef.Node data = def.addNode("INPUT", "D", 0, 0, 3, 4);
         CircuitDef.Node load = def.addNode("INPUT", "L", 0, 70, 4, 1);
@@ -117,17 +119,16 @@ public class MemoryCellGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
-    public static void theCellCannotBeDeletedAndTheDesignKeepsItsUuid(GameTestHelper helper) {
+    public static void theEditorAddsNoCellAndAnAuthorPlacedOneIsDeletable(GameTestHelper helper) {
+        helper.assertTrue(cellOf(CircuitDef.blank("Fresh")) == null,
+                "opening the packaging table must not drop a memory cell onto the canvas");
+        helper.assertTrue(cellOf(CircuitDef.fromJson("{\"name\":\"Empty\",\"nodes\":[]}")) == null,
+                "and reading an old file with no cell must not add one either");
+
         CircuitDef def = wired(helper);
         CircuitDef.Node cell = cellOf(def);
-        int before = def.nodes.size();
-
         def.removeNode(cell.id);
-        helper.assertTrue(def.nodes.size() == before, "the memory cell must survive a delete");
-        helper.assertTrue(cellOf(def) == cell, "and stay the same cell");
-
-        helper.assertTrue(cellOf(CircuitDef.blank("Other")) != cell,
-                "each design gets its own cell");
+        helper.assertTrue(cellOf(def) == null, "a cell the author placed is theirs to remove");
 
         // Opening a design in the table must not address it. The uuid arrives when the player commits the
         // design, which is what keeps a player who opens the editor a hundred times from leaving a hundred
@@ -141,14 +142,12 @@ public class MemoryCellGameTests {
         helper.assertTrue(def.identity().equals(identity), "and committing it again keeps the same one");
         helper.assertTrue(CircuitDef.fromJson(def.toJson()).identity().equals(identity),
                 "the uuid must survive saving and loading");
-        helper.assertTrue(CircuitDef.fromJson(def.toJson())
-                .nodes.stream().anyMatch(n -> CircuitDef.MEMORY_TYPE.equals(n.type)),
-                "the cell must survive the round trip too");
 
-        CircuitDef legacy = CircuitDef.fromJson("{\"name\":\"Old\",\"nodes\":[]}");
-        helper.assertTrue(cellOf(legacy) != null, "an older file gains the cell when it is read");
+        CircuitDef legacy = CircuitDef.fromJson(
+                "{\"name\":\"Old\",\"nodes\":[{\"id\":0,\"type\":\"MEM\",\"x\":0,\"y\":0}]}");
+        helper.assertTrue(cellOf(legacy) != null, "a file that already has a cell keeps it");
         helper.assertTrue("-".equals(legacy.identity()),
-                "but reading an old file does not address it, got " + legacy.identity());
+                "but reading a file does not address it, got " + legacy.identity());
         legacy.ensureIdentity();
         helper.assertTrue(legacy.identity().length() > 20, "committing it is what gives it a uuid");
         helper.succeed();

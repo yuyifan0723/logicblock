@@ -98,31 +98,6 @@ public final class CircuitDef {
         // Drop wires pointing at nodes that no longer exist.
         wires.removeIf(w -> w == null || w.from == null || w.to == null
                 || findNode(w.from.node) == null || findNode(w.to.node) == null);
-        if (root) {
-            ensureMemoryCell();
-            // No identity here. Opening a design in the packaging table must not stamp it with a UUID, because
-            // that is how a mod ends up with thousands of addressed programs nobody saved: the number arrives
-            // when the player commits the design, in the save and give handlers.
-        } else {
-            // A nested chip keeps its own memory cell only if the author wired one in.
-            for (Node node : nodes) {
-                if (MEMORY_TYPE.equals(node.type)) {
-                    node.builtin = false;
-                }
-            }
-        }
-    }
-
-    /** Adds the memory cell when an older file has none, and never twice. */
-    public void ensureMemoryCell() {
-        for (Node node : nodes) {
-            if (MEMORY_TYPE.equals(node.type)) {
-                node.builtin = true;
-                return;
-            }
-        }
-        Node cell = addNode(MEMORY_TYPE, "MEM", 250, 210, CircuitColors.DEFAULT, 1);
-        cell.builtin = true;
     }
 
     /** Programs get an identity, which is how a placed block is referenced by commands. */
@@ -176,11 +151,6 @@ public final class CircuitDef {
     }
 
     public void removeNode(int id) {
-        Node node = findNode(id);
-        if (node != null && node.builtin) {
-            // The memory cell is part of the design, not a component the player can throw away.
-            return;
-        }
         nodes.removeIf(n -> n.id == id);
         wires.removeIf(w -> w.from.node == id || w.to.node == id);
     }
@@ -370,7 +340,6 @@ public final class CircuitDef {
         public int bits = 1;
         public CircuitDef chip;
         /** True for the memory cell every design must have; it cannot be deleted. */
-        public boolean builtin;
         /** The memory cell's stored bits and the clock level last seen, so an edge commits once. */
         public int[] cell;
         public boolean cellClock;
@@ -402,7 +371,6 @@ public final class CircuitDef {
             node.color = color;
             node.bits = bits;
             node.chip = chip == null ? null : chip.copy();
-            node.builtin = builtin;
             node.cell = cell == null ? null : cell.clone();
             node.cellClock = cellClock;
             return node;

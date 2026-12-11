@@ -35,6 +35,16 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
     private int delivered;
     /** Where an input writes to, which is the design's other half of shared storage. */
     private java.util.List<Segment> capture = java.util.List.of();
+
+    /** The blocks this controller was pointed at while linking, in the order they were attached. */
+    private final java.util.List<BlockPos> attached = new java.util.ArrayList<>();
+
+    /**
+     * What the operator says the gathered word means. The devices this controller reads are the input, and this
+     * is the output side of the same machine: a design turns the captured word into whatever the bus wants,
+     * exactly like the rack and the bank use theirs.
+     */
+    private final MachineProgram.Slot program = new MachineProgram.Slot();
     private long captureAt;
     private long capturedBytes;
     private int captureChoice;
@@ -212,6 +222,56 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
     }
 
     /** Capture the incoming word into this list of shared regions; an empty list means do not. */
+    /**
+     * A link adds the device under the cursor to the capture list rather than replacing it: the design has this
+     * controller reading from several storages because one bank rarely holds a whole program, and the volume of
+     * what it can reach is bounded by the same ten block radius every other binding uses.
+     */
+    @Override
+    public boolean attachTo(BlockPos target) {
+        if (level == null) {
+            return false;
+        }
+        java.util.List<Segment> next = new java.util.ArrayList<>(capture);
+        for (StorageBus.DeviceRef ref : StorageBus.devicesAt(level.getBlockEntity(target))) {
+            Segment segment = StorageBus.segmentFor(ref);
+            if (!next.contains(segment)) {
+                next.add(segment);
+            }
+        }
+        if (next.size() == capture.size()) {
+            // Nothing to capture here. Fall back to the plain bind only for a machine that is a device at all,
+            // so a bank with no sticks still shows up as attached rather than silently dropped.
+            return level != null && DiagnosticView.isReadable(level.getBlockEntity(target))
+                    && bind(target);
+        }
+        setCapture(next);
+        if (!attached.contains(target)) {
+            attached.add(target);
+        }
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+        return true;
+    }
+
+    @Override
+    public java.util.List<BlockPos> bindings() {
+        return attached.isEmpty() ? super.bindings() : java.util.List.copyOf(attached);
+    }
+
+    @Override
+    public void clearBinding() {
+        attached.clear();
+        setCapture(java.util.List.of());
+        super.clearBinding();
+        if (level != null) {
+            setChanged();
+        }
+    }
+
     public void setCapture(java.util.List<Segment> segments) {
         capture = SegmentStore.normalise(segments);
         captureAt = 0L;
@@ -270,6 +330,32 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
         return captureChoice - 1;
     }
 
+    /** Installs the circuit in hand as this controller output transform. */
+    public boolean installProgram(ItemStack stack) {
+        if (!program.install(stack)) {
+            return false;
+        }
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+        return true;
+    }
+
+    public void clearProgram() {
+        program.clear();
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
+
+    public String programLabel() {
+        return program.label();
+    }
+
     @Override
     protected void saveDisplay(net.minecraft.nbt.CompoundTag tag) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
@@ -284,6 +370,17 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
         if (itemTarget != null) {
             tag.putUUID("ItemTarget", itemTarget);
         }
+        // The blocks the operator pointed at, so the panel can still name them after a reload: a segment knows
+        // which store it writes to, not where the machine stands.
+        int[] flat = new int[attached.size() * 3];
+        for (int i = 0; i < attached.size(); i++) {
+            BlockPos at = attached.get(i);
+            flat[i * 3] = at.getX();
+            flat[i * 3 + 1] = at.getY();
+            flat[i * 3 + 2] = at.getZ();
+        }
+        tag.putIntArray("Attached", flat);
+        program.save(tag);
     }
 
     @Override
@@ -302,6 +399,12 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
         sourceMode = Math.max(0, Math.min(2, tag.getInt("Source")));
         itemTarget = tag.hasUUID("ItemTarget") ? tag.getUUID("ItemTarget") : null;
         lastLabel = null;
+        program.load(tag);
+        attached.clear();
+        int[] flat = tag.getIntArray("Attached");
+        for (int i = 0; i + 2 < flat.length; i += 3) {
+            attached.add(new BlockPos(flat[i], flat[i + 1], flat[i + 2]));
+        }
     }
 
     private static BigInteger mask(BigInteger value, int bits) {
@@ -373,7 +476,7 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
             return null;
         }
         int bits = Math.min(BUS_BITS, cableBits);
-        return mask(lastWord, bits);
+        return mask(program.apply(lastWord), bits);
     }
 
     /** Test seam: pushes one word at the bound device immediately. */
