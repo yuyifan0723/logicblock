@@ -254,7 +254,9 @@ public class CircuitBlockEntity extends BlockEntity {
     private void onConfigurationChanged() {
         setChanged();
         if (level != null && !level.isClientSide) {
-            ChipRegistry.touch(circuit.identity(), circuit.name, level, worldPosition,
+            // A placed chip is a thing a command can be pointed at, so it takes its identity here - unlike a
+            // design sitting in the packaging table, which stays anonymous until the player saves it.
+            ChipRegistry.touch(identity(), circuit.name, level, worldPosition,
                     circuit.nodes.size(), circuit.wires.size());
             int changed = compute();
             if ((changed & Changed.OUTPUTS) != 0) {

@@ -23,6 +23,17 @@ import org.jetbrains.annotations.Nullable;
 
 /** Keyboard block: right click starts capture, and the panel closes on the left shift key. */
 public class KeyboardBlock extends BaseEntityBlock {
+    /** A keyboard lies flat on the floor: three pixels of it, so walking past does not bump into a cube. */
+    private static final net.minecraft.world.phys.shapes.VoxelShape SHAPE =
+            net.minecraft.world.level.block.Block.box(0, 0, 0, 16, 3, 16);
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        return SHAPE;
+    }
+
     public KeyboardBlock(Properties properties) {
         super(properties);
     }

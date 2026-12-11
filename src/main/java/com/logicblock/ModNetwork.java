@@ -58,6 +58,42 @@ public final class ModNetwork {
         }
     }
 
+    /**
+     * A design is a few hundred nodes at most, so a longer document is not somebody's circuit - and the length
+     * has to be judged before parsing, since parsing is exactly the cost a client should not be allowed to buy
+     * for the server.
+     */
+    static final int MAX_DESIGN_CHARS = 24_000;
+
+    /** Two design writes a second per player: more than a hand can click, far less than a bot can send. */
+    static final long DESIGN_COOLDOWN_MS = 500L;
+
+    private static final java.util.Map<java.util.UUID, Long> LAST_DESIGN_WRITE =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<java.util.UUID, Long>(64, 0.75F,
+                    false) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<java.util.UUID, Long> eldest) {
+                    return size() > 256;
+                }
+            });
+
+    /**
+     * Whether this player may hand the server a design right now. The map is bounded and keyed by player, so
+     * opening and closing panels cannot grow it without limit either.
+     */
+    static boolean designWritesAllowed(Player player, String json) {
+        if (player == null || json == null || json.length() > MAX_DESIGN_CHARS) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        Long last = LAST_DESIGN_WRITE.get(player.getUUID());
+        if (last != null && now - last < DESIGN_COOLDOWN_MS) {
+            return false;
+        }
+        LAST_DESIGN_WRITE.put(player.getUUID(), now);
+        return true;
+    }
+
     public record SaveCircuitPayload(int slot, String json) implements CustomPacketPayload {
         public static final Type<SaveCircuitPayload> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "save_circuit"));
@@ -73,11 +109,16 @@ public final class ModNetwork {
 
         public static void handle(SaveCircuitPayload payload, IPayloadContext context) {
             context.enqueueWork(() -> {
-                CircuitDef circuit = parse(payload.json());
                 Player player = context.player();
+                if (!designWritesAllowed(player, payload.json())) {
+                    return;
+                }
+                CircuitDef circuit = parse(payload.json());
                 if (circuit == null || player == null) {
                     return;
                 }
+                // Committing a design is the moment it becomes addressable, not opening it in the editor.
+                circuit.ensureIdentity();
                 int slot = payload.slot();
                 if (slot < 0 || slot >= player.getInventory().getContainerSize()) {
                     return;
@@ -109,11 +150,15 @@ public final class ModNetwork {
 
         public static void handle(GiveCircuitPayload payload, IPayloadContext context) {
             context.enqueueWork(() -> {
-                CircuitDef circuit = parse(payload.json());
                 Player player = context.player();
+                if (!designWritesAllowed(player, payload.json())) {
+                    return;
+                }
+                CircuitDef circuit = parse(payload.json());
                 if (circuit == null || player == null) {
                     return;
                 }
+                circuit.ensureIdentity();
                 ItemStack stack = CircuitItem.create(circuit, new int[] {-1, -1, -1, -1, -1, -1});
                 if (!player.getInventory().add(stack)) {
                     player.drop(stack, false);

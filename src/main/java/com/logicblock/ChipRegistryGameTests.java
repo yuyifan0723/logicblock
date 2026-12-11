@@ -49,6 +49,25 @@ public class ChipRegistryGameTests {
         helper.succeed();
     }
 
+    /**
+     * Both design write paths run on the server thread and parse whatever a client sends, so they need a ceiling
+     * on size and a rate limit per player: without them, opening and saving a panel in a loop is a way to spend
+     * the server's tick for free.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void designWritesAreBounded(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+        String small = "{\"name\":\"Bounded\",\"nodes\":[]}";
+
+        helper.assertTrue(!ModNetwork.designWritesAllowed(player, "x".repeat(ModNetwork.MAX_DESIGN_CHARS + 1)),
+                "a document longer than the cap is refused before it is parsed");
+        helper.assertTrue(ModNetwork.designWritesAllowed(player, small), "an ordinary design gets through");
+        helper.assertTrue(!ModNetwork.designWritesAllowed(player, small),
+                "and the same player is held off until the cooldown passes");
+        helper.assertTrue(ModNetwork.designWritesAllowed(player, null) == false, "nothing is not a design");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void theLedgerSurvivesAFlushAndReload(GameTestHelper helper) {
         isolate(helper);

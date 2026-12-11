@@ -1,7 +1,27 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "logicblock:block/screen"
+    },
+    "facing=east": {
+      "model": "logicblock:block/screen",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "logicblock:block/screen",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "logicblock:block/screen",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "logicblock:block/screen",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "logicblock:block/screen",
+      "x": 90
     }
   }
 }

@@ -100,7 +100,9 @@ public final class CircuitDef {
                 || findNode(w.from.node) == null || findNode(w.to.node) == null);
         if (root) {
             ensureMemoryCell();
-            ensureIdentity();
+            // No identity here. Opening a design in the packaging table must not stamp it with a UUID, because
+            // that is how a mod ends up with thousands of addressed programs nobody saved: the number arrives
+            // when the player commits the design, in the save and give handlers.
         } else {
             // A nested chip keeps its own memory cell only if the author wired one in.
             for (Node node : nodes) {

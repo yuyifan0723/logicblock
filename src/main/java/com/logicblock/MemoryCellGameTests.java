@@ -129,8 +129,16 @@ public class MemoryCellGameTests {
         helper.assertTrue(cellOf(CircuitDef.blank("Other")) != cell,
                 "each design gets its own cell");
 
+        // Opening a design in the table must not address it. The uuid arrives when the player commits the
+        // design, which is what keeps a player who opens the editor a hundred times from leaving a hundred
+        // numbered programs behind.
+        helper.assertTrue("-".equals(def.identity()),
+                "an unsaved design carries no uuid, got " + def.identity());
+        def.ensureIdentity();
         String identity = def.identity();
-        helper.assertTrue(identity.length() > 20, "a programmed design gets a uuid, got " + identity);
+        helper.assertTrue(identity.length() > 20, "committing a design gives it a uuid, got " + identity);
+        def.ensureIdentity();
+        helper.assertTrue(def.identity().equals(identity), "and committing it again keeps the same one");
         helper.assertTrue(CircuitDef.fromJson(def.toJson()).identity().equals(identity),
                 "the uuid must survive saving and loading");
         helper.assertTrue(CircuitDef.fromJson(def.toJson())
@@ -139,7 +147,10 @@ public class MemoryCellGameTests {
 
         CircuitDef legacy = CircuitDef.fromJson("{\"name\":\"Old\",\"nodes\":[]}");
         helper.assertTrue(cellOf(legacy) != null, "an older file gains the cell when it is read");
-        helper.assertTrue(legacy.identity().length() > 20, "and an identity too, got " + legacy.identity());
+        helper.assertTrue("-".equals(legacy.identity()),
+                "but reading an old file does not address it, got " + legacy.identity());
+        legacy.ensureIdentity();
+        helper.assertTrue(legacy.identity().length() > 20, "committing it is what gives it a uuid");
         helper.succeed();
     }
 }

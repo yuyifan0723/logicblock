@@ -299,12 +299,28 @@ public class ScreenBlockEntity extends BlockEntity implements BusSink {
         return displayFace;
     }
 
-    /** The panel and the bus can be aimed apart, so the cable need not block the view. */
+    /**
+     * The panel and the bus can be aimed apart, so the cable need not block the view. The turn is written into
+     * the block state, which is what rotates the model, and the field below only mirrors it for the renderer.
+     */
     public void cycleDisplayFace() {
-        displayFace = Direction.values()[(displayFace.ordinal() + 1) % Direction.values().length];
+        Direction next = Direction.values()[(displayFace.ordinal() + 1) % Direction.values().length];
+        displayFace = next;
+        if (level != null && !level.isClientSide) {
+            level.setBlock(worldPosition, getBlockState().setValue(ScreenBlock.FACING, next), Block.UPDATE_ALL);
+        }
         setChanged();
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** Placement and loading both arrive here, so the field never disagrees with the state the model reads. */
+    @Override
+    public void setBlockState(BlockState state) {
+        super.setBlockState(state);
+        if (state.hasProperty(ScreenBlock.FACING)) {
+            this.displayFace = state.getValue(ScreenBlock.FACING);
         }
     }
 

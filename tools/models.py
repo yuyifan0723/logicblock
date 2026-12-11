@@ -89,11 +89,12 @@ MODELS["memory_bank"] = {"elements": chassis("logicblock:block/memory_bank", ins
 MODELS["input_controller"] = {"elements": chassis("logicblock:block/input_controller") + sockets(6, 2)}
 MODELS["output_controller"] = {"elements": chassis("logicblock:block/output_controller") + sockets(6, 2)}
 
+# A keyboard lies flat: one pixel of plate, one of deck, one of caps, so it reads as something on a desk
+# rather than a crate, and its collision shape is the same three pixels.
 MODELS["keyboard"] = {"elements": [
-    element(1, 0, 1, 15, 2, 15, "#logicblock:block/plate"),
-    element(1, 2, 1, 15, 6, 15, "#logicblock:block/keyboard"),
-    element(2, 6, 2, 14, 7, 14, "#logicblock:block/plate"),
-] + [element(2 + column * 4, 6, 3 + row * 4, 5 + column * 4, 8, 6 + row * 4,
+    element(1, 0, 1, 15, 1, 15, "#logicblock:block/plate"),
+    element(1, 1, 1, 15, 2, 15, "#logicblock:block/keyboard"),
+] + [element(2 + column * 4, 2, 3 + row * 3, 5 + column * 4, 3, 5 + row * 3,
              "#logicblock:block/keyboard") for row in range(3) for column in range(3)]}
 
 MODELS["mouse"] = {"elements": [
@@ -109,8 +110,12 @@ MODELS["oscillator"] = {"elements": [
     element(4, 13, 4, 12, 16, 12, "#logicblock:block/oscillator_top"),
 ]}
 
-# A screen is a glass panel held in a bracket frame, so a wall of them reads as one display with seams.
-MODELS["screen"] = {"elements": chassis("logicblock:block/screen", inset=1, bracket=3)}
+# A screen is a panel two pixels thick against the north face, which is the side a model looks out of before
+# the blockstate turns it: the facing lives in the state now, so the plate and the picture always agree.
+MODELS["screen"] = {"elements": [
+    element(0, 0, 0, 16, 16, 2, "#logicblock:block/plate", cull="north"),
+    element(1, 1, 2, 15, 15, 3, "#logicblock:block/screen"),
+]}
 
 # The register is a chip body with a pin rail along two sides and a notch plate on top.
 MODELS["shift_register"] = {"elements": chassis("logicblock:block/shift_register") + [

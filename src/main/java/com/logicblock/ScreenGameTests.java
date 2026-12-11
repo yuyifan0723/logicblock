@@ -125,4 +125,42 @@ public class ScreenGameTests {
         helper.assertTrue(ScreenPalette.rgb(999) == 0xFFFFFF, "and an out of range index clamps");
         helper.succeed();
     }
+    /**
+     * Which way a panel looks has to be in the block state, not only on the entity: the model can only read the
+     * state, and with the facing on the entity alone the plate stayed nailed to the north side while the picture
+     * turned elsewhere. This also pins that a screen is a thin panel and a keyboard is a flat deck.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void thePanelPointsWhereTheStateSays(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        helper.setBlock(at, LogicBlockMod.SCREEN.get());
+        ScreenBlockEntity screen = helper.getBlockEntity(at);
+        helper.assertTrue(helper.getBlockState(at).getValue(ScreenBlock.FACING) == Direction.NORTH,
+                "a placed panel looks north until it is aimed, got "
+                        + helper.getBlockState(at).getValue(ScreenBlock.FACING));
+        helper.assertTrue(screen.displayFace() == Direction.NORTH,
+                "and the entity agrees with the state it was placed with");
+
+        screen.cycleDisplayFace();
+        Direction turned = helper.getBlockState(at).getValue(ScreenBlock.FACING);
+        helper.assertTrue(turned == Direction.SOUTH,
+                "aiming it has to move the state the model reads, got " + turned);
+        helper.assertTrue(screen.displayFace() == turned, "and the entity follows it, not the other way round");
+
+        var shape = helper.getBlockState(at).getShape(helper.getLevel(), helper.absolutePos(at));
+        // Two pixels of thickness along the axis it looks out of, and the whole face across the other two.
+        double thickness = shape.max(turned.getAxis()) - shape.min(turned.getAxis());
+        helper.assertTrue(turned.getAxis() == Direction.Axis.Z && thickness <= 0.25
+                        && shape.max(Direction.Axis.X) - shape.min(Direction.Axis.X) >= 0.99
+                        && shape.max(Direction.Axis.Y) - shape.min(Direction.Axis.Y) >= 0.99,
+                "a panel is two pixels thick against the face it looks out of, got " + shape.bounds());
+
+        BlockPos keys = new BlockPos(6, 1, 2);
+        helper.setBlock(keys, LogicBlockMod.KEYBOARD.get());
+        var deck = helper.getBlockState(keys).getShape(helper.getLevel(), helper.absolutePos(keys));
+        helper.assertTrue(deck.max(Direction.Axis.Y) <= 0.25,
+                "a keyboard lies flat on the desk, got " + deck.bounds());
+        helper.succeed();
+    }
+
 }
