@@ -18,7 +18,7 @@ state disks and a wall of screens.
 - **逻辑扳手**：潜行右键任意方块循环当前总线颜色；右键电路方块的面即涂色；潜行右键电路方块可带数据
   拾取；潜行右键线缆箱的面可切换该面角色（输入/输出/关闭）。
 - **红石线缆**：10 种规格，分**有损**（4/8/16/32/128 位）与**无损**（1/2/4/8/32 位）。有损线缆每 2 格
-  损失 1 点数值（可通过指令调整）；**只有单位无损线缆与 4 位有损线缆可以拐弯或分路**，其余必须接入
+  损失 1 点数值（可通过指令调整）；**单位无损线缆、4 位有损线缆与高通量线缆可以拐弯或分路**，其余红石宽度必须接入
   线缆箱。
 - **线缆箱**：转弯、分路、并线的枢纽。每面可设角色（输入/输出/关闭）、总线颜色、位宽（1/2/4/8/16/32/
   64/128）与起始位；面板顶部有通道图，一格代表 8 位，可直观看到每面占用哪几段。同区块内单 tick 完成。
@@ -272,7 +272,8 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   cable box face to cycle its role.
 - **Redstone Cable**: 10 specs, lossy (4/8/16/32/128 bit) and lossless (1/2/4/8/32 bit). Lossy
   runs lose one value point every 2 blocks (adjustable by command). Only the 1-bit lossless and
-  the 4-bit lossy cable may bend or branch; everything else must terminate at a cable box.
+  the 4-bit lossy cable and the high throughput data bus may bend or branch; the other redstone widths have to
+  terminate at a cable box.
 - **Cable Box**: the junction hub for bends, splits and merges. Each face has a role, a bus
   colour, a lane width (1-128) and a lane offset; the panel shows a lane map where one cell is
   8 bits. Same-chunk traffic resolves within one tick.
