@@ -411,6 +411,28 @@ on what was configured inside, so the drop happens in `onRemove` - which every w
 passes through, unlike the hand break hooks, and unlike them it also covers an explosion or a command.
 Piston moves are excluded so pushing a machine about does not spawn a spare.
 
+## Short Circuit bridge (planned)
+
+The next compat target is Short Circuit (https://github.com/North-West-Wind/ShortCircuit): the request is
+that its circuits be able to carry our cable signals, up to 128 bits. Facts measured from the pinned build,
+not assumed - `./gradlew fetchShortCircuit` pulls `short_circuit-1.0.10-1.21.1-neoforge.jar` (288 KB, no
+dependencies of its own, sha1 `5c3f4e14b8eff73ea833991fc4c61cd087304168`) and its sources jar:
+
+- Short Circuit has no power API. Its block entities read inputs with plain `level.getSignal(pos, side)`
+  (`CircuitBlockEntity`, `IntegratedCircuitBlockEntity`, `CircuitBoardBlock`) and publish outputs by overriding
+  `CircuitBlock#getSignal`. It speaks vanilla redstone, and nothing else.
+- Vanilla power is an int, and every vanilla producer caps it at 15, so one face is four bits of shared
+  vocabulary. 128 bits across that boundary means eight faces at four bits each - which is exactly what our
+  painted lane levels already are - or up to four faces at 31 bits if the other side accepts uncapped ints,
+  which only a mod reading `getSignal` directly would ever see.
+- Today our cables answer `getSignal` not at all: only the chip block does. So a circuit placed beside a cable
+  run reads zero, and that is the first thing to change. It is also a gameplay visible change - cables would
+  start lighting lamps and pushing pistons - so the shape needs a decision before it is written: every face,
+  only the faces the bus actually connects, or a dedicated bridge block that carries the whole word.
+
+Whatever is built goes into `src/compat/java` behind its own switch, exactly as the Create layer does, so a
+build without the jar in `libs/` is the same mod it is today.
+
 ## The test assembly program
 
 The design leaves the instruction set of the general purpose computer trophy to whoever builds the mod, so

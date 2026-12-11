@@ -106,6 +106,38 @@ if (createOnRunClasspath) {
     logger.lifecycle("Logic Block: Create will load in the game test run (via ${target.name})")
 }
 
+// Short Circuit compat is not written yet; this pins the artifact so the attempt starts from a known
+// file instead of a moving download. One day it joins src/compat/java the same way the Create layer does.
+def shortCircuitJar = new File(layout.projectDirectory.asFile, 'libs/short_circuit-1.0.10-1.21.1-neoforge.jar')
+def shortCircuitUrl = 'https://cdn.modrinth.com/data/5dUwdwpB/versions/brzu3zm6/short_circuit-1.0.10-1.21.1-neoforge.jar'
+def shortCircuitSha1 = '5c3f4e14b8eff73ea833991fc4c61cd087304168'
+
+tasks.register('fetchShortCircuit') {
+    group = 'build setup'
+    description = 'Downloads the Short Circuit jar pinned for the planned redstone bridge.'
+    outputs.file(shortCircuitJar)
+    doLast {
+        if (!shortCircuitJar.exists()) {
+            shortCircuitJar.parentFile.mkdirs()
+            shortCircuitJar.withOutputStream { out -> new URL(shortCircuitUrl).withInputStream { out << it } }
+        }
+        def digest = java.security.MessageDigest.getInstance('SHA-1')
+        shortCircuitJar.withInputStream { stream ->
+            byte[] buffer = new byte[1 << 16]
+            int read
+            while ((read = stream.read(buffer)) > 0) {
+                digest.update(buffer, 0, read)
+            }
+        }
+        def actual = digest.digest().collect { String.format('%02x', it) }.join()
+        if (actual != shortCircuitSha1) {
+            shortCircuitJar.delete()
+            throw new GradleException("Short Circuit jar sha1 mismatch, expected ${shortCircuitSha1} got ${actual}")
+        }
+        logger.lifecycle("Short Circuit ${shortCircuitJar.name} ready (${shortCircuitJar.length()} bytes)")
+    }
+}
+
 base {
     archivesName = mod_id
 }
