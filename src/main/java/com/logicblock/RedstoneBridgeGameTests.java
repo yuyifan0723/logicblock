@@ -117,6 +117,41 @@ public class RedstoneBridgeGameTests {
         helper.succeed();
     }
 
+    /**
+     * The call Short Circuit actually makes, from the position one of its circuits would stand in. The seam is
+     * ours to hold either way, so the assertion runs in every build; with `./gradlew runGameTestServer
+     * -PwithShortCircuit` the mod is really loaded, and its circuit block is placed next to the cable to show
+     * both mods sit in one level and the lane is what reaches it.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void whatShortCircuitAsksForIsOurLane(GameTestHelper helper) {
+        CableBlockEntity cable = cable(helper, AT, CableType.HIGH_THROUGHPUT);
+        cable.setValueInternal(BigInteger.valueOf(15L));
+        BlockPos at = helper.absolutePos(AT);
+        // A reader standing to the north asks the cable with SOUTH: redstone directions are backwards.
+        helper.assertTrue(helper.getLevel().getSignal(at, Direction.SOUTH) == 15,
+                "a vanilla reader beside the cable has to see its lane, got "
+                        + helper.getLevel().getSignal(at, Direction.SOUTH));
+        if (!net.neoforged.fml.ModList.get().isLoaded("short_circuit")) {
+            helper.succeed();
+            return;
+        }
+        net.minecraft.world.level.block.Block circuit = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("short_circuit", "circuit"));
+        helper.assertTrue(circuit != Blocks.AIR, "Short Circuit's circuit block resolves by that id");
+        helper.setBlock(AT.north(), circuit);
+        helper.assertTrue(helper.getLevel().getSignal(at, Direction.SOUTH) == 15,
+                "and a circuit placed there still reads the lane, got "
+                        + helper.getLevel().getSignal(at, Direction.SOUTH));
+        // Ten ticks of the circuit's own simulation running next to the cable: a plain reader outside this
+        // mod still cannot drive a bus, which is the rule the leg below the bridge keeps.
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            helper.assertTrue(cable.getValue().intValue() == 0,
+                    "the circuit does not drive the cable, it only reads it, got " + cable.getValue());
+            helper.succeed();
+        });
+    }
+
     /** A narrow cable must not invent levels it cannot carry. */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
     public static void aNarrowCableShowsOnlyItsOwnLane(GameTestHelper helper) {

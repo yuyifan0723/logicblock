@@ -445,6 +445,10 @@ including going out when the driver is pulled - and both stop lighting when the 
 the lane slice is pinned at ten for a word of `0x15A`; a one bit cable refuses to show a bit it does not
 carry; and the face rule is asserted on the block state, where the dust-like maximum cannot hide it, by
 giving the two vertical faces different slices of the same bus.
+`whatShortCircuitAsksForIsOurLane` runs in every build, and with `-PwithShortCircuit` the real mod is on the
+classpath: Short Circuit 1.0.10 boots beside this one, its `short_circuit:circuit` block is placed against a
+cable and reads the lane, and ten ticks of its own simulation leave the bus word untouched - a cable stays
+read-only from the outside, which is what keeps the two mods from driving each other.
 
 ## The test assembly program
 
@@ -491,9 +495,9 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Both sides are tested. The ordinary build runs 229 legs with no Create and confirms the three gated
+Both sides are tested. The ordinary build runs 230 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 232: the
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 233: the
 grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
 `MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
 floor is refused; the display source Create finds for an output manager is ours and names itself without
@@ -510,12 +514,15 @@ variant is meant to be published as a second file beside the main one.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 124 headless game tests, exits on its own
+gradlew runGameTestServer      # 230 headless game tests, exits on its own
+gradlew runGameTestServer -PwithCreate       # the same suite plus the Create legs
+gradlew runGameTestServer -PwithShortCircuit  # Short Circuit loaded, to check the bridge coexists
 gradlew runClient              # only when a human needs to look at it
 ```
 
 `runGameTestServer` is the acceptance gate for each stage: it opens no window, so it cannot leak
-memory the way a client does.
+memory the way a client does. `fetchCreate` and `fetchShortCircuit` download the two jars the optional
+runs need, each pinned by sha1 into `libs/`.
 
 ## License
 

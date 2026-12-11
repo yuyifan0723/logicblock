@@ -112,6 +112,7 @@ def shortCircuitJar = new File(layout.projectDirectory.asFile, 'libs/short_circu
 def shortCircuitUrl = 'https://cdn.modrinth.com/data/5dUwdwpB/versions/brzu3zm6/short_circuit-1.0.10-1.21.1-neoforge.jar'
 def shortCircuitSha1 = '5c3f4e14b8eff73ea833991fc4c61cd087304168'
 
+
 tasks.register('fetchShortCircuit') {
     group = 'build setup'
     description = 'Downloads the Short Circuit jar pinned for the planned redstone bridge.'
@@ -136,6 +137,18 @@ tasks.register('fetchShortCircuit') {
         }
         logger.lifecycle("Short Circuit ${shortCircuitJar.name} ready (${shortCircuitJar.length()} bytes)")
     }
+}
+
+// The bridge speaks plain redstone and names no Short Circuit class, so the mod needs no compile
+// dependency on it. This only lets a game test run boot with both loaded, which is how the coexistence
+// claim gets checked rather than asserted.
+if (project.hasProperty('withShortCircuit')) {
+    if (!shortCircuitJar.exists()) {
+        throw new GradleException("Short Circuit is not in libs/, run ./gradlew fetchShortCircuit first")
+    }
+    def target = configurations.findByName('localRuntime') ?: configurations.findByName('runtimeOnly')
+    dependencies.add(target.name, files(shortCircuitJar))
+    logger.lifecycle("Logic Block: Short Circuit will load in the game test run (via ${target.name})")
 }
 
 base {
