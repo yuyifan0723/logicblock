@@ -5,8 +5,8 @@ A programmable redstone circuit system.
 ## Release state
 
 `1.1.0-beta.1` is the current build number and it is deliberately a pre-release: everything the design
-document asks for is implemented and held by 237 headless game test legs (240 with the Create compat layer,
-237 with Short Circuit loaded), but the parts no automated test can judge - how the placeholder textures and
+document asks for is implemented and held by 239 headless game test legs (242 with the Create compat layer,
+239 with Short Circuit loaded), but the parts no automated test can judge - how the generated textures and
 models look, the microscope HUD layout, and whether the crafting and decay numbers are fun - still need a
 human pass in a real client. Nothing gets tagged as a formal release until that pass says so.
 
@@ -529,9 +529,9 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Both sides are tested. The ordinary build runs 237 legs with no Create and confirms the three gated
+Both sides are tested. The ordinary build runs 239 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 240: the
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 242: the
 grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
 `MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
 floor is refused; the display source Create finds for an output manager is ours and names itself without
@@ -548,7 +548,7 @@ variant is meant to be published as a second file beside the main one.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 237 headless game tests, exits on its own
+gradlew runGameTestServer      # 239 headless game tests, exits on its own
 gradlew runGameTestServer -PwithCreate       # the same suite plus the Create legs
 gradlew runGameTestServer -PwithShortCircuit  # Short Circuit loaded, to check the bridge coexists
 gradlew runClient              # only when a human needs to look at it
