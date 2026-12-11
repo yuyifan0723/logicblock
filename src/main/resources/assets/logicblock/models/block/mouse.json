@@ -1,4 +1,9 @@
 {
+  "textures": {
+    "plate": "logicblock:block/plate",
+    "mouse": "logicblock:block/mouse",
+    "particle": "logicblock:block/mouse"
+  },
   "elements": [
     {
       "from": [
@@ -13,22 +18,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -45,22 +50,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "up": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "north": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "south": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "west": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "east": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         }
       }
     },
@@ -77,22 +82,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "up": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "north": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "south": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "west": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         },
         "east": {
-          "texture": "#logicblock:block/mouse"
+          "texture": "#mouse"
         }
       }
     }

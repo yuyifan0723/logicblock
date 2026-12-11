@@ -1,4 +1,9 @@
 {
+  "textures": {
+    "plate": "logicblock:block/plate",
+    "chip_table": "logicblock:block/chip_table",
+    "particle": "logicblock:block/chip_table"
+  },
   "elements": [
     {
       "from": [
@@ -13,22 +18,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -45,22 +50,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -77,22 +82,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -109,22 +114,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -141,22 +146,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -173,22 +178,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/chip_table"
+          "texture": "#chip_table"
         },
         "up": {
-          "texture": "#logicblock:block/chip_table"
+          "texture": "#chip_table"
         },
         "north": {
-          "texture": "#logicblock:block/chip_table"
+          "texture": "#chip_table"
         },
         "south": {
-          "texture": "#logicblock:block/chip_table"
+          "texture": "#chip_table"
         },
         "west": {
-          "texture": "#logicblock:block/chip_table"
+          "texture": "#chip_table"
         },
         "east": {
-          "texture": "#logicblock:block/chip_table"
+          "texture": "#chip_table"
         }
       }
     }

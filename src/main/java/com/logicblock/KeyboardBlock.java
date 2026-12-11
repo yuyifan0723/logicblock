@@ -58,9 +58,8 @@ public class KeyboardBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (containerId, inventory, p) -> new KeyboardMenu(containerId, inventory, pos),
-                    Component.translatable("container.logicblock.keyboard")));
+            Menus.openBlock(serverPlayer, pos,
+                    Component.translatable("container.logicblock.keyboard"), KeyboardMenu::new);
         }
         return InteractionResult.CONSUME;
     }

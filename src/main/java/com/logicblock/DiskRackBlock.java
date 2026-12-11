@@ -64,9 +64,8 @@ public class DiskRackBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (containerId, inventory, p) -> new DiskRackMenu(containerId, inventory, pos),
-                    Component.translatable("container.logicblock.disk_rack")));
+            Menus.openBlock(serverPlayer, pos,
+                    Component.translatable("container.logicblock.disk_rack"), DiskRackMenu::new);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

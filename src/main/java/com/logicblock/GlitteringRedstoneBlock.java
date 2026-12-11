@@ -1,7 +1,11 @@
 package com.logicblock;
 
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
@@ -12,6 +16,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -21,7 +26,21 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class GlitteringRedstoneBlock extends Block {
     public static final IntegerProperty POWER = BlockStateProperties.POWER;
-    private static final VoxelShape SHAPE = box(0.0F, 0.0F, 0.0F, 16.0F, 1.0F, 16.0F);
+    private static final VoxelShape SHAPE = box(0.0F, 0.0F, 0.0F, 16.0F, 0.25F, 16.0F);
+
+    /**
+     * Vanilla's own dust colours, recomputed rather than reached for, so a glittering line and a redstone line
+     * throw the same red puffs and only the glow tells them apart.
+     */
+    private static final Vec3[] COLORS = Util.make(new Vec3[16], colours -> {
+        for (int level = 0; level <= 15; level++) {
+            float ratio = (float) level / 15.0F;
+            float red = ratio * 0.6F + (ratio > 0.0F ? 0.4F : 0.3F);
+            float green = Mth.clamp(ratio * ratio * 0.7F - 0.5F, 0.0F, 1.0F);
+            float blue = Mth.clamp(ratio * ratio * 0.6F - 0.7F, 0.0F, 1.0F);
+            colours[level] = new Vec3(red, green, blue);
+        }
+    });
 
     public GlitteringRedstoneBlock(Properties properties) {
         super(properties);
@@ -92,6 +111,27 @@ public class GlitteringRedstoneBlock extends Block {
 
         if (state.getValue(POWER) != strongest) {
             level.setBlock(pos, state.setValue(POWER, strongest), Block.UPDATE_ALL);
+        }
+    }
+
+    /**
+     * Called periodically client side. The dust puffs are what ordinary redstone wire already throws, coloured
+     * by the strength of the line; the glow is the tell that this dust is magical, and it shows even at zero,
+     * because the stuff never goes fully dark.
+     */
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        int power = state.getValue(POWER);
+        Vec3 colour = COLORS[power];
+        for (int puff = 0; puff < 1 + random.nextInt(3); puff++) {
+            level.addParticle(new DustParticleOptions(colour.toVector3f(), 1.0F),
+                    pos.getX() + random.nextFloat(), pos.getY() + 0.25F + random.nextFloat() * 0.1F,
+                    pos.getZ() + random.nextFloat(), 0.0, 0.0, 0.0);
+        }
+        if (random.nextInt(4) == 0) {
+            level.addParticle(ParticleTypes.GLOW,
+                    pos.getX() + random.nextFloat(), pos.getY() + 0.3F + random.nextFloat() * 0.2F,
+                    pos.getZ() + random.nextFloat(), 0.0, 0.005, 0.0);
         }
     }
 }

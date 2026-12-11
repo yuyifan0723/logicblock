@@ -7,6 +7,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.ChatFormatting;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +29,23 @@ public class CableItem extends BlockItem {
     public CableItem(CableType type, Block block, Properties properties) {
         super(block, properties);
         this.type = type;
+    }
+
+    /**
+     * The width is the number a player has to get right before laying anything, and it is not visible from the
+     * item, so the tooltip states it: how many bits the run carries, whether they decay, and whether the run
+     * may be turned by hand or has to come through a box.
+     */
+    @Override
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip,
+            TooltipFlag flag) {
+        tooltip.add(Component.translatable(type.lossy
+                        ? "tooltip.logicblock.cable_lossy" : "tooltip.logicblock.cable_lossless",
+                        type.bits, CableSettings.blocksPerLossPoint())
+                .withStyle(ChatFormatting.GRAY));
+        String routing = type == CableType.HIGH_THROUGHPUT ? "tooltip.logicblock.cable_data"
+                : type.freeRouting ? "tooltip.logicblock.cable_bends" : "tooltip.logicblock.cable_box_turn";
+        tooltip.add(Component.translatable(routing).withStyle(ChatFormatting.GRAY));
     }
 
     public CableType getType() {

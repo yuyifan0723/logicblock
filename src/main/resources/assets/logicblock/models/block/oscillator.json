@@ -1,4 +1,10 @@
 {
+  "textures": {
+    "plate": "logicblock:block/plate",
+    "oscillator": "logicblock:block/oscillator",
+    "oscillator_top": "logicblock:block/oscillator_top",
+    "particle": "logicblock:block/oscillator"
+  },
   "elements": [
     {
       "from": [
@@ -13,22 +19,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -45,22 +51,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/oscillator"
+          "texture": "#oscillator"
         },
         "up": {
-          "texture": "#logicblock:block/oscillator"
+          "texture": "#oscillator"
         },
         "north": {
-          "texture": "#logicblock:block/oscillator"
+          "texture": "#oscillator"
         },
         "south": {
-          "texture": "#logicblock:block/oscillator"
+          "texture": "#oscillator"
         },
         "west": {
-          "texture": "#logicblock:block/oscillator"
+          "texture": "#oscillator"
         },
         "east": {
-          "texture": "#logicblock:block/oscillator"
+          "texture": "#oscillator"
         }
       }
     },
@@ -77,22 +83,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/oscillator_top"
+          "texture": "#oscillator_top"
         },
         "up": {
-          "texture": "#logicblock:block/oscillator_top"
+          "texture": "#oscillator_top"
         },
         "north": {
-          "texture": "#logicblock:block/oscillator_top"
+          "texture": "#oscillator_top"
         },
         "south": {
-          "texture": "#logicblock:block/oscillator_top"
+          "texture": "#oscillator_top"
         },
         "west": {
-          "texture": "#logicblock:block/oscillator_top"
+          "texture": "#oscillator_top"
         },
         "east": {
-          "texture": "#logicblock:block/oscillator_top"
+          "texture": "#oscillator_top"
         }
       }
     }

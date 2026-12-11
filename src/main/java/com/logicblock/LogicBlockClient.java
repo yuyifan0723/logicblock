@@ -24,6 +24,9 @@ public final class LogicBlockClient {
                     LogicBlockMod.CIRCUIT_BLOCK.get());
             Minecraft.getInstance().getBlockColors().register(LogicBlockClient::tintCable,
                     LogicBlockMod.CABLE_BLOCK.get());
+            // Glittering dust wears vanilla's own dust model, whose tint index is the strength of the line.
+            Minecraft.getInstance().getBlockColors().register(LogicBlockClient::tintDust,
+                    LogicBlockMod.GLITTERING_REDSTONE.get());
         });
     }
 
@@ -60,6 +63,15 @@ public final class LogicBlockClient {
         float ratio = cable.getValue().bitLength() == 0 ? 0.0F
                 : Math.min(1.0F, cable.getValue().floatValue() / Math.max(1, type.maxLaneValue()));
         return CircuitColors.scaleRgb(type.colorIndex, 0.35F + 0.65F * ratio);
+    }
+
+    /** The same colour vanilla gives a redstone line at this strength, so the two are indistinguishable. */
+    private static int tintDust(BlockState state, BlockAndTintGetter level, BlockPos pos, int tintIndex) {
+        float ratio = state.getValue(GlitteringRedstoneBlock.POWER) / 15.0F;
+        float red = ratio * 0.6F + (ratio > 0.0F ? 0.4F : 0.3F);
+        float green = Math.min(1.0F, Math.max(0.0F, ratio * ratio * 0.7F - 0.5F));
+        float blue = Math.min(1.0F, Math.max(0.0F, ratio * ratio * 0.6F - 0.7F));
+        return ((int) (red * 255.0F) << 16) | ((int) (green * 255.0F) << 8) | (int) (blue * 255.0F);
     }
 
     @SubscribeEvent

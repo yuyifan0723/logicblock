@@ -1,4 +1,10 @@
 {
+  "textures": {
+    "signal_repeater": "logicblock:block/signal_repeater",
+    "plate": "logicblock:block/plate",
+    "signal_repeater_top": "logicblock:block/signal_repeater_top",
+    "particle": "logicblock:block/plate"
+  },
   "elements": [
     {
       "from": [
@@ -13,22 +19,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/signal_repeater"
+          "texture": "#signal_repeater"
         },
         "up": {
-          "texture": "#logicblock:block/signal_repeater"
+          "texture": "#signal_repeater"
         },
         "north": {
-          "texture": "#logicblock:block/signal_repeater"
+          "texture": "#signal_repeater"
         },
         "south": {
-          "texture": "#logicblock:block/signal_repeater"
+          "texture": "#signal_repeater"
         },
         "west": {
-          "texture": "#logicblock:block/signal_repeater"
+          "texture": "#signal_repeater"
         },
         "east": {
-          "texture": "#logicblock:block/signal_repeater"
+          "texture": "#signal_repeater"
         }
       }
     },
@@ -45,22 +51,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -77,22 +83,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -109,22 +115,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "up": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "north": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "south": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "west": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "east": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         }
       }
     },
@@ -141,22 +147,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "up": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "north": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "south": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "west": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "east": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         }
       }
     },
@@ -173,22 +179,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "up": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "north": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "south": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "west": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         },
         "east": {
-          "texture": "#logicblock:block/signal_repeater_top"
+          "texture": "#signal_repeater_top"
         }
       }
     }

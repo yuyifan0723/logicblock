@@ -83,6 +83,14 @@ def createCompatAvailable = project.hasProperty('withCreate') && createJarFile.e
         && sha1Of(createJarFile) == createExpectedSha1
 if (createCompatAvailable) {
     sourceSets.main.java.srcDir('src/compat/java')
+    // The compat layer also carries resources: the goggle item borrows Create's own model instead of our
+    // redrawn one, so a player who installed Create sees the goggles they already know. The compat directory is
+    // appended and the copy task keeps the last writer, which is what lets it replace the fallback art that
+    // src/main/resources ships for builds without Create.
+    sourceSets.main.resources.srcDir('src/compat/resources')
+    tasks.named('processResources', ProcessResources).configure {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
     // Create's own compile-time types reach into registrate and ponder, which it ships nested inside its jar,
     // so those nested jars have to be unpacked before javac can read the signatures we call through.
     def nestedDir = new File(layout.buildDirectory.asFile.get(), 'create-nested')

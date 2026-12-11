@@ -59,9 +59,8 @@ public class ShiftRegisterBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (containerId, inventory, p) -> new RegisterMenu(containerId, inventory, pos),
-                    Component.translatable("container.logicblock.shift_register")));
+            Menus.openBlock(serverPlayer, pos,
+                    Component.translatable("container.logicblock.shift_register"), RegisterMenu::new);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

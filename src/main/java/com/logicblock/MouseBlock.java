@@ -57,9 +57,8 @@ public class MouseBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (containerId, inventory, p) -> new KeyboardMenu(containerId, inventory, pos),
-                    Component.translatable("container.logicblock.mouse")));
+            Menus.openBlock(serverPlayer, pos,
+                    Component.translatable("container.logicblock.mouse"), KeyboardMenu::new);
         }
         return InteractionResult.CONSUME;
     }

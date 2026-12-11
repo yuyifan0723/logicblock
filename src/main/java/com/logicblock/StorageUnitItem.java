@@ -3,6 +3,8 @@ package com.logicblock;
 import java.util.List;
 
 import net.minecraft.ChatFormatting;
+import java.util.Locale;
+
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -45,7 +47,8 @@ public class StorageUnitItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.logicblock.storage_unit", getGrade(stack).enduranceWrites)
+        tooltip.add(Component.translatable("tooltip.logicblock.storage_unit",
+                getGrade(stack).serializedName.toUpperCase(Locale.ROOT))
                 .withStyle(ChatFormatting.GRAY));
     }
 }

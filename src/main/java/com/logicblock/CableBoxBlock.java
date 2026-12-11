@@ -90,9 +90,8 @@ public class CableBoxBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (containerId, inventory, p) -> new CableBoxMenu(containerId, inventory, pos),
-                    Component.translatable("container.logicblock.cable_box")));
+            Menus.openBlock(serverPlayer, pos,
+                    Component.translatable("container.logicblock.cable_box"), CableBoxMenu::new);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

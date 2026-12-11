@@ -1,4 +1,9 @@
 {
+  "textures": {
+    "plate": "logicblock:block/plate",
+    "keyboard": "logicblock:block/keyboard",
+    "particle": "logicblock:block/keyboard"
+  },
   "elements": [
     {
       "from": [
@@ -13,22 +18,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -45,22 +50,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -77,22 +82,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -109,22 +114,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -141,22 +146,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -173,22 +178,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -205,22 +210,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -237,22 +242,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -269,22 +274,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -301,22 +306,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -333,22 +338,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     },
@@ -365,22 +370,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "up": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "north": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "south": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "west": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         },
         "east": {
-          "texture": "#logicblock:block/keyboard"
+          "texture": "#keyboard"
         }
       }
     }

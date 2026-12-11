@@ -71,7 +71,9 @@ public class LogicBlockMod {
             () -> new CableBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_GRAY)
                     .strength(0.4F)
-                    .sound(SoundType.AMETHYST)
+                    // Redstone cable is drawn cable on a stone core, so it sounds like the block it is laid
+                    // on rather than like a crystal, which the amethyst default made every click ring.
+                    .sound(SoundType.STONE)
                     .noOcclusion()
                     .noCollission()));
 
@@ -236,7 +238,7 @@ public class LogicBlockMod {
             () -> new TerminalBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.5F, 9.0F)
-                    .sound(SoundType.ANVIL)));
+                    .sound(SoundType.STONE)));
 
     public static final DeferredItem<BlockItem> TERMINAL_ITEM = ITEMS.register("terminal",
             () -> new BlockItem(TERMINAL.get(), new Item.Properties()));

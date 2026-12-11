@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "logicblock:block/glittering_redstone"
+      "model": "minecraft:block/redstone_dust_dot"
     }
   }
 }

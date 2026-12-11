@@ -66,9 +66,8 @@ public class TerminalBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (containerId, inventory, p) -> new TerminalMenu(containerId, inventory, pos),
-                    Component.translatable("container.logicblock.terminal")));
+            Menus.openBlock(serverPlayer, pos,
+                    Component.translatable("container.logicblock.terminal"), TerminalMenu::new);
         }
         return InteractionResult.CONSUME;
     }

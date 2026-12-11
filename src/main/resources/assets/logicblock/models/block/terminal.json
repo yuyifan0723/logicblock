@@ -1,4 +1,9 @@
 {
+  "textures": {
+    "plate": "logicblock:block/plate",
+    "terminal": "logicblock:block/terminal",
+    "particle": "logicblock:block/plate"
+  },
   "elements": [
     {
       "from": [
@@ -13,22 +18,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "north": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "west": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         },
         "east": {
-          "texture": "#logicblock:block/plate"
+          "texture": "#plate"
         }
       }
     },
@@ -45,22 +50,22 @@
       ],
       "faces": {
         "down": {
-          "texture": "#logicblock:block/terminal"
+          "texture": "#terminal"
         },
         "up": {
-          "texture": "#logicblock:block/terminal"
+          "texture": "#terminal"
         },
         "north": {
-          "texture": "#logicblock:block/terminal"
+          "texture": "#terminal"
         },
         "south": {
-          "texture": "#logicblock:block/terminal"
+          "texture": "#terminal"
         },
         "west": {
-          "texture": "#logicblock:block/terminal"
+          "texture": "#terminal"
         },
         "east": {
-          "texture": "#logicblock:block/terminal"
+          "texture": "#terminal"
         }
       }
     }

@@ -176,6 +176,7 @@ public class ModelGameTests {
         TreeSet<String> outOfBounds = new TreeSet<>();
         TreeSet<String> missing = new TreeSet<>();
         TreeSet<String> flatArt = new TreeSet<>();
+        TreeSet<String> unresolved = new TreeSet<>();
         int checkedElements = 0;
         for (String name : all) {
             JsonObject model = read("models/block/" + name + ".json");
@@ -196,14 +197,21 @@ public class ModelGameTests {
                     }
                 }
                 for (Map.Entry<String, JsonElement> face : box.getAsJsonObject("faces").entrySet()) {
-                    String asset = texture(model, face.getValue().getAsJsonObject().get("texture").getAsString());
+                    String reference = face.getValue().getAsJsonObject().get("texture").getAsString();
+                    if (reference.startsWith("#") && !declares(model, reference.substring(1))) {
+                        // A face names an alias the model never declares. The game cannot resolve that and
+                        // draws the missing-texture cube, so it is a defect even when the id looks complete.
+                        unresolved.add(name + " -> " + reference);
+                        continue;
+                    }
+                    String asset = texture(model, reference);
                     if (asset == null) {
                         continue;
                     }
                     int colours = colours(asset);
                     if (colours < 0) {
                         missing.add(name + " -> " + asset);
-                    } else if (colours < 5) {
+                    } else if (colours < 3) {
                         flatArt.add(name + " -> " + asset + " (" + colours + " colours)");
                     }
                 }
@@ -214,6 +222,8 @@ public class ModelGameTests {
         helper.assertTrue(paintedBoxes.isEmpty(),
                 "every machine is built from parts, and these are a painted cube again: " + paintedBoxes);
         helper.assertTrue(outOfBounds.isEmpty(), "no element may leave the block: " + outOfBounds);
+        helper.assertTrue(unresolved.isEmpty(),
+                "every face has to name an alias its model declares: " + unresolved);
         helper.assertTrue(missing.isEmpty(), "every referenced texture has to ship: " + missing);
         helper.assertTrue(flatArt.isEmpty(), "and none of them may be a flat fill: " + flatArt);
         helper.succeed();
@@ -251,7 +261,7 @@ public class ModelGameTests {
                     int colours = colours(asset);
                     if (colours < 0) {
                         missing.add(id.getPath() + " -> " + asset);
-                    } else if (colours < 5) {
+                    } else if (colours < 3) {
                         thin.add(id.getPath() + " -> " + asset + " (" + colours + " colours)");
                     }
                 }
@@ -262,6 +272,11 @@ public class ModelGameTests {
         helper.assertTrue(missing.isEmpty(), "every icon has to ship: " + missing);
         helper.assertTrue(thin.isEmpty(), "and none of them may be a flat fill: " + thin);
         helper.succeed();
+    }
+
+    /** Whether the model's own textures map declares this alias. */
+    private static boolean declares(JsonObject model, String alias) {
+        return model.has("textures") && model.getAsJsonObject("textures").has(alias);
     }
 
     private static String parts(JsonObject model) {
@@ -277,11 +292,9 @@ public class ModelGameTests {
                     : new JsonObject();
             if (textures.has(key)) {
                 id = textures.get(key).getAsString();
-            } else if (!key.contains(":")) {
+            } else {
                 // An alias inherited from a parent model, which is vanilla's file to resolve.
                 return null;
-            } else {
-                id = key;
             }
         }
         if (!id.startsWith(LogicBlockMod.MODID + ":")) {

@@ -1,8 +1,11 @@
 """Regenerates the mod's 16x16 art under src/main/resources/assets/logicblock/textures.
 
 Run from the project root with `python tools/textures.py`. Nothing in the game reads this file: it exists so
-the pixel art can be retouched as code rather than by nudging individual pixels in an editor, which is the
-only way these plates stay consistent while the models still have their placeholder shapes.
+the pixel art can be retouched as code rather than by nudging individual pixels in an editor.
+
+Two tiles are deliberately not generated here. The logic wrench keeps the art it shipped with, because the
+redrawn one read worse in hand, and the goggles item is Create's own picture rather than ours - a compat item
+should look like the mod it came from.
 """
 
 import os
@@ -350,10 +353,22 @@ def ceramic_capacitor():
 
 def crystal_blank():
     image, draw = item()
-    # A raw amethyst blank, cut on the bias so it is not just a square.
-    draw.polygon([(8, 1), (13, 7), (8, 14), (3, 7)], fill=(96, 70, 176, 255), outline=VIOLET)
-    draw.polygon([(8, 3), (11, 7), (8, 12), (5, 7)], fill=VIOLET_LIGHT)
-    speckle(draw, (232, 224, 255, 255), [(8, 5), (7, 7)])
+    # A tuning fork blank: the quartz sits inside a U of metal with two legs under it, which is the shape a
+    # real crystal blank has and the reason the item is called a blank rather than a shard.
+    draw.polygon([(6, 3), (9, 1), (10, 4), (10, 9), (5, 10), (5, 5)], fill=(96, 70, 176, 255),
+                 outline=VIOLET)
+    speckle(draw, VIOLET_LIGHT, [(7, 4), (8, 5), (7, 7), (8, 8)])
+    speckle(draw, (232, 224, 255, 255), [(6, 3), (7, 3)])
+    # the U: two arms and a bridge, drawn as metal with a darker inner edge
+    box(draw, 3, 2, 5, 12, (150, 158, 170, 255))
+    box(draw, 10, 2, 12, 12, (150, 158, 170, 255))
+    box(draw, 3, 12, 12, 14, (150, 158, 170, 255))
+    frame(draw, 3, 2, 12, 14, STEEL_DARK)
+    box(draw, 4, 3, 4, 11, STEEL_LIGHT)
+    box(draw, 11, 3, 11, 11, STEEL_LIGHT)
+    # two legs under the bridge, which is how it sits in the holder
+    box(draw, 4, 14, 5, 15, COPPER)
+    box(draw, 10, 14, 11, 15, COPPER)
     return image
 
 
@@ -397,17 +412,6 @@ def logic_circuit():
     draw.line([(7, 4), (7, 8), (11, 8)], fill=GOLD)
     box(draw, 9, 5, 12, 7, EPOXY)
     speckle(draw, LCD, [(5, 12), (12, 4)])
-    return image
-
-
-def logic_wrench():
-    image, draw = item()
-    # An open-ended wrench across the tile, which is what the item is held as.
-    draw.line([(3, 12), (10, 5)], fill=STEEL, width=3)
-    draw.polygon([(10, 2), (14, 6), (11, 7), (9, 5)], fill=STEEL_LIGHT)
-    draw.point((11, 4), fill=CLEAR)
-    draw.point((12, 4), fill=CLEAR)
-    speckle(draw, STEEL_DARK, [(4, 11), (6, 9), (8, 7)])
     return image
 
 
@@ -509,7 +513,6 @@ ITEMS = {
     "glass_cutter": glass_cutter,
     "liquid_crystal_bottle": liquid_crystal_bottle,
     "logic_circuit": logic_circuit,
-    "logic_wrench": logic_wrench,
     "memory_die": memory_die,
     "memory_stick": memory_stick,
     "microscope": microscope,

@@ -141,7 +141,22 @@ def main():
         bounds = [point for element in model["elements"] for point in (element["from"] + element["to"])]
         if min(bounds) < 0 or max(bounds) > 16:
             raise SystemExit("%s leaves the block: %s" % (name, bounds))
-        body = {"elements": model["elements"]}
+        # A face may only name a texture as "#alias", and the alias has to be declared in the model's own
+        # textures map or in a parent's. Writing a full id into a face fails to resolve, and the block draws
+        # the missing-texture cube, so the ids the recipes above use are folded into a map here.
+        textures = {}
+        for element in model["elements"]:
+            for face in element["faces"].values():
+                reference = face["texture"]
+                if not reference.startswith("#logicblock:"):
+                    continue
+                alias = reference.rsplit("/", 1)[-1]
+                textures[alias] = reference[1:]
+                face["texture"] = "#" + alias
+        if not textures:
+            raise SystemExit("%s uses no textures of ours, which cannot be right" % name)
+        textures["particle"] = sorted(textures.values())[0]
+        body = {"textures": textures, "elements": model["elements"]}
         path = os.path.join(ROOT, name + ".json")
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(body, handle, indent=2)

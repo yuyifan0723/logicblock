@@ -59,9 +59,8 @@ public class MemoryBankBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(new net.minecraft.world.SimpleMenuProvider(
-                    (containerId, inventory, p) -> new MemoryBankMenu(containerId, inventory, pos),
-                    Component.translatable("container.logicblock.memory_bank")));
+            Menus.openBlock(serverPlayer, pos,
+                    Component.translatable("container.logicblock.memory_bank"), MemoryBankMenu::new);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
