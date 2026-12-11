@@ -82,8 +82,10 @@ public final class CableNetwork {
                 if (source != null && source.signum() > 0) {
                     // The width is asked for unmasked: a forty bit word into a four bit cable is what the
                     // microscope is supposed to notice, and the masked value can never show that.
+                    // The word enters through the face the driver touches and travels away from it.
                     queue.add(new State(cable.getBlockPos(), source, source, 0,
-                            sourceWidthAt(level, cable.getBlockPos(), direction)));
+                            sourceWidthAt(level, cable.getBlockPos(), direction),
+                            direction.getOpposite()));
                 }
             }
         }
@@ -101,6 +103,16 @@ public final class CableNetwork {
                 continue;
             }
             for (Direction direction : Direction.values()) {
+                if (state.travel != null && direction == state.travel.getOpposite()) {
+                    continue;
+                }
+                if (state.travel != null && !node.getCableType().freeRouting
+                        && direction != state.travel) {
+                    // A wide run goes straight through. It may sit beside anything it likes - placement no
+                    // longer refuses that - but the word does not turn the corner, which is what forces a
+                    // junction box for a bend without forbidding the block itself.
+                    continue;
+                }
                 BlockPos next = state.pos.relative(direction);
                 if (winners.containsKey(next)) {
                     continue;
@@ -115,7 +127,8 @@ public final class CableNetwork {
                 if (node.getCableType().lossy) {
                     value = applyLoss(state.sourceValue, node.getCableType().bits, blocksPerLoss, distance);
                 }
-                queue.add(new State(next, value, state.sourceValue, distance, state.sourceBits));
+                queue.add(new State(next, value, state.sourceValue, distance, state.sourceBits,
+                        direction));
             }
         }
 
@@ -376,13 +389,18 @@ public final class CableNetwork {
         final BigInteger sourceValue;
         final int distance;
         final int sourceBits;
+        /** Which way the word is moving through this cable, or null when it has not started. */
+        @Nullable
+        final Direction travel;
 
-        State(BlockPos pos, BigInteger value, BigInteger sourceValue, int distance, int sourceBits) {
+        State(BlockPos pos, BigInteger value, BigInteger sourceValue, int distance, int sourceBits,
+                @Nullable Direction travel) {
             this.pos = pos;
             this.value = value;
             this.sourceValue = sourceValue;
             this.distance = distance;
             this.sourceBits = sourceBits;
+            this.travel = travel;
         }
     }
 }

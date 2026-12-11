@@ -11,17 +11,17 @@
     "C": {
       "item": "minecraft:copper_ingot"
     },
-    "R": {
-      "item": "minecraft:redstone_block"
+    "B": {
+      "item": "logicblock:liquid_crystal_bottle"
     }
   },
   "pattern": [
     "LGL",
-    "CRC",
+    "CBC",
     "LGL"
   ],
   "result": {
-    "count": 8,
+    "count": 2,
     "id": "logicblock:cable_high_throughput"
   }
 }

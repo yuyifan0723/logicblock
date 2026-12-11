@@ -162,27 +162,51 @@ public class CableGameTests {
                 .thenSucceed();
     }
 
-    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    /**
+     * A wide cable may stand beside anything: what it refuses is carrying the word around a corner. The old
+     * rule blocked the placement itself, which made dense wiring impossible and read as a broken item, so this
+     * pins the two halves separately - the block goes down, the signal does not follow it, and the 4-bit lossy
+     * width that is allowed to bend still does.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
     public static void wideCableCannotBendButFourBitLossyCan(GameTestHelper helper) {
         sourceChip(helper, 3);
-        cable(helper, CHIP.east(), CableType.LOSSY_8);
-        cable(helper, CHIP.east(2), CableType.LOSSY_8);
+        CableBlockEntity straight = cable(helper, CHIP.east(), CableType.LOSSY_8);
+        CableBlockEntity corner = cable(helper, CHIP.east().above(), CableType.LOSSY_8);
 
         CableItem wide = LogicBlockMod.CABLE_ITEMS.get(CableType.LOSSY_8).get();
-        // A cable above the middle of the run would leave that cable with three links.
-        helper.assertTrue(!wide.isPlacementAllowed(helper.getLevel(), helper.absolutePos(CHIP.east(2).above())),
-                "8-bit lossy cable must not create a bend, but got "
-                        + wide.describePlacement(helper.getLevel(), helper.absolutePos(CHIP.east(2).above())));
-        helper.assertTrue(wide.isPlacementAllowed(helper.getLevel(), helper.absolutePos(CHIP.east(3))),
-                "8-bit lossy cable must continue straight");
+        helper.assertTrue(wide.canPlaceAt(helper.getLevel(), helper.absolutePos(CHIP.east().above())),
+                "a wide cable has to be placeable beside another one, got "
+                        + wide.describePlacement(helper.getLevel(), helper.absolutePos(CHIP.east().above())));
+        // The corner is at the cable that has one link west into the chip and one link up into the stub.
+        helper.assertTrue(wide.bendsAt(helper.getLevel(), helper.absolutePos(CHIP.east())),
+                "and the diagnostics still have to see that this position forms a corner, got "
+                        + wide.describePlacement(helper.getLevel(), helper.absolutePos(CHIP.east())));
 
-        BlockPos row = new BlockPos(1, 1, 0);
-        cable(helper, row, CableType.LOSSY_4);
-        cable(helper, row.east(), CableType.LOSSY_4);
-        CableItem thin = LogicBlockMod.CABLE_ITEMS.get(CableType.LOSSY_4).get();
-        helper.assertTrue(thin.isPlacementAllowed(helper.getLevel(), helper.absolutePos(row.east().above())),
-                "4-bit lossy cable is allowed to bend");
-        helper.succeed();
+        // The chip drives east, so the 8-bit run above it is a corner and the westward 4-bit run is fed
+        // through its own face; only the bendable width carries around the turn.
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            helper.assertTrue(straight.getValue().signum() > 0,
+                    "the straight eight bit run carries, got " + straight.getValue());
+            helper.assertTrue(corner.getValue().signum() == 0,
+                    "and nothing turns the corner on an eight bit run, got " + corner.getValue());
+            helper.succeed();
+        });
+    }
+
+    /** The width that is allowed to bend does bend: the same corner carries a 4-bit lossy run. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void fourBitLossyCableCarriesAroundACorner(GameTestHelper helper) {
+        sourceChip(helper, 3);
+        CableBlockEntity first = cable(helper, CHIP.east(), CableType.LOSSY_4);
+        CableBlockEntity turned = cable(helper, CHIP.east().above(), CableType.LOSSY_4);
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            helper.assertTrue(first.getValue().signum() > 0,
+                    "the four bit run is fed, got " + first.getValue());
+            helper.assertTrue(turned.getValue().signum() > 0,
+                    "and a four bit lossy run carries the word around the corner, got " + turned.getValue());
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)

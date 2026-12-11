@@ -45,6 +45,8 @@ public class CableBlockEntity extends BlockEntity {
         setChanged();
         if (level != null) {
             CableNetwork.bump(level);
+            // Which neighbours count depends on the width, so a wrench click changes the arms too.
+            CableBlock.refresh(level, worldPosition);
         }
     }
 

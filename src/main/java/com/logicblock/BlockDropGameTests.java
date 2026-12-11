@@ -175,7 +175,8 @@ public class BlockDropGameTests {
         BlockPos at = new BlockPos(2, 1, 2);
         helper.setBlock(at, LogicBlockMod.CABLE_BLOCK.get());
         var state = helper.getBlockState(at);
-        helper.assertTrue(state.hasProperty(CableBlock.AXIS), "a cable records which way it runs");
+        helper.assertTrue(state.hasProperty(CableBlock.FACES[net.minecraft.core.Direction.EAST.ordinal()]),
+                "a cable records which faces it joins");
         var shape = state.getCollisionShape(helper.getLevel(), helper.absolutePos(at));
         helper.assertTrue(!shape.isEmpty(), "and it has a collision shape, got empty");
         helper.assertTrue(shape.max(net.minecraft.core.Direction.Axis.X) < 1.0

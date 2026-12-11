@@ -49,7 +49,34 @@ public class RecipeGameTests {
         craft(helper, "cable_lossless_8", cable(CableType.LOSSLESS_8, 4));
         craft(helper, "cable_lossless_32", cable(CableType.LOSSLESS_32, 1));
         craft(helper, "cable_high_throughput",
-                cable(CableType.HIGH_THROUGHPUT, 8));
+                cable(CableType.HIGH_THROUGHPUT, 2));
+        helper.succeed();
+    }
+
+    /**
+     * The 128 bit bus carries a whole machine's worth of address space with no loss, and the design document
+     * predates any thought about what that costs a survival world. It stays craftable, but not directly: the
+     * core is a brewed liquid crystal, so the bus arrives with the display chain rather than with gold and
+     * redstone, and one bench run yields two rather than eight.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theWideBusIsNotAFreeStandingCraft(GameTestHelper helper) {
+        var holder = helper.getLevel().getRecipeManager().byKey(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        LogicBlockMod.MODID, "cable_high_throughput"));
+        helper.assertTrue(holder.isPresent(), "the bus has to stay craftable in survival");
+        boolean needsCrystal = false;
+        for (var ingredient : ((Recipe<net.minecraft.world.item.crafting.CraftingInput>)
+                holder.get().value()).getIngredients()) {
+            if (ingredient.test(new ItemStack(LogicBlockMod.LIQUID_CRYSTAL_BOTTLE.get()))) {
+                needsCrystal = true;
+            }
+        }
+        helper.assertTrue(needsCrystal,
+                "and it has to ask for the brewed crystal, so it cannot be made straight from ores");
+        helper.assertTrue(holder.get().value().getResultItem(helper.getLevel().registryAccess()).getCount() <= 2,
+                "with a yield small enough to matter, got "
+                        + holder.get().value().getResultItem(helper.getLevel().registryAccess()).getCount());
         helper.succeed();
     }
 

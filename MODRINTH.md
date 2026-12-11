@@ -18,7 +18,7 @@ state disks and a wall of screens.
 - **逻辑扳手**：潜行右键任意方块循环当前总线颜色；右键电路方块的面即涂色；潜行右键电路方块可带数据
   拾取；潜行右键线缆箱的面可切换该面角色（输入/输出/关闭）。
 - **红石线缆**：10 种规格，分**有损**（4/8/16/32/128 位）与**无损**（1/2/4/8/32 位）。有损线缆每 2 格
-  损失 1 点数值（可通过指令调整）；**单位无损线缆、4 位有损线缆与高通量线缆可以拐弯或分路**，其余红石宽度必须接入
+  损失 1 点数值（可通过指令调整）；**单位无损线缆、4 位有损线缆与高通量线缆可以拐弯或分路**；其余红石宽度不能拐弯，但**照样能紧贴着放**——只是信号不会替它转弯，每个面是否接通都写进方块状态（F3 可查）。要改宽度或分路仍需
   线缆箱。
 - **线缆箱**：转弯、分路、并线的枢纽。每面可设角色（输入/输出/关闭）、总线颜色、位宽（1/2/4/8/16/32/
   64/128）与起始位；面板顶部有通道图，一格代表 8 位，可直观看到每面占用哪几段。同区块内单 tick 完成。
@@ -198,7 +198,7 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
 | 液晶瓶 | 酿造台：二级治疗药水 + 闪亮的红石粉（瓶子不消耗） |
 | 信号中继器 | 无序一：线缆箱 ×2 + 逻辑电路（空） → 2 个 |
 | 信号中继器 | 无序二：铁锭 + 平滑石头 + 逻辑电路（空） → 2 个 |
-| 高通量线缆 | 32 位无损 / 金锭 / 32 位无损 · 铜锭 / 红石块 / 铜锭 · 32 位无损 / 金锭 / 32 位无损 → 8 个 |
+| 高通量线缆 | 32 位无损 / 金锭 / 32 位无损 · 铜锭 / **液晶瓶** / 铜锭 · 32 位无损 / 金锭 / 32 位无损 → 2 个（要酿造过的液晶，生存里不再能直接拿到） |
 | 闪存颗粒 | 空 / 红石 / 空 · 红石 / 红石中继器 / 红石 · 1·2·4·8 位无损线缆 + 逻辑电路（空） + 同级线缆 → 分别 1/2/4/8 个，对应 MLC/SLC/TLC/QLC |
 | 存储单元 | 3×3 同种闪存颗粒，中心红石（不同等级不可混用） |
 | 固态磁盘 | 铁锭 / 存储单元 / 铁锭 · 存储单元 / 逻辑电路 / 存储单元 · 铁锭 / 存储单元 / 铁锭 → 1 个 |
@@ -238,9 +238,9 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   磨盘把晶体周期减 4 tick——Create 的磨盘会把匹配到的配方强转成它自己的 `MillingRecipe`，且配方 JSON 无法按输入
   NBT 推导输出，因此必须自带序列化器；晶体其余的数据原样保留。显示链接器可直接向输出管理器取已解码文本，
   按操作员选的编码给行，图片则不给文本而不是糊一屏乱码。
-- 两处都**两端实测**：普通构建（不含兼容层）245 条判据全绿，且三张 Create 专用资源与兼容序列化器确认不存在；
+- 两处都**两端实测**：普通构建（不含兼容层）251 条判据全绿，且三张 Create 专用资源与兼容序列化器确认不存在；
   `./gradlew runGameTestServer -PwithCreate` 让 Create 6.0.10 连同它自带的 Flywheel 1.0.6、Ponder 1.0.82 一起载入，
-  248 条全绿——磨盘配方是照磨石自己的取法走一遍：`AllRecipeTypes.MILLING` 查到、强转成 `MillingRecipe`、
+  254 条全绿——磨盘配方是照磨石自己的取法走一遍：`AllRecipeTypes.MILLING` 查到、强转成 `MillingRecipe`、
   `matches` 通过、加工时长读得到、`rollResults` 把 256 转成 252（已到下限者拒绝匹配）；
   显示链接器取到的确实是我们自己的显示源。没去真开一台磨石，因为测试模板里的磨石不接动力网转速为 0，
   而旋转是 Create 自己测过的代码。
@@ -272,14 +272,17 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   cable box face to cycle its role.
 - **Redstone Cable**: 10 specs, lossy (4/8/16/32/128 bit) and lossless (1/2/4/8/32 bit). Lossy
   runs lose one value point every 2 blocks (adjustable by command). Only the 1-bit lossless and
-  the 4-bit lossy cable and the high throughput data bus may bend or branch; the other redstone widths have to
-  terminate at a cable box.
+  the 4-bit lossy cable and the high throughput data bus may bend or branch. The other redstone widths still
+  sit happily beside anything - they simply do not carry the word around a corner, the way a rail does not turn
+  by itself - and each face records in the block state whether it is joined, which F3 shows.
 - **Cable Box**: the junction hub for bends, splits and merges. Each face has a role, a bus
   colour, a lane width (1-128) and a lane offset; the panel shows a lane map where one cell is
   8 bits. Same-chunk traffic resolves within one tick.
 - **Liquid crystal chain**: base → nematic precursor → liquid crystal, the material for display
   panels.
-- **High throughput cable**: the lossless wide bus that also carries **addresses**. Storage devices are
+- **High throughput cable**: the lossless wide bus that also carries **addresses**. It is no longer a direct
+  survival craft: the core is a brewed liquid crystal and one bench run yields two, so the bus arrives with the
+  display chain rather than with gold and redstone. Storage devices are
   visible to terminals and controllers only when they hang off it; a fixed width cable stays a signal
   path rather than a shared memory.
 - **Shift register**: the processor-facing **video memory**. 64 bits uplink for commands, 64 bits
@@ -490,9 +493,9 @@ the network, so reading them costs nothing extra.
   item from our own namespace to say so.
 - The same layer lets Create's display linker pull decoded text straight from an output manager, in the encoding
   the operator picked and capped to the rows a board has; a picture offers nothing rather than a wall of glyphs.
-- **Both sides are tested.** The ordinary build runs 245 legs without Create and confirms the three gated resources
+- **Both sides are tested.** The ordinary build runs 251 legs without Create and confirms the three gated resources
   and the compat serializer are absent; `./gradlew runGameTestServer -PwithCreate` boots Create 6.0.10 with
-  the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar and runs 248 legs - the grinding table is fetched the
+  the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar and runs 254 legs - the grinding table is fetched the
   way the millstone fetches it (`AllRecipeTypes.MILLING`, cast to `MillingRecipe`, matched, timed, rolled), so a 256
   tick blank comes back at 252 and one already at the floor is refused, and the display source Create finds for an
   output manager is ours and names itself without reaching for a registry id it does not own. The machine itself is

@@ -5,8 +5,8 @@ A programmable redstone circuit system.
 ## Release state
 
 `1.1.0-beta.1` is the current build number and it is deliberately a pre-release: everything the design
-document asks for is implemented and held by 245 headless game test legs (248 with the Create compat layer,
-245 with Short Circuit loaded), but the parts no automated test can judge - how the generated textures and
+document asks for is implemented and held by 251 headless game test legs (254 with the Create compat layer,
+251 with Short Circuit loaded), but the parts no automated test can judge - how the generated textures and
 models look, the microscope HUD layout, and whether the crafting and decay numbers are fun - still need a
 human pass in a real client. Nothing gets tagged as a formal release until that pass says so.
 
@@ -20,9 +20,12 @@ human pass in a real client. Nothing gets tagged as a formal release until that 
 - **Logic Wrench** – sneak + right-click to cycle the current bus color;
   right-click a circuit face to paint it; sneak + right-click a circuit to pick it up.
 - **Redstone Cable** – lossy types in 4/8/16/32/128 bits and lossless types in 1/2/4/8/32,
-  plus the 128-bit high throughput cable used by the storage buses. Only the 1-bit lossless and the 4-bit
-  lossy widths may bend or branch; the other redstone widths have to be turned by a box, while the high
-  throughput cable is data rather than wiring and bends and splits wherever the player routes it.
+  plus the 128-bit high throughput cable used by the storage buses. A cable is never refused a placement next
+  to another cable: what the wide widths refuse is carrying the word around a corner, which the solver enforces
+  by walking straight through, the way a rail runs. Each cable records its joined faces in its state, so the
+  model grows one stub per connection and F3 lists which faces are live. The 1-bit lossless and 4-bit lossy
+  widths may bend and branch, and the high throughput cable is data rather than wiring and routes wherever the
+  player lays it.
 - **Cable Box** – a patch panel: each face gets a role, a bus color, a width and an offset, so a wide bus can
   be split and shifted, and the redstone widths can be turned.
 - **Signal Repeater** – retimes and re-quantises a bus, one tick of delay, with an automatic
@@ -544,9 +547,9 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Both sides are tested. The ordinary build runs 245 legs with no Create and confirms the three gated
+Both sides are tested. The ordinary build runs 251 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 248: the
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 254: the
 grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
 `MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
 floor is refused; the display source Create finds for an output manager is ours and names itself without
@@ -563,7 +566,7 @@ variant is meant to be published as a second file beside the main one.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 245 headless game tests, exits on its own
+gradlew runGameTestServer      # 251 headless game tests, exits on its own
 gradlew runGameTestServer -PwithCreate       # the same suite plus the Create legs
 gradlew runGameTestServer -PwithShortCircuit  # Short Circuit loaded, to check the bridge coexists
 gradlew runClient              # only when a human needs to look at it

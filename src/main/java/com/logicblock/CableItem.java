@@ -20,8 +20,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
- * Places a cable of one specific {@link CableType}. Cables that may not bend or branch are
- * rejected here, which is what forces long wide buses through cable boxes.
+ * Places a cable of one specific {@link CableType}.
+ *
+ * <p>Nothing is refused here. An earlier version rejected a wide cable placement that would have formed a
+ * corner, which meant a player could not lay two wide cables side by side at all - a wall of cable, a run that
+ * passes a machine, any dense wiring - and the rejection read as a broken item rather than as a routing rule.
+ * A cable that cannot bend is now simply a cable whose signal goes straight through: it may touch anything, and
+ * the solver refuses to carry a word around the corner, which is the same shape vanilla rails have.
  */
 public class CableItem extends BlockItem {
     private final CableType type;
@@ -56,10 +61,6 @@ public class CableItem extends BlockItem {
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
         BlockPos target = context.getClickedPos().relative(context.getClickedFace());
-        if (!level.isClientSide && context.getPlayer() != null && !isPlacementAllowed(level, target)) {
-            context.getPlayer().displayClientMessage(Component.translatable("message.logicblock.cable_needs_box"), true);
-            return InteractionResult.FAIL;
-        }
         InteractionResult result = super.useOn(context);
         if (!level.isClientSide && result.consumesAction()) {
             if (level.getBlockEntity(target) instanceof CableBlockEntity cable) {
@@ -81,27 +82,23 @@ public class CableItem extends BlockItem {
     }
 
     /**
-     * A cable placement is legal when the new cable itself, and every already placed cable that
-     * cannot bend, would still form a straight line (or a free-routing topology).
+     * Whether a cable of this width, standing at {@code pos} with these neighbours, would have to turn a
+     * corner to keep the run alive. Placement never depends on the answer any more; the microscope reports it,
+     * because a corner is exactly where a wide bus stops carrying anything and a player wants to be told so.
      */
-    public boolean isPlacementAllowed(Level level, BlockPos pos) {
-        if (level.isClientSide) {
-            return true;
-        }
-        List<Direction> own = hypotheticalConnections(level, pos, type, pos);
-        if (!type.freeRouting && !isStraight(own)) {
+    public boolean bendsAt(Level level, BlockPos pos) {
+        if (type.freeRouting || level.isClientSide) {
             return false;
         }
-        for (Direction direction : own) {
-            BlockPos neighbourPos = pos.relative(direction);
-            BlockEntity neighbour = level.getBlockEntity(neighbourPos);
-            if (neighbour instanceof CableBlockEntity cable && !cable.getCableType().freeRouting) {
-                List<Direction> theirs = hypotheticalConnections(level, neighbourPos, cable.getCableType(), pos);
-                if (!isStraight(theirs)) {
-                    return false;
-                }
-            }
-        }
+        return !isStraight(hypotheticalConnections(level, pos, type, pos));
+    }
+
+    /**
+     * Whether this cable may go down at that position. Always true: a wide cable is allowed to touch whatever
+     * it likes, and the solver is what refuses to send a word around a corner. Kept as a method because the
+     * placement preview and the tests both want to ask.
+     */
+    public boolean canPlaceAt(Level level, BlockPos pos) {
         return true;
     }
 
@@ -152,8 +149,8 @@ public class CableItem extends BlockItem {
         return connections.get(0) == connections.get(1).getOpposite();
     }
 
-    /** Reuse the block place context so sneaking placement onto a face still validates. */
+    /** Kept for the placement preview: a wide cable may always be placed, so this is always true. */
     public boolean canPlace(BlockPlaceContext context) {
-        return isPlacementAllowed(context.getLevel(), context.getClickedPos().relative(context.getClickedFace()));
+        return true;
     }
 }

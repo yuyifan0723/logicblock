@@ -82,14 +82,18 @@ public class ModelGameTests {
                 problems.add("blockstates/" + path + ".json");
                 continue;
             }
-            JsonObject variants = state.has("variants")
-                    ? state.getAsJsonObject("variants")
-                    : state.getAsJsonObject("multipart");
-            if (variants == null) {
-                problems.add("blockstates/" + path + ".json has no variants");
+            if (state.has("multipart")) {
+                // A cable applies one part per joined face, so its models live inside an array of cases.
+                for (var part : state.getAsJsonArray("multipart")) {
+                    collectModels(part.getAsJsonObject(), problems);
+                }
                 continue;
             }
-            collectModels(variants, problems);
+            if (!state.has("variants")) {
+                problems.add("blockstates/" + path + ".json has neither variants nor multipart");
+                continue;
+            }
+            collectModels(state.getAsJsonObject("variants"), problems);
         }
         helper.assertTrue(problems.isEmpty(), "unreferencable models: " + problems);
         helper.succeed();
@@ -171,8 +175,25 @@ public class ModelGameTests {
                 continue;
             }
             JsonObject state = read("blockstates/" + id.getPath() + ".json");
-            if (state == null || !state.has("variants")) {
+            if (state == null) {
                 missing.add(id.getPath() + " (no blockstate)");
+                continue;
+            }
+            if (state.has("multipart")) {
+                // A multipart file applies parts by condition, which is how a cable draws one arm per joined
+                // face. It has no variant table to walk, but its models still have to exist.
+                checked++;
+                for (var part : state.getAsJsonArray("multipart")) {
+                    JsonObject apply = part.getAsJsonObject().has("apply")
+                            ? part.getAsJsonObject().getAsJsonObject("apply") : null;
+                    if (apply != null && !apply.has("model")) {
+                        missing.add(id.getPath() + " (multipart part with no model)");
+                    }
+                }
+                continue;
+            }
+            if (!state.has("variants")) {
+                missing.add(id.getPath() + " (neither variants nor multipart)");
                 continue;
             }
             var variants = state.getAsJsonObject("variants");
