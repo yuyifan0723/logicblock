@@ -114,6 +114,45 @@ public class RegisterGameTests {
         helper.succeed();
     }
 
+    /**
+     * The design asks the register for 128 bits up and 128 bits down, and says one clock cycle carries a
+     * frame on each edge. This is what that looks like on the wire: two sixty four bit frames per cycle of
+     * the two tick clock, a command frame and the bare data frame going in, two wide answers coming out.
+     * Without this leg the claim is only a pair of constants.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void oneClockCycleCarriesOneHundredTwentyEightBits(GameTestHelper helper) {
+        helper.assertTrue(2 * ShiftRegisterBlockEntity.BUS_BITS == 128,
+                "a cycle has to be wide enough for the documented hundred twenty eight bits, got "
+                        + ShiftRegisterBlockEntity.BUS_BITS);
+        ShiftRegisterBlockEntity register = register();
+        long low = 0x0123456789ABCDEFL;
+        long high = 0xFEDCBA9876543210L;
+
+        register.beat(ShiftRegisterBlockEntity.frame(ShiftRegisterBlockEntity.OP_WRITE, 3, 0, 0), NONE);
+        register.beat(BigInteger.valueOf(low), NONE);
+        register.beat(ShiftRegisterBlockEntity.frame(ShiftRegisterBlockEntity.OP_WRITE, 4, 0, 0), NONE);
+        register.beat(BigInteger.valueOf(high), NONE);
+        helper.assertTrue(register.currentTick() == 4,
+                "four edges is two cycles of a two tick clock, got " + register.currentTick());
+        helper.assertTrue(register.slotValueOf(3) == low && register.slotValueOf(4) == high,
+                "the uplink moved 128 bits, got " + Long.toHexString(register.slotValueOf(3)) + " and "
+                        + Long.toHexString(register.slotValueOf(4)));
+
+        register.beat(ShiftRegisterBlockEntity.frame(ShiftRegisterBlockEntity.OP_READ, 3, 0,
+                ShiftRegisterBlockEntity.FLAG_WIDE), NONE);
+        runTo(register, register.currentTick() + ShiftRegisterBlockEntity.READ_TICKS);
+        long first = register.outputWord().longValue();
+        register.beat(ShiftRegisterBlockEntity.frame(ShiftRegisterBlockEntity.OP_READ, 4, 0,
+                ShiftRegisterBlockEntity.FLAG_WIDE), NONE);
+        runTo(register, register.currentTick() + ShiftRegisterBlockEntity.READ_TICKS);
+        long second = register.outputWord().longValue();
+        helper.assertTrue(first == low && second == high,
+                "the downlink answers with the same 128 bits, got " + Long.toHexString(first) + " and "
+                        + Long.toHexString(second));
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
     public static void shiftRunsInsideTheRegister(GameTestHelper helper) {
         ShiftRegisterBlockEntity register = register();
