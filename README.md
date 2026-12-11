@@ -2,6 +2,14 @@
 
 A programmable redstone circuit system.
 
+## Release state
+
+`1.1.0-beta.1` is the current build number and it is deliberately a pre-release: everything the design
+document asks for is implemented and held by 237 headless game test legs (240 with the Create compat layer,
+237 with Short Circuit loaded), but the parts no automated test can judge - how the placeholder textures and
+models look, the microscope HUD layout, and whether the crafting and decay numbers are fun - still need a
+human pass in a real client. Nothing gets tagged as a formal release until that pass says so.
+
 ## Items
 
 - **Chip Packaging Table** – opens the circuit editor. Hold a logic circuit and
