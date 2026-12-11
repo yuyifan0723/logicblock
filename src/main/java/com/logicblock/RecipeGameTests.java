@@ -163,6 +163,49 @@ public class RecipeGameTests {
         helper.succeed();
     }
 
+    /**
+     * The document caps what survival can reach at 128 bits on a lossy run and 32 bits on a lossless one.
+     * A ladder that stops there has to be checked from both sides: the widths that exist, and that no
+     * recipe hands out anything wider.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void survivalStopsAtTheDocumentedWidths(GameTestHelper helper) {
+        java.util.Set<Integer> lossy = new java.util.TreeSet<>();
+        java.util.Set<Integer> lossless = new java.util.TreeSet<>();
+        for (CableType type : CableType.values()) {
+            if (type == CableType.HIGH_THROUGHPUT) {
+                continue;
+            }
+            if (type.lossy) {
+                lossy.add(type.bits);
+            } else {
+                lossless.add(type.bits);
+            }
+        }
+        helper.assertTrue(lossy.equals(new java.util.TreeSet<>(java.util.List.of(4, 8, 16, 32, 128))),
+                "the lossy ladder is four through one hundred twenty eight, got " + lossy);
+        helper.assertTrue(lossless.equals(new java.util.TreeSet<>(java.util.List.of(1, 2, 4, 8, 32))),
+                "the lossless ladder stops at thirty two, got " + lossless);
+
+        int cables = 0;
+        for (var holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            ItemStack result = holder.value().getResultItem(helper.getLevel().registryAccess());
+            if (!(result.getItem() instanceof CableItem item)) {
+                continue;
+            }
+            cables++;
+            CableType type = item.getType();
+            // The high throughput bus is the one wide cable the design allows, and it is not on a ladder.
+            if (type == CableType.HIGH_THROUGHPUT) {
+                continue;
+            }
+            helper.assertTrue(type.bits <= (type.lossy ? 128 : 32),
+                    "a recipe may not hand out a wider cable than the design allows, got " + type.bits);
+        }
+        helper.assertTrue(cables >= 10, "the scan has to actually see the cable recipes, got " + cables);
+        helper.succeed();
+    }
+
     /** A cable item at the count the document's table promises. */
     private static ItemStack cable(CableType type, int count) {
         ItemStack stack = LogicBlockMod.cableItemStack(type);
