@@ -411,27 +411,40 @@ on what was configured inside, so the drop happens in `onRemove` - which every w
 passes through, unlike the hand break hooks, and unlike them it also covers an explosion or a command.
 Piston moves are excluded so pushing a machine about does not spawn a spare.
 
-## Short Circuit bridge (planned)
+## Short Circuit bridge
 
-The next compat target is Short Circuit (https://github.com/North-West-Wind/ShortCircuit): the request is
-that its circuits be able to carry our cable signals, up to 128 bits. Facts measured from the pinned build,
-not assumed - `./gradlew fetchShortCircuit` pulls `short_circuit-1.0.10-1.21.1-neoforge.jar` (288 KB, no
-dependencies of its own, sha1 `5c3f4e14b8eff73ea833991fc4c61cd087304168`) and its sources jar:
+Short Circuit (https://github.com/North-West-Wind/ShortCircuit) has no power API: its block entities read
+inputs with plain `level.getSignal(pos, side)` and publish outputs by overriding `CircuitBlock#getSignal`.
+So the bridge is vanilla redstone, and it is in `src/main` rather than the compat source set - nothing here
+names a Short Circuit class, so it works with the mod absent and needs no switch.
+`./gradlew fetchShortCircuit` still pulls `short_circuit-1.0.10-1.21.1-neoforge.jar` (288 KB, no dependencies
+of its own, sha1 `5c3f4e14b8eff73ea833991fc4c61cd087304168`) for anyone checking the interop by hand.
 
-- Short Circuit has no power API. Its block entities read inputs with plain `level.getSignal(pos, side)`
-  (`CircuitBlockEntity`, `IntegratedCircuitBlockEntity`, `CircuitBoardBlock`) and publish outputs by overriding
-  `CircuitBlock#getSignal`. It speaks vanilla redstone, and nothing else.
-- Vanilla power is an int, and every vanilla producer caps it at 15, so one face is four bits of shared
-  vocabulary. 128 bits across that boundary means eight faces at four bits each - which is exactly what our
-  painted lane levels already are - or up to four faces at 31 bits if the other side accepts uncapped ints,
-  which only a mod reading `getSignal` directly would ever see.
-- Today our cables answer `getSignal` not at all: only the chip block does. So a circuit placed beside a cable
-  run reads zero, and that is the first thing to change. It is also a gameplay visible change - cables would
-  start lighting lamps and pushing pistons - so the shape needs a decision before it is written: every face,
-  only the faces the bus actually connects, or a dedicated bridge block that carries the whole word.
+- A cable now answers `getSignal` and `getDirectSignal` with the low nibble of its lane, and a box face
+  answers with the nibble of whatever that face publishes - only faces set to output, which is the same rule
+  the bus follows. The other direction already worked: a repeater turns a level back into bits, so a Short
+  Circuit circuit's output enters the bus wherever it touches a repeater or a chip. The leg
+  `aDrivenCablePowersALampBesideIt` runs that round trip on plain vanilla blocks - a redstone block in the
+  repeater's back, a cable in front of it, a lamp above the cable - which is the same shape a circuit output
+  presents.
+- Vanilla power is an int capped at fifteen by every producer, so one face is four bits of shared vocabulary.
+  A 128 bit word crosses as eight faces, which is what the cable boxes are for: one box per nibble, or one
+  box with eight output faces feeding eight short runs.
+- The cable announces a change to its neighbours only when those four bits move, since a bus word changes far
+  more often than its low nibble does; the box tracks each face the same way.
+- Two vanilla rules measured rather than assumed, both recorded in the tests. Redstone directions are
+  backwards: `getSignal(side)` asks for the emission toward `side.getOpposite()`, which is why the box reads
+  `publishedForFace(direction.getOpposite().ordinal())` just as the chip and the repeater already do. And
+  because neither a cable nor a box is a solid conductor, `SignalGetter#getSignal` answers with the stronger
+  of the block's own emission and the direct power of its neighbours, exactly as it does for redstone dust -
+  so a box wired to a live cable reads that cable's lane to anything standing beside it.
 
-Whatever is built goes into `src/compat/java` behind its own switch, exactly as the Create layer does, so a
-build without the jar in `libs/` is the same mod it is today.
+Six legs in `RedstoneBridgeGameTests` hold this up, and each was seen to fail when the thing it checks was
+broken: a lamp above a cable and above a box output face both follow the bus through a real repeater chain -
+including going out when the driver is pulled - and both stop lighting when the announcement is turned off;
+the lane slice is pinned at ten for a word of `0x15A`; a one bit cable refuses to show a bit it does not
+carry; and the face rule is asserted on the block state, where the dust-like maximum cannot hide it, by
+giving the two vertical faces different slices of the same bus.
 
 ## The test assembly program
 
@@ -478,9 +491,9 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Both sides are tested. The ordinary build runs 215 legs with no Create and confirms the three gated
+Both sides are tested. The ordinary build runs 229 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 218: the
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 232: the
 grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
 `MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
 floor is refused; the display source Create finds for an output manager is ours and names itself without

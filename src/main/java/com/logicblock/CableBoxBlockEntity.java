@@ -34,12 +34,14 @@ public class CableBoxBlockEntity extends BlockEntity {
     private final int[] offsets = new int[FACES];
     private final int[] widths = new int[FACES];
     private final BigInteger[] published = new BigInteger[FACES];
+    private final int[] shownToVanilla = new int[FACES];
     private BigInteger bus = BigInteger.ZERO;
 
     public CableBoxBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.CABLE_BOX_ENTITY.get(), pos, state);
         Arrays.fill(colors, -1);
         Arrays.fill(widths, 8);
+        Arrays.fill(shownToVanilla, -1);
         for (int i = 0; i < FACES; i++) {
             published[i] = BigInteger.ZERO;
         }
@@ -88,6 +90,29 @@ public class CableBoxBlockEntity extends BlockEntity {
                 CableNetwork.bump(level);
             }
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+        if (publishedChanged) {
+            notifyPlainReaders();
+        }
+    }
+
+    /**
+     * Plain redstone readers look again only when a neighbour announces a change, and a vanilla level can
+     * carry four bits. One announcement per face whose nibble moved, so a bus churning in its upper lanes
+     * costs the world nothing.
+     */
+    private void notifyPlainReaders() {
+        BigInteger nibble = BigInteger.valueOf(15);
+        boolean changed = false;
+        for (int face = 0; face < FACES; face++) {
+            int shown = published[face].and(nibble).intValue();
+            if (shown != shownToVanilla[face]) {
+                shownToVanilla[face] = shown;
+                changed = true;
+            }
+        }
+        if (changed) {
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
         }
     }
 

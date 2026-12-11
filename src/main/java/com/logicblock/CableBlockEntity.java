@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class CableBlockEntity extends BlockEntity {
     private CableType type = CableType.LOSSY_4;
     private BigInteger value = BigInteger.ZERO;
+    private int shownToVanilla = -1;
     private long networkEpoch = -1L;
     /** What the last resolve learned about the drive side, for the microscope. */
     private int sourceBits;
@@ -81,12 +82,39 @@ public class CableBlockEntity extends BlockEntity {
     void setValueInternal(BigInteger value) {
         this.value = value;
         setChanged();
+        notifyPlainReaders();
+    }
+
+    /**
+     * Plain redstone readers are event driven: a lamp or a piston only looks again when a neighbour says
+     * something changed. The notification is skipped while the four bits they can see stay where they were,
+     * because a bus word moves far more often than its low nibble does.
+     */
+    private void notifyPlainReaders() {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        int shown = getEmittedStrength();
+        if (shown == shownToVanilla) {
+            return;
+        }
+        shownToVanilla = shown;
+        level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+    }
+
+    /**
+     * The redstone strength this cable shows to the world. Vanilla caps a level at fifteen, so the low
+     * nibble is what a lamp, a piston or another mod's circuit block can see; the rest of the word stays on
+     * the bus, where it belongs.
+     */
+    public int getEmittedStrength() {
+        int mask = Math.min(15, type.maxLaneValue());
+        return value.and(BigInteger.valueOf(mask)).intValue();
     }
 
     /** The cable's value clamped to a redstone strength range, used for tinting. */
     public int getStrengthForTint() {
-        int mask = type.bits >= 4 ? 15 : type.maxLaneValue();
-        return value.and(BigInteger.valueOf(mask)).intValue();
+        return getEmittedStrength();
     }
 
     @Override

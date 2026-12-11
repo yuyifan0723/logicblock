@@ -3,6 +3,8 @@ package com.logicblock;
 import com.mojang.serialization.MapCodec;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -45,6 +47,26 @@ public class CableBlock extends BaseEntityBlock {
                 CableBlockEntity.serverTick(tickLevel, pos, tickState, cable);
             }
         };
+    }
+
+    /**
+     * A cable is wiring, so it has to answer the same question vanilla wiring answers. Short Circuit and
+     * every other mod that reads redstone calls `level.getSignal` rather than knowing about this mod, and
+     * until now a cable answered zero, which meant a signal could not leave the bus at all.
+     */
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return level.getBlockEntity(pos) instanceof CableBlockEntity cable ? cable.getEmittedStrength() : 0;
+    }
+
+    @Override
+    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return getSignal(state, level, pos, direction);
     }
 
     /**

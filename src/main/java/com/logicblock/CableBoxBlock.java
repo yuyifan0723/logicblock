@@ -19,6 +19,37 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 public class CableBoxBlock extends BaseEntityBlock {
+
+    /**
+     * A box drives a face only when the operator set that face to output, which is the same rule the bus
+     * follows. This is how a wide word reaches anything that speaks plain redstone: eight boxes, or one box
+     * per nibble, and a mod that polls level.getSignal sees the lane it was given.
+     */
+    @Override
+    protected boolean isSignalSource(net.minecraft.world.level.block.state.BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getSignal(net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+            net.minecraft.core.Direction direction) {
+        if (!(level.getBlockEntity(pos) instanceof CableBoxBlockEntity box)) {
+            return 0;
+        }
+        // Redstone directions are backwards: getSignal(side) is asked for the emission toward
+        // side.getOpposite(), which is the same reading the chip and the repeater use.
+        return box.publishedForFace(direction.getOpposite().ordinal())
+                .and(java.math.BigInteger.valueOf(15)).intValue();
+    }
+
+    @Override
+    protected int getDirectSignal(net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+            net.minecraft.core.Direction direction) {
+        return getSignal(state, level, pos, direction);
+    }
+
     public CableBoxBlock(Properties properties) {
         super(properties);
     }
