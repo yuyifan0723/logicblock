@@ -144,11 +144,18 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
 
 ### 成就
 
-共 17 个，沿「封装机 → 电路 → 线缆箱 → 中继器 → 时钟 → 寄存器 → 内存 → 磁盘 → 控制器 → 显微镜」推进。
-其中六条属于彩蛋或挑战：用 QLC 颗粒装出一块盘（**老板，你这磁盘不对吧？**，隐藏成就）、拿到一块完全
+共 18 个，沿「封装机 → 电路 → 线缆箱 → 中继器 → 时钟 → 寄存器 → 内存 → 磁盘 → 控制器 → 显微镜」推进。
+其中七条属于彩蛋或挑战：用 QLC 颗粒装出一块盘（**老板，你这磁盘不对吧？**，隐藏成就）、拿到一块完全
 损坏的盘（**西 数 红 盘**，挑战成就）、把设计存成已知的门电路（**这不就是个加法器**，挑战成就）、给存储
 机器烧入门电路程序（**这不就是块 PLC**，挑战成就）、让一台控制器同时驱动两块以上屏幕（**自成一面
-墙**）、通过终端把本机文件写进磁盘（**界外的字节**）。
+墙**）、通过终端把本机文件写进磁盘（**界外的字节**），以及把自己的汇编测试程序跑对（**通用计算机**，
+挑战成就）。
+
+测试程序的指令集由本模组自定（说明.md 把这块留给实现者）：三条字节一指令（操作码、a、b）、四个 8 位
+寄存器、256 字节代码与数据共用、九种操作码（HLT/LOADI/MOV/ADD/SUB/JZ/JMP/LOAD/STORE）、跳转按字节
+地址、4096 步封顶。`/logicblock computer program` 打印测试程序的十六进制；`/logicblock computer run
+<内存镜像>` 从玩家自己填好的镜像里取字节运行 —— 靠终端上传、磁盘架泵页或内存 HEX 面板都行 ——
+只有答案格算出 55 才授予成就。
 
 ### 显微镜与排错
 
@@ -240,7 +247,10 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
 - 兼容层与主文件**必须分开出包**：NeoForge 会用反射列举模组 jar 里的每个类（收集 gametest 与事件处理器），
   只要类签名提到 Create 的类型就会在未装 Create 时抛 NoClassDefFoundError。所以 `-PwithCreate` 一个开关同时决定
   「编译 src/compat/java」与「把 Create 放进运行 classpath」，普通构建的 jar 里没有任何 Create 引用。
-- 「通用计算机」成就（跑通一段测试汇编程序）暂未实现，需要先定义那套指令集。
+- 「通用计算机」成就已实现：指令集由本模组自定（说明.md 把这块留给实现者），三条字节一指令、四个 8 位
+  寄存器、256 字节代码与数据共用、九种操作码、跳转按字节地址、4096 步封顶。`/logicblock computer program`
+  打印测试程序的十六进制，`/logicblock computer run <内存镜像>` 从玩家自己填好的镜像里取字节运行，
+  答案格等于 55 才授予成就。
 
 ### 开源与反馈
 
@@ -414,13 +424,20 @@ these blocks work straight out of placement.
 
 ### Advancements
 
-Seventeen, following the line from the packaging table through circuits, cable boxes, repeaters, clocks,
-registers, memory, disks and controllers to the microscope. Six are trophies rather than steps: assembling
+Eighteen, following the line from the packaging table through circuits, cable boxes, repeaters, clocks,
+registers, memory, disks and controllers to the microscope. Seven are trophies rather than steps: assembling
 a drive out of QLC cells (*Boss, Is This Disk Right?*, hidden), owning a fully dead disk (*Red Label of the
 West*, challenge), saving a design that turns out to be a known building block (*That Is Just An Adder*,
 challenge), burning a drawn circuit into a storage machine (*It Is Just A PLC*, challenge), driving more
-than one panel from a single controller (*A Wall Of Its Own*) and moving a file from your own machine onto
-a disk through a terminal (*Bytes From Outside*).
+than one panel from a single controller (*A Wall Of Its Own*), moving a file from your own machine onto
+a disk through a terminal (*Bytes From Outside*), and getting a test assembly program to run out of your own
+memory with the right answer (*A General Purpose Computer*, challenge).
+
+The assembly instruction set is the mod's own, because the design left it open: three bytes per instruction
+(opcode, a, b), four eight-bit registers, 256 bytes shared by code and data, nine opcodes, byte-addressed
+jumps, and a 4096 step budget so a program that never halts is refused. `/logicblock computer program` prints
+the test program as hex; `/logicblock computer run <image>` reads the bytes out of a memory image the player
+filled themselves - terminal upload, rack page, or the hex panel - and only 55 in the answer cell earns it.
 
 ### Debugging tools
 
@@ -484,8 +501,11 @@ the network, so reading them costs nothing extra.
   game tests and event handlers - reading a signature that mentions `DisplaySource` is enough to throw - so one switch
   covers both halves: `-PwithCreate` compiles the compat sources and puts Create on the run classpath, while the plain
   build ships a jar with no Create reference in it. Publish the compat variant as a second file beside the main one.
-- The optional *general purpose computer* trophy (running a test assembly program) needs that
-  instruction set defined first.
+- The *general purpose computer* trophy is in, with the instruction set designed here because the document
+  leaves it open: three bytes per instruction, four eight-bit registers, 256 shared bytes of code and data,
+  nine opcodes, byte-addressed jumps, 4096 step budget. Run `/logicblock computer program` for the hex of the
+  test program, put it into a memory image of your own, and `/logicblock computer run <image>` awards it only
+  when the answer byte comes back 55.
 
 ### License and feedback
 

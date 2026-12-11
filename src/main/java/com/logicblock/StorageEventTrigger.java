@@ -24,6 +24,7 @@ public class StorageEventTrigger extends SimpleCriterionTrigger<StorageEventTrig
     public static final String PROGRAM_MACHINE = "program_machine";
     public static final String UPLOAD_FILE = "upload_file";
     public static final String SCREEN_WALL = "screen_wall";
+    public static final String RUN_ASSEMBLY = "run_assembly";
 
     private static final Codec<Instance> CODEC = RecordCodecBuilder.create(builder -> builder.group(
             ContextAwarePredicate.CODEC.optionalFieldOf("player").forGetter(Instance::player),

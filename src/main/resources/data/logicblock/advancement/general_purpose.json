@@ -1,0 +1,25 @@
+{
+  "parent": "logicblock:program_plc",
+  "criteria": {
+    "do": {
+      "trigger": "logicblock:storage_event",
+      "conditions": {
+        "event": "run_assembly"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "logicblock:memory_bank"
+    },
+    "title": {
+      "translate": "advancement.logicblock.general_purpose.title"
+    },
+    "description": {
+      "translate": "advancement.logicblock.general_purpose.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  }
+}

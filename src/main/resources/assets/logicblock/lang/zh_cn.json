@@ -363,5 +363,12 @@
   "gui.logicblock.diag.not_kicked": "背面还在等一个起振脉冲",
   "gui.logicblock.controller_source": "数据来源：%s",
   "gui.logicblock.diag.input_controller": "来源 %s　送出 %s　末词 %s",
-  "gui.logicblock.create_display_source": "已解码文本"
+  "gui.logicblock.create_display_source": "已解码文本",
+  "message.logicblock.computer_program": "测试程序共 %s 字节　%s　— 把它写到某段内存的最前面，第 %s 个字节最后必须是 %s",
+  "message.logicblock.computer_empty": "这段镜像开头没有内容，没有程序可跑",
+  "message.logicblock.computer_fault": "程序始终没有停机：跑过了最后一条指令、遇到不认识的指令码，或者循环超过了 %s 步",
+  "message.logicblock.computer_result": "跑了 %s 字节共 %s 步：r0 = %s，答案字节 = %s",
+  "message.logicblock.computer_wrong": "程序停机了，但 %s 才是测试程序要求的答案",
+  "advancement.logicblock.general_purpose.title": "通用计算机",
+  "advancement.logicblock.general_purpose.description": "把测试程序存进你自己的内存、跑起来，并让它带回正确的结果"
 }

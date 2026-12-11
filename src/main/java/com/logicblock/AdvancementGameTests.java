@@ -27,7 +27,8 @@ public class AdvancementGameTests {
             "recognised", StorageEventTrigger.RECOGNISE_PRESET,
             "program_plc", StorageEventTrigger.PROGRAM_MACHINE,
             "first_upload", StorageEventTrigger.UPLOAD_FILE,
-            "screen_wall", StorageEventTrigger.SCREEN_WALL);
+            "screen_wall", StorageEventTrigger.SCREEN_WALL,
+            "general_purpose", StorageEventTrigger.RUN_ASSEMBLY);
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
     public static void everyTrophyLoadsHangsAndDecodesItsEvent(GameTestHelper helper) {
@@ -38,8 +39,8 @@ public class AdvancementGameTests {
                 ours.add(shortName(holder.id()));
             }
         }
-        helper.assertTrue(ours.size() == 17,
-                "all seventeen trophies must load, found " + ours.size() + ": " + ours);
+        helper.assertTrue(ours.size() == 18,
+                "every trophy file must load, found " + ours.size() + ": " + ours);
 
         Map<String, String> parents = new HashMap<>();
         Set<String> silent = new HashSet<>();

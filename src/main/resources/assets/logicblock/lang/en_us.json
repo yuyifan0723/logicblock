@@ -363,5 +363,12 @@
   "gui.logicblock.diag.not_kicked": "waiting for a start pulse on its back face",
   "gui.logicblock.controller_source": "source: %s",
   "gui.logicblock.diag.input_controller": "source %s  words %s  last %s",
-  "gui.logicblock.create_display_source": "Decoded text"
+  "gui.logicblock.create_display_source": "Decoded text",
+  "message.logicblock.computer_program": "Test program: %s bytes  %s  - store it at the start of a memory image and byte %s has to end up %s",
+  "message.logicblock.computer_empty": "Nothing stored at the start of that image, so there is no program to run",
+  "message.logicblock.computer_fault": "The program never halted: it ran past its last instruction, met an unknown opcode or looped beyond %s steps",
+  "message.logicblock.computer_result": "Ran %s bytes in %s steps: r0 = %s, answer byte = %s",
+  "message.logicblock.computer_wrong": "It halted, but %s is not the answer the test program has to produce",
+  "advancement.logicblock.general_purpose.title": "A General Purpose Computer",
+  "advancement.logicblock.general_purpose.description": "Store the test program in your own memory, run it, and let it come back with the right answer"
 }

@@ -100,6 +100,11 @@ public final class ModCommands {
                                 .then(Commands.argument("uuid", StringArgumentType.word())
                                         .suggests(ModCommands::suggestDisks)
                                         .executes(ModCommands::deleteDisk))))
+                .then(Commands.literal("computer")
+                        .then(Commands.literal("program").executes(ModCommands::computerProgram))
+                        .then(Commands.literal("run")
+                                .then(Commands.argument("uuid", StringArgumentType.word())
+                                        .executes(ModCommands::computerRun))))
                 .then(Commands.literal("chip")
                         .then(Commands.literal("list").executes(ModCommands::listChips))
                         .then(Commands.literal("info")
@@ -405,4 +410,81 @@ public final class ModCommands {
         context.getSource().sendSystemMessage(Component.literal(MemoryBudget.summary()));
         return 1;
     }
+
+    /**
+     * Print the trophy's test program as the hex bytes a player can type into the bank panel or upload
+     * through a terminal, so the instruction set is something they can read off the server rather than
+     * out of a source file.
+     */
+    private static int computerProgram(CommandContext<CommandSourceStack> context) {
+        byte[] demo = AssemblyMachine.testProgram();
+        StringBuilder text = new StringBuilder();
+        for (byte value : demo) {
+            if (text.length() > 0) {
+                text.append(' ');
+            }
+            text.append(String.format("%02X", value));
+        }
+        context.getSource().sendSuccess(() -> Component.translatable("message.logicblock.computer_program",
+                demo.length, text.toString(), AssemblyMachine.DATA_START,
+                AssemblyMachine.testProgramAnswer()), false);
+        return demo.length;
+    }
+
+    /**
+     * Run whatever a player stored as a program at the start of a memory image. Nothing is emulated from
+     * the operator's side: the bytes have to be in the player's own memory, which is the part the design
+     * is actually about, and only a program that halts with the right answer earns the trophy.
+     */
+    private static int computerRun(CommandContext<CommandSourceStack> context) {
+        String token = StringArgumentType.getString(context, "uuid");
+        net.minecraft.world.entity.player.Player player = context.getSource().getPlayer();
+        if (player == null) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.needs_player"));
+            return 0;
+        }
+        java.util.UUID store;
+        try {
+            store = java.util.UUID.fromString(token);
+        } catch (IllegalArgumentException malformed) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.chip_missing", token));
+            return 0;
+        }
+        byte[] region = new byte[AssemblyMachine.MEMORY_BYTES];
+        int written = 0;
+        try (MemoryStore memory = MemoryStore.open(store, MemoryBankBlockEntity.MAX_ADDRESS_SPACE)) {
+            for (int index = 0; index < region.length; index++) {
+                int value = memory.readByte(index);
+                region[index] = (byte) value;
+                if (value > 0) {
+                    written = index + 1;
+                }
+            }
+        } catch (IOException | IllegalArgumentException missing) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.disk_missing", token));
+            return 0;
+        }
+        if (region[0] == 0 && region[1] == 0 && region[2] == 0) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.computer_empty"));
+            return 0;
+        }
+        AssemblyMachine machine = AssemblyMachine.run(region);
+        if (!machine.halted()) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.computer_fault",
+                    AssemblyMachine.MAX_STEPS));
+            return 0;
+        }
+        int answer = machine.at(AssemblyMachine.DATA_START);
+        int programBytes = written;
+        context.getSource().sendSuccess(() -> Component.translatable("message.logicblock.computer_result",
+                programBytes, machine.steps(), machine.registerValue(0), answer), true);
+        if (answer != AssemblyMachine.testProgramAnswer()) {
+            context.getSource().sendFailure(Component.translatable("message.logicblock.computer_wrong",
+                    AssemblyMachine.testProgramAnswer()));
+            return 2;
+        }
+        LogicBlockMod.STORAGE_EVENT.get().fire(player, StorageEventTrigger.RUN_ASSEMBLY);
+        return 1;
+    }
+
 }

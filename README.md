@@ -411,6 +411,24 @@ on what was configured inside, so the drop happens in `onRemove` - which every w
 passes through, unlike the hand break hooks, and unlike them it also covers an explosion or a command.
 Piston moves are excluded so pushing a machine about does not spawn a spare.
 
+## The test assembly program
+
+The design leaves the instruction set of the general purpose computer trophy to whoever builds the mod, so
+this is what it settled on, in `AssemblyMachine`: three bytes an instruction - opcode, a, b - four eight
+bit registers, 256 addressable bytes shared by code and data, and nine opcodes (HLT, LOADI, MOV, ADD, SUB,
+JZ, JMP, LOAD, STORE). Jump targets are byte addresses. A program runs until it halts, and one that runs
+past 4096 steps is refused rather than left spinning.
+
+`/logicblock computer program` prints the test program as the hex bytes it is made of, and
+`/logicblock computer run <memory image>` reads that region out of a memory image the player actually
+filled - through a terminal upload, a rack shipping a disk page, or two hex digits at a time in the bank
+panel - runs it, and reports the answer byte. Only a program that halts with 55 in the answer cell earns
+*A General Purpose Computer*; a program that stops with any other value runs, reports, and earns nothing.
+
+The instruction set is deliberately the mod's own units rather than a borrowed one: bytes in memory, an
+eight bit answer, and storage as the only interface, which is what makes the trophy about building the
+machine rather than about typing into a translator.
+
 ## Asset gates
 
 Two gates keep the shipped resources honest, in addition to the behaviour tests. Every registered block and
