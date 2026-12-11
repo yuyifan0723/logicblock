@@ -15,8 +15,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * Operator knobs from the design document. Everything here is global state, so the commands
- * require an operator, and the storage elements read the values when they are created.
+ * Operator knobs from the design document. Everything but the guide changes global state, so each group
+ * that does requires an operator, and the storage elements read the values when they are created. The guide
+ * is readable by anyone, because it is the tutorial entry the design leaves to this mod until a Ponder
+ * style one exists.
  */
 @EventBusSubscriber(modid = LogicBlockMod.MODID)
 public final class ModCommands {
@@ -30,8 +32,8 @@ public final class ModCommands {
 
     private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("logicblock")
-                .requires(source -> source.hasPermission(2))
-                .then(Commands.literal("cable")
+                .then(Commands.literal("guide").executes(ModCommands::guide))
+                .then(Commands.literal("cable").requires(ModCommands::operator)
                         .then(Commands.literal("loss")
                                 .then(Commands.argument("blocksPerPoint", IntegerArgumentType.integer(1, 64))
                                         .executes(context -> set(context,
@@ -40,7 +42,7 @@ public final class ModCommands {
                                                     CableSettings.setBlocksPerLossPoint(value);
                                                     return "message.logicblock.set_cable_loss";
                                                 })))))
-                .then(Commands.literal("storage")
+                .then(Commands.literal("storage").requires(ModCommands::operator)
                         .then(Commands.literal("registerCapacity")
                                 .then(Commands.argument("bits", IntegerArgumentType.integer(64, 65536))
                                         .executes(context -> set(context, IntegerArgumentType.getInteger(context, "bits"),
@@ -83,7 +85,7 @@ public final class ModCommands {
                                                     StorageSettings.setTerminalUploadMb(value);
                                                     return "message.logicblock.set_terminal_limit";
                                                 })))))
-                .then(Commands.literal("disk")
+                .then(Commands.literal("disk").requires(ModCommands::operator)
                         .then(Commands.literal("list").executes(ModCommands::listDisks))
                         .then(Commands.literal("info")
                                 .then(Commands.argument("uuid", StringArgumentType.word())
@@ -100,12 +102,12 @@ public final class ModCommands {
                                 .then(Commands.argument("uuid", StringArgumentType.word())
                                         .suggests(ModCommands::suggestDisks)
                                         .executes(ModCommands::deleteDisk))))
-                .then(Commands.literal("computer")
+                .then(Commands.literal("computer").requires(ModCommands::operator)
                         .then(Commands.literal("program").executes(ModCommands::computerProgram))
                         .then(Commands.literal("run")
                                 .then(Commands.argument("uuid", StringArgumentType.word())
                                         .executes(ModCommands::computerRun))))
-                .then(Commands.literal("chip")
+                .then(Commands.literal("chip").requires(ModCommands::operator)
                         .then(Commands.literal("list").executes(ModCommands::listChips))
                         .then(Commands.literal("info")
                                 .then(Commands.argument("uuid", StringArgumentType.string())
@@ -122,6 +124,24 @@ public final class ModCommands {
                                 .then(Commands.argument("uuid", StringArgumentType.string())
                                         .suggests(ModCommands::suggestChips)
                                         .executes(ModCommands::deleteChip)))));
+    }
+
+    private static boolean operator(CommandSourceStack source) {
+        return source.hasPermission(2);
+    }
+
+    /**
+     * The progression, read out as one chat line per stage. Nothing here is written by hand twice: the stage
+     * sentences live in the language files and the items come from the registry, so a rename shows up as a
+     * missing name in the guide test instead of a stale sentence in chat.
+     */
+    private static int guide(CommandContext<CommandSourceStack> context) {
+        context.getSource().sendSystemMessage(Component.translatable("message.logicblock.guide_header"));
+        for (PlayerGuide.Stage stage : PlayerGuide.stages()) {
+            context.getSource().sendSystemMessage(PlayerGuide.line(stage));
+        }
+        context.getSource().sendSystemMessage(Component.translatable("message.logicblock.guide_footer"));
+        return 1;
     }
 
     /** Every disk image on the drive, one clickable line each. */

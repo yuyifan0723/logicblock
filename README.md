@@ -99,7 +99,15 @@ cable width and a single 128 bit harness are all asserted.
 
 ## Operator commands
 
-`/logicblock` (level 2) exposes the knobs the design puts in the operator's hands:
+`/logicblock` exposes the knobs the design puts in the operator's hands, each group level 2, plus one node
+any player may type:
+
+- `guide` - the route through the mod, in the order the machines start paying for themselves: wire it, time
+  it, remember it, show it, run it wide, each stage spelling out the items it reaches. The design defers a
+  Ponder style tutorial and says to self design one meanwhile, and this is that meanwhile: the stages are a
+  table rather than prose, so a leg can hold every name it prints against the item registry and both
+  language files, and the permission split is tested from both sides - a survival mock that was never opped
+  can read the guide and is refused all five knob groups.
 
 - `cable loss <1-64>` – blocks per level lost on a lossy run.
 - `storage registerCapacity|stickSize|diskSize|heapMemory|virtualMemory|terminalUpload` - the design's five
@@ -499,9 +507,9 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Both sides are tested. The ordinary build runs 231 legs with no Create and confirms the three gated
+Both sides are tested. The ordinary build runs 234 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 234: the
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 237: the
 grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
 `MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
 floor is refused; the display source Create finds for an output manager is ours and names itself without
@@ -518,7 +526,7 @@ variant is meant to be published as a second file beside the main one.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 231 headless game tests, exits on its own
+gradlew runGameTestServer      # 234 headless game tests, exits on its own
 gradlew runGameTestServer -PwithCreate       # the same suite plus the Create legs
 gradlew runGameTestServer -PwithShortCircuit  # Short Circuit loaded, to check the bridge coexists
 gradlew runClient              # only when a human needs to look at it

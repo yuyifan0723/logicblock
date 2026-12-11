@@ -51,11 +51,17 @@ public class CommandGameTests {
             return;
         }
         var server = helper.getLevel().getServer();
-        helper.assertTrue(root.getRequirement().test(server.createCommandSourceStack()),
-                "an operator may use it");
         var stranger = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
-        helper.assertTrue(!root.getRequirement().test(stranger.createCommandSourceStack()),
-                "a player who is not opped may not, which is what the design asks for");
+        // The root itself is open so a plain player can read the guide; what has to refuse is each group
+        // that changes shared state, and the guide leg in GuideGameTests pins the other half.
+        for (String group : new String[] {"cable", "storage", "disk", "chip", "computer"}) {
+            var node = root.getChild(group);
+            helper.assertTrue(node != null, "the " + group + " group has to be offered");
+            helper.assertTrue(node.getRequirement().test(server.createCommandSourceStack()),
+                    "an operator may use " + group);
+            helper.assertTrue(!node.getRequirement().test(stranger.createCommandSourceStack()),
+                    "a player who is not opped may not use " + group + ", which is what the design asks for");
+        }
         helper.succeed();
     }
 
