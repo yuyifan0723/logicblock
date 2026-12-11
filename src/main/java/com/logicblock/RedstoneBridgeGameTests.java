@@ -152,6 +152,41 @@ public class RedstoneBridgeGameTests {
         });
     }
 
+    /**
+     * The crossing itself, as a wide word leaving in slices: a box reads the hundred and twenty eight bit bus
+     * in on one face and publishes four bits at a time on the other five, each at its own offset. A cable can
+     * only ever show the low nibble of its own lane, so this is the shape a mod speaking plain levels has to
+     * be wired into. Asserted on the block state, which is the box's own answer without vanilla's dust-like
+     * maximum over the neighbours.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void aWideBusLeavesFourBitsAtAFace(GameTestHelper helper) {
+        CableBlockEntity cable = cable(helper, AT, CableType.HIGH_THROUGHPUT);
+        BlockPos box = AT.east();
+        helper.setBlock(box, LogicBlockMod.CABLE_BOX.get());
+        CableBoxBlockEntity entity = helper.getBlockEntity(box);
+        // The bus has to be there before the faces are switched on: configuring settles the box on the spot,
+        // and a cable left alone for a tick is a floating one and drops back to zero.
+        cable.setValueInternal(BigInteger.valueOf(0x1F2E_3D4CL));
+        entity.configure(Direction.WEST.ordinal(), CableBoxBlockEntity.ROLE_IN, 0, 32, 0);
+        int[] expected = {12, 4, 13, 3, 14};
+        Direction[] outward = {Direction.UP, Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST};
+        for (int slice = 0; slice < outward.length; slice++) {
+            entity.configure(outward[slice].ordinal(), CableBoxBlockEntity.ROLE_OUT, 0, 4, slice * 4);
+        }
+
+        var state = helper.getBlockState(box);
+        var at = helper.absolutePos(box);
+        for (int slice = 0; slice < outward.length; slice++) {
+            // Emission toward a face is asked as its opposite: redstone directions are backwards.
+            int seen = state.getSignal(helper.getLevel(), at, outward[slice].getOpposite());
+            helper.assertTrue(seen == expected[slice],
+                    "the " + outward[slice].getName() + " slice of 0x1F2E3D4C has to read " + expected[slice]
+                            + ", got " + seen);
+        }
+        helper.succeed();
+    }
+
     /** A narrow cable must not invent levels it cannot carry. */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
     public static void aNarrowCableShowsOnlyItsOwnLane(GameTestHelper helper) {

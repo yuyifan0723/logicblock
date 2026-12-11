@@ -428,8 +428,10 @@ of its own, sha1 `5c3f4e14b8eff73ea833991fc4c61cd087304168`) for anyone checking
   repeater's back, a cable in front of it, a lamp above the cable - which is the same shape a circuit output
   presents.
 - Vanilla power is an int capped at fifteen by every producer, so one face is four bits of shared vocabulary.
-  A 128 bit word crosses as eight faces, which is what the cable boxes are for: one box per nibble, or one
-  box with eight output faces feeding eight short runs.
+  A hundred and twenty eight bit word therefore crosses as thirty two nibbles, and a cable can only ever show
+  the low one of its own lane. That is what the cable boxes are for: one face reads the wide bus in and the
+  other five each publish a slice at their own offset, so seven boxes carry a whole word out to a mod that
+  speaks nothing but levels.
 - The cable announces a change to its neighbours only when those four bits move, since a bus word changes far
   more often than its low nibble does; the box tracks each face the same way.
 - Two vanilla rules measured rather than assumed, both recorded in the tests. Redstone directions are
@@ -439,12 +441,14 @@ of its own, sha1 `5c3f4e14b8eff73ea833991fc4c61cd087304168`) for anyone checking
   of the block's own emission and the direct power of its neighbours, exactly as it does for redstone dust -
   so a box wired to a live cable reads that cable's lane to anything standing beside it.
 
-Six legs in `RedstoneBridgeGameTests` hold this up, and each was seen to fail when the thing it checks was
+Eight legs in `RedstoneBridgeGameTests` hold this up, and each was seen to fail when the thing it checks was
 broken: a lamp above a cable and above a box output face both follow the bus through a real repeater chain -
 including going out when the driver is pulled - and both stop lighting when the announcement is turned off;
 the lane slice is pinned at ten for a word of `0x15A`; a one bit cable refuses to show a bit it does not
 carry; and the face rule is asserted on the block state, where the dust-like maximum cannot hide it, by
-giving the two vertical faces different slices of the same bus.
+giving the two vertical faces different slices of the same bus, and the slicing itself is read back on
+one box with five output faces at offsets nought through sixteen, which expects five different
+nibbles of `0x1F2E3D4C` and so cannot pass with a face or an offset mixed up.
 `whatShortCircuitAsksForIsOurLane` runs in every build, and with `-PwithShortCircuit` the real mod is on the
 classpath: Short Circuit 1.0.10 boots beside this one, its `short_circuit:circuit` block is placed against a
 cable and reads the lane, and ten ticks of its own simulation leave the bus word untouched - a cable stays
@@ -495,9 +499,9 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Both sides are tested. The ordinary build runs 230 legs with no Create and confirms the three gated
+Both sides are tested. The ordinary build runs 231 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 233: the
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 234: the
 grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
 `MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
 floor is refused; the display source Create finds for an output manager is ours and names itself without
@@ -514,7 +518,7 @@ variant is meant to be published as a second file beside the main one.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 230 headless game tests, exits on its own
+gradlew runGameTestServer      # 231 headless game tests, exits on its own
 gradlew runGameTestServer -PwithCreate       # the same suite plus the Create legs
 gradlew runGameTestServer -PwithShortCircuit  # Short Circuit loaded, to check the bridge coexists
 gradlew runClient              # only when a human needs to look at it

@@ -238,9 +238,9 @@ TLC（4 位）8000 次、QLC（8 位）4000 次。写满寿命之后，**每次�
   磨盘把晶体周期减 4 tick——Create 的磨盘会把匹配到的配方强转成它自己的 `MillingRecipe`，且配方 JSON 无法按输入
   NBT 推导输出，因此必须自带序列化器；晶体其余的数据原样保留。显示链接器可直接向输出管理器取已解码文本，
   按操作员选的编码给行，图片则不给文本而不是糊一屏乱码。
-- 两处都**两端实测**：普通构建（不含兼容层）230 条判据全绿，且三张 Create 专用资源与兼容序列化器确认不存在；
+- 两处都**两端实测**：普通构建（不含兼容层）231 条判据全绿，且三张 Create 专用资源与兼容序列化器确认不存在；
   `./gradlew runGameTestServer -PwithCreate` 让 Create 6.0.10 连同它自带的 Flywheel 1.0.6、Ponder 1.0.82 一起载入，
-  233 条全绿——磨盘配方是照磨石自己的取法走一遍：`AllRecipeTypes.MILLING` 查到、强转成 `MillingRecipe`、
+  234 条全绿——磨盘配方是照磨石自己的取法走一遍：`AllRecipeTypes.MILLING` 查到、强转成 `MillingRecipe`、
   `matches` 通过、加工时长读得到、`rollResults` 把 256 转成 252（已到下限者拒绝匹配）；
   显示链接器取到的确实是我们自己的显示源。没去真开一台磨石，因为测试模板里的磨石不接动力网转速为 0，
   而旋转是 Create 自己测过的代码。
@@ -489,9 +489,9 @@ the network, so reading them costs nothing extra.
   item from our own namespace to say so.
 - The same layer lets Create's display linker pull decoded text straight from an output manager, in the encoding
   the operator picked and capped to the rows a board has; a picture offers nothing rather than a wall of glyphs.
-- **Both sides are tested.** The ordinary build runs 230 legs without Create and confirms the three gated resources
+- **Both sides are tested.** The ordinary build runs 231 legs without Create and confirms the three gated resources
   and the compat serializer are absent; `./gradlew runGameTestServer -PwithCreate` boots Create 6.0.10 with
-  the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar and runs 233 legs - the grinding table is fetched the
+  the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar and runs 234 legs - the grinding table is fetched the
   way the millstone fetches it (`AllRecipeTypes.MILLING`, cast to `MillingRecipe`, matched, timed, rolled), so a 256
   tick blank comes back at 252 and one already at the floor is refused, and the display source Create finds for an
   output manager is ours and names itself without reaching for a registry id it does not own. The machine itself is
