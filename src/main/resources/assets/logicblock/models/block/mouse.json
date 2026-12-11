@@ -1,6 +1,100 @@
 {
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "logicblock:block/mouse"
-  }
+  "elements": [
+    {
+      "from": [
+        4,
+        0,
+        3
+      ],
+      "to": [
+        12,
+        2,
+        13
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        2,
+        3
+      ],
+      "to": [
+        12,
+        8,
+        13
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "up": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "north": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "south": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "west": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "east": {
+          "texture": "#logicblock:block/mouse"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        8,
+        4
+      ],
+      "to": [
+        10,
+        9,
+        8
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "up": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "north": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "south": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "west": {
+          "texture": "#logicblock:block/mouse"
+        },
+        "east": {
+          "texture": "#logicblock:block/mouse"
+        }
+      }
+    }
+  ]
 }

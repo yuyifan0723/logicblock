@@ -156,6 +156,163 @@ public class ModelGameTests {
         }
     }
 
+    /**
+     * A model that quietly falls back to a cube with one picture on it still loads, still resolves and still
+     * shows a texture, so nothing here today notices the difference. Since the machines are built from parts
+     * now - inset body, corner brackets, sockets, slots - this walks each model and refuses anything that went
+     * back to being a painted box, and it follows every texture reference the elements use to confirm the
+     * image is there and was actually drawn rather than flooded with one colour.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void everyMachineIsBuiltFromParts(GameTestHelper helper) {
+        java.util.Set<String> fromParts = new java.util.TreeSet<>(java.util.List.of("cable_box", "chip_table",
+                "disk_rack", "input_controller", "output_controller", "keyboard", "memory_bank", "mouse",
+                "oscillator", "screen", "shift_register", "signal_repeater", "terminal"));
+        String[] models = {"cable", "circuit_block", "glittering_redstone"};
+        java.util.List<String> all = new java.util.ArrayList<>(fromParts);
+        all.addAll(java.util.List.of(models));
+
+        TreeSet<String> paintedBoxes = new TreeSet<>();
+        TreeSet<String> outOfBounds = new TreeSet<>();
+        TreeSet<String> missing = new TreeSet<>();
+        TreeSet<String> flatArt = new TreeSet<>();
+        int checkedElements = 0;
+        for (String name : all) {
+            JsonObject model = read("models/block/" + name + ".json");
+            int minimum = fromParts.contains(name) ? 2 : 1;
+            if (model == null || !model.has("elements") || model.getAsJsonArray("elements").size() < minimum) {
+                paintedBoxes.add(name + " (" + (model == null ? "no model" : parts(model)) + ")");
+                continue;
+            }
+            for (JsonElement part : model.getAsJsonArray("elements")) {
+                JsonObject box = part.getAsJsonObject();
+                checkedElements++;
+                for (String key : new String[] {"from", "to"}) {
+                    for (JsonElement value : box.getAsJsonArray(key)) {
+                        float coordinate = value.getAsFloat();
+                        if (coordinate < 0F || coordinate > 16F) {
+                            outOfBounds.add(name + " at " + coordinate);
+                        }
+                    }
+                }
+                for (Map.Entry<String, JsonElement> face : box.getAsJsonObject("faces").entrySet()) {
+                    String asset = texture(model, face.getValue().getAsJsonObject().get("texture").getAsString());
+                    if (asset == null) {
+                        continue;
+                    }
+                    int colours = colours(asset);
+                    if (colours < 0) {
+                        missing.add(name + " -> " + asset);
+                    } else if (colours < 5) {
+                        flatArt.add(name + " -> " + asset + " (" + colours + " colours)");
+                    }
+                }
+            }
+        }
+        helper.assertTrue(checkedElements >= 60,
+                "the walk has to actually see the parts, counted " + checkedElements + " elements");
+        helper.assertTrue(paintedBoxes.isEmpty(),
+                "every machine is built from parts, and these are a painted cube again: " + paintedBoxes);
+        helper.assertTrue(outOfBounds.isEmpty(), "no element may leave the block: " + outOfBounds);
+        helper.assertTrue(missing.isEmpty(), "every referenced texture has to ship: " + missing);
+        helper.assertTrue(flatArt.isEmpty(), "and none of them may be a flat fill: " + flatArt);
+        helper.succeed();
+    }
+
+    /**
+     * Icons are the other half of the same problem: an item whose texture is one flood of colour is invisible
+     * as a defect until somebody screenshots an inventory. Every item model under our own namespace is walked
+     * and each texture it names has to exist and hold at least a handful of colours, so a placeholder that
+     * never got drawn fails by name.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void everyIconIsDrawn(GameTestHelper helper) {
+        TreeSet<String> missing = new TreeSet<>();
+        TreeSet<String> thin = new TreeSet<>();
+        int checked = 0;
+        for (var entry : BuiltInRegistries.ITEM.entrySet()) {
+            var id = entry.getKey().location();
+            if (!LogicBlockMod.MODID.equals(id.getNamespace())) {
+                continue;
+            }
+            JsonObject model = read("models/item/" + id.getPath() + ".json");
+            if (model == null) {
+                // The block items are covered by the blockstate walk; only a name with no file at all is new.
+                continue;
+            }
+            checked++;
+            if (model.has("textures")) {
+                for (Map.Entry<String, JsonElement> layer : model.getAsJsonObject("textures").entrySet()) {
+                    String reference = layer.getValue().getAsString();
+                    if (!reference.startsWith(LogicBlockMod.MODID + ":")) {
+                        continue;
+                    }
+                    String asset = "textures/" + reference.substring(reference.indexOf(':') + 1) + ".png";
+                    int colours = colours(asset);
+                    if (colours < 0) {
+                        missing.add(id.getPath() + " -> " + asset);
+                    } else if (colours < 5) {
+                        thin.add(id.getPath() + " -> " + asset + " (" + colours + " colours)");
+                    }
+                }
+            }
+        }
+        helper.assertTrue(checked >= 13,
+                "the walk has to see the hand held icons, got " + checked + " item models with layers");
+        helper.assertTrue(missing.isEmpty(), "every icon has to ship: " + missing);
+        helper.assertTrue(thin.isEmpty(), "and none of them may be a flat fill: " + thin);
+        helper.succeed();
+    }
+
+    private static String parts(JsonObject model) {
+        return model.has("elements") ? model.getAsJsonArray("elements").size() + " elements" : "no elements";
+    }
+
+    /** Resolve a face's texture through the model's own texture map, or null when it is not ours to check. */
+    private static String texture(JsonObject model, String reference) {
+        String id = reference;
+        if (id.startsWith("#")) {
+            String key = id.substring(1);
+            JsonObject textures = model.has("textures") ? model.getAsJsonObject("textures")
+                    : new JsonObject();
+            if (textures.has(key)) {
+                id = textures.get(key).getAsString();
+            } else if (!key.contains(":")) {
+                // An alias inherited from a parent model, which is vanilla's file to resolve.
+                return null;
+            } else {
+                id = key;
+            }
+        }
+        if (!id.startsWith(LogicBlockMod.MODID + ":")) {
+            return null;
+        }
+        return "textures/" + id.substring(id.indexOf(':') + 1) + ".png";
+    }
+
+    /** How many different colours an image holds, or -1 when it cannot be read at all. */
+    private static int colours(String asset) {
+        var url = ModelGameTests.class.getResource("/assets/" + LogicBlockMod.MODID + "/" + asset);
+        if (url == null) {
+            return -1;
+        }
+        try (var stream = url.openStream()) {
+            var image = javax.imageio.ImageIO.read(stream);
+            if (image == null) {
+                return -1;
+            }
+            TreeSet<Integer> seen = new TreeSet<>();
+            for (int x = 0; x < image.getWidth(); x++) {
+                for (int y = 0; y < image.getHeight(); y++) {
+                    seen.add(image.getRGB(x, y));
+                }
+            }
+            return seen.size();
+        } catch (java.io.IOException e) {
+            return -1;
+        }
+    }
+
     private static JsonObject read(String path) {
         var url = ModelGameTests.class.getResource("/assets/" + LogicBlockMod.MODID + "/" + path);
         if (url == null) {

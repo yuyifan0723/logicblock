@@ -1,6 +1,520 @@
 {
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "logicblock:block/cable_box"
-  }
+  "elements": [
+    {
+      "from": [
+        1,
+        1,
+        1
+      ],
+      "to": [
+        15,
+        15,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/cable_box"
+        },
+        "up": {
+          "texture": "#logicblock:block/cable_box"
+        },
+        "north": {
+          "texture": "#logicblock:block/cable_box"
+        },
+        "south": {
+          "texture": "#logicblock:block/cable_box"
+        },
+        "west": {
+          "texture": "#logicblock:block/cable_box"
+        },
+        "east": {
+          "texture": "#logicblock:block/cable_box"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        4,
+        4,
+        4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        12
+      ],
+      "to": [
+        4,
+        4,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "to": [
+        4,
+        16,
+        4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        12,
+        12
+      ],
+      "to": [
+        4,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        4,
+        4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        0,
+        12
+      ],
+      "to": [
+        16,
+        4,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        12,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        12,
+        12
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        6,
+        0
+      ],
+      "to": [
+        10,
+        10,
+        1
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "north"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "north"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "north"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "north"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "north"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        6,
+        15
+      ],
+      "to": [
+        10,
+        10,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "south"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "south"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "south"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "south"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        0,
+        6
+      ],
+      "to": [
+        10,
+        1,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "down"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "down"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "down"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "down"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        15,
+        6
+      ],
+      "to": [
+        10,
+        16,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "up"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "up"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "up"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "up"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "up"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        6,
+        6
+      ],
+      "to": [
+        1,
+        10,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "west"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "west"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "west"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "west"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "west"
+        }
+      }
+    },
+    {
+      "from": [
+        15,
+        6,
+        6
+      ],
+      "to": [
+        16,
+        10,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "east"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "east"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "east"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "east"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate",
+          "cullface": "east"
+        }
+      }
+    }
+  ]
 }

@@ -1,6 +1,100 @@
 {
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "logicblock:block/oscillator"
-  }
+  "elements": [
+    {
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        2,
+        14
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        2,
+        3
+      ],
+      "to": [
+        13,
+        13,
+        13
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/oscillator"
+        },
+        "up": {
+          "texture": "#logicblock:block/oscillator"
+        },
+        "north": {
+          "texture": "#logicblock:block/oscillator"
+        },
+        "south": {
+          "texture": "#logicblock:block/oscillator"
+        },
+        "west": {
+          "texture": "#logicblock:block/oscillator"
+        },
+        "east": {
+          "texture": "#logicblock:block/oscillator"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        13,
+        4
+      ],
+      "to": [
+        12,
+        16,
+        12
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/oscillator_top"
+        },
+        "up": {
+          "texture": "#logicblock:block/oscillator_top"
+        },
+        "north": {
+          "texture": "#logicblock:block/oscillator_top"
+        },
+        "south": {
+          "texture": "#logicblock:block/oscillator_top"
+        },
+        "west": {
+          "texture": "#logicblock:block/oscillator_top"
+        },
+        "east": {
+          "texture": "#logicblock:block/oscillator_top"
+        }
+      }
+    }
+  ]
 }

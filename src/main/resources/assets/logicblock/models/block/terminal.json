@@ -1,6 +1,68 @@
 {
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "logicblock:block/terminal"
-  }
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        8,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/plate"
+        },
+        "up": {
+          "texture": "#logicblock:block/plate"
+        },
+        "north": {
+          "texture": "#logicblock:block/plate"
+        },
+        "south": {
+          "texture": "#logicblock:block/plate"
+        },
+        "west": {
+          "texture": "#logicblock:block/plate"
+        },
+        "east": {
+          "texture": "#logicblock:block/plate"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        8,
+        1
+      ],
+      "to": [
+        15,
+        16,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#logicblock:block/terminal"
+        },
+        "up": {
+          "texture": "#logicblock:block/terminal"
+        },
+        "north": {
+          "texture": "#logicblock:block/terminal"
+        },
+        "south": {
+          "texture": "#logicblock:block/terminal"
+        },
+        "west": {
+          "texture": "#logicblock:block/terminal"
+        },
+        "east": {
+          "texture": "#logicblock:block/terminal"
+        }
+      }
+    }
+  ]
 }

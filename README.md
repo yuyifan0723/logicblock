@@ -494,12 +494,22 @@ machine rather than about typing into a translator.
 
 ## Asset gates
 
-Two gates keep the shipped resources honest, in addition to the behaviour tests. Every registered block and
-item must have a name in both language files, and the files must carry the same key set; and every block
-must have a blockstate whose model references all resolve, with every item pointing at a model that exists.
-Both read the mod's own resources off the class path, since the server resource manager only assembles data
-packs and would report an empty set as success. The model gate was checked by deliberately pointing one
-blockstate at a file that does not exist and confirming it goes red by name.
+Four gates keep the shipped resources honest, in addition to the behaviour tests. Every registered block and
+item must have a name in both language files, and the files must carry the same key set; every block must have
+a blockstate whose model references all resolve, with every item pointing at a model that exists; every machine
+must be built from parts rather than a cube with one picture on it, which is checked by walking each model's
+elements for their bounds and following every face's texture to an image that exists and holds more than a
+single flood colour; and the same depth check runs over the item icons. All of them read the mod's own
+resources off the class path, since the server resource manager only assembles data packs and would report an
+empty set as success. The model gate was checked by deliberately pointing one blockstate at a file that does not
+exist, the parts gate by dropping one model back to `cube_all` and flooding one plate with a single colour, and
+each went red by name.
+
+The art itself is generated, so it can be retouched as code: `python tools/textures.py` rewrites the 16x16
+plates under `textures/`, `python tools/models.py` rewrites the machine models from box recipes, and
+`python tools/preview.py` renders both into `build/preview` as isometric sheets. The preview is a sketch of
+shape and texture only - no ambient occlusion, no neighbour culling, no block state rotation - so the last word
+on how anything looks still belongs to a real client.
 
 ## Create compat
 
