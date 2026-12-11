@@ -102,7 +102,10 @@ cable width and a single 128 bit harness are all asserted.
 `/logicblock` (level 2) exposes the knobs the design puts in the operator's hands:
 
 - `cable loss <1-64>` – blocks per level lost on a lossy run.
-- `storage registerCapacity|stickSize|diskSize|heapMemory|virtualMemory|terminalUpload`.
+- `storage registerCapacity|stickSize|diskSize|heapMemory|virtualMemory|terminalUpload` - the design's five
+  sizes plus the terminal cap. Each one is typed through the live command tree in a test, and the value has
+  to reach the setting it names: `registerCapacity` was capped at its own default, which meant the knob could
+  only ever shrink a register, so the range now runs from 64 to 65536 bits.
 - `disk list` – every image on the drive with its real size; each id is clickable.
 - `disk view <uuid>` and `disk unused <days>` – the first opens a read only hex panel on an image the
   operator holds no item for; the page grant is taken back when the panel closes. The second lists
@@ -117,6 +120,12 @@ cable width and a single 128 bit harness are all asserted.
   circuit with nothing editable in it, and every identifier and name in the output is clickable: the
   browse listings click into `info`, the unused listings click into `delete`.
 - `disk info <uuid>` and `disk delete <uuid>` – both tab complete against the installed images.
+
+Every one of the ten documented commands is now typed against the dispatcher and checked for the effect it
+promises, rather than only proven to exist as a node in the tree. The two that open a client panel (`disk view`
+and `chip view`) go as far as a headless server can: the command resolves the image, issues and revokes the
+page grant, and the final packet is the one step that needs a real client, so the leg states that plainly
+instead of pretending the send happened.
 
 ## Editor
 
@@ -431,10 +440,12 @@ core reaches the layer through one reflective call that does nothing unless Crea
 
 Both sides are tested. The ordinary build runs 215 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 it carries inside its own jar, and runs 217: the
-grinding table is taken out of the recipe manager and asked to match and roll a real blank (128 becomes
-124, a blank already at the floor is refused), and the display source Create finds for an output manager
-is ours and names itself without reaching for a registry id it does not own.
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 218: the
+grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
+`MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
+floor is refused; the display source Create finds for an output manager is ours and names itself without
+reaching for a registry id it does not own. The machine itself is not driven, because a millstone in a test
+template holds speed zero until it joins a kinetic network, and rotation is Create's own tested code.
 
 Compat classes extend Create's types, and NeoForge lists every class in a mod file reflectively when it
 gathers game tests and event handlers - reading a signature that mentions `DisplaySource` is enough to
