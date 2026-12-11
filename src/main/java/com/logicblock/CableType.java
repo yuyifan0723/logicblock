@@ -17,11 +17,13 @@ public enum CableType {
     LOSSLESS_4(4, false, false, 3),
     LOSSLESS_8(8, false, false, 4),
     LOSSLESS_32(32, false, false, 5),
-    HIGH_THROUGHPUT(128, false, false, 3, "cable_high_throughput");
+    // The data bus is not wiring in the redstone sense: it bends wherever the player routes it and needs no
+    // junction box, and it answers nothing to a plain redstone reader.
+    HIGH_THROUGHPUT(128, false, true, 3, "cable_high_throughput");
 
     public final int bits;
     public final boolean lossy;
-    /** Lossless single-bit and 4-bit lossy cable may turn and split; the rest cannot. */
+    /** Whether this cable may turn and split on its own. The data bus may, the wide redstone widths cannot. */
     public final boolean freeRouting;
     /** Bus colour used for the block tint and the palette. */
     public final int colorIndex;

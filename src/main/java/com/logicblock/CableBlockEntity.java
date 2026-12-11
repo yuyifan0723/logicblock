@@ -5,6 +5,7 @@ import java.math.BigInteger;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -87,8 +88,8 @@ public class CableBlockEntity extends BlockEntity {
 
     /**
      * Plain redstone readers are event driven: a lamp or a piston only looks again when a neighbour says
-     * something changed. The notification is skipped while the four bits they can see stay where they were,
-     * because a bus word moves far more often than its low nibble does.
+     * something changed. The notification is skipped while the level they can see stays where it was, because
+     * a bus word moves far more often than the strength it shows does.
      */
     private void notifyPlainReaders() {
         if (level == null || level.isClientSide) {
@@ -103,13 +104,57 @@ public class CableBlockEntity extends BlockEntity {
     }
 
     /**
-     * The redstone strength this cable shows to the world. Vanilla caps a level at fifteen, so the low
-     * nibble is what a lamp, a piston or another mod's circuit block can see; the rest of the word stays on
-     * the bus, where it belongs.
+     * The redstone level this cable would show if it were allowed to speak out. One cable carries many
+     * signals at once, so it cannot answer with one lane picked out: a lossless run never decays and reads
+     * as full strength while anything is on it, a lossy run shows the strongest of its four bit lanes -
+     * which is the level that survived the attenuation - and the high throughput cable carries data rather
+     * than redstone, so it shows nothing anywhere.
      */
     public int getEmittedStrength() {
-        int mask = Math.min(15, type.maxLaneValue());
-        return value.and(BigInteger.valueOf(mask)).intValue();
+        if (type == CableType.HIGH_THROUGHPUT || value.signum() == 0) {
+            return 0;
+        }
+        return type.lossy ? strongestLane() : 15;
+    }
+
+    /** The highest level standing among the four bit lanes this cable's width can hold. */
+    private int strongestLane() {
+        BigInteger nibble = BigInteger.valueOf(15);
+        int lanes = Math.max(1, (type.bits + 3) / 4);
+        int best = 0;
+        for (int lane = 0; lane < lanes; lane++) {
+            int level = value.shiftRight(lane * 4).and(nibble).intValue();
+            if (level > best) {
+                best = level;
+            }
+        }
+        return Math.min(15, best);
+    }
+
+    /**
+     * The level this cable shows out of one face. A redstone cable speaks only at the open end of its
+     * straight segment: the face has to be free, and the face opposite it has to be where the run comes
+     * from. A cable in the middle of a run therefore shows nothing, which is what keeps a bus from lighting
+     * every lamp it passes, and the high throughput cable shows nothing at all because it carries data.
+     */
+    public int emittedStrengthTowards(Direction face) {
+        int level = getEmittedStrength();
+        if (level == 0 || face == null || connectedAt(face) || !connectedAt(face.getOpposite())) {
+            return 0;
+        }
+        return level;
+    }
+
+    /** Whether something the bus talks to stands on that face, which is what makes it a joined face. */
+    private boolean connectedAt(Direction face) {
+        if (level == null) {
+            return false;
+        }
+        BlockEntity other = level.getBlockEntity(worldPosition.relative(face));
+        if (other instanceof CableBlockEntity cable) {
+            return cable.getCableType() == type;
+        }
+        return CableNetwork.isBusDevice(other);
     }
 
     /** The cable's value clamped to a redstone strength range, used for tinting. */

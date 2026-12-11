@@ -52,7 +52,8 @@ public class CableBlock extends BaseEntityBlock {
     /**
      * A cable is wiring, so it has to answer the same question vanilla wiring answers. Short Circuit and
      * every other mod that reads redstone calls `level.getSignal` rather than knowing about this mod, and
-     * until now a cable answered zero, which meant a signal could not leave the bus at all.
+     * until now a cable answered zero, which meant a signal could not leave the bus at all. It answers at the
+     * open end of its run only, which is where a wire is supposed to hand power over.
      */
     @Override
     protected boolean isSignalSource(BlockState state) {
@@ -61,7 +62,10 @@ public class CableBlock extends BaseEntityBlock {
 
     @Override
     protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
-        return level.getBlockEntity(pos) instanceof CableBlockEntity cable ? cable.getEmittedStrength() : 0;
+        // Redstone directions are backwards: getSignal(side) is asked for the emission toward the other side.
+        return level.getBlockEntity(pos) instanceof CableBlockEntity cable
+                ? cable.emittedStrengthTowards(direction.getOpposite())
+                : 0;
     }
 
     @Override

@@ -14,24 +14,26 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 /**
  * The seam another mod sees. Short Circuit, and vanilla itself, ask for power through
  * {@code level.getSignal}, and until now only the chip block answered: a cable carrying a word showed
- * nothing, so nothing outside this mod could read a bus. These legs pin what a plain redstone reader now
- * sees, that an event driven reader such as a lamp is told when it changes, and the width of that door -
- * vanilla power is four bits a face.
+ * nothing, so nothing outside this mod could read a bus. These legs pin the shape of that answer - a redstone
+ * cable speaks at the open end of its run only, a lossless run at full strength and a lossy one at its
+ * strongest surviving lane, while the data bus says nothing at all - and that an event driven reader such as a
+ * lamp is told when it changes.
  */
 @GameTestHolder(LogicBlockMod.MODID)
 @PrefixGameTestTemplate(false)
 public class RedstoneBridgeGameTests {
-    private static final BlockPos AT = new BlockPos(2, 1, 2);
+    private static final BlockPos AT = new BlockPos(4, 1, 2);
 
     /**
      * The point of the seam: a lamp, which looks again only when a neighbour says something changed, has to
-     * follow a bus. A repeater drives the value rather than the test writing it in, because the resolver
-     * settles a floating cable back to zero on its next tick and a hand set word would not outlive the lamp.
+     * follow a bus at the end of its run. A repeater drives the value rather than the test writing it in,
+     * because the resolver settles a floating cable back to zero on its next tick and a hand set word would
+     * not outlive the lamp.
      */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
-    public static void aDrivenCablePowersALampBesideIt(GameTestHelper helper) {
-        CableBlockEntity cable = cable(helper, AT, CableType.HIGH_THROUGHPUT);
-        helper.setBlock(AT.above(), Blocks.REDSTONE_LAMP);
+    public static void aDrivenCablePowersLampAtItsOpenEnd(GameTestHelper helper) {
+        CableBlockEntity cable = cable(helper, AT, CableType.LOSSY_4);
+        helper.setBlock(AT.west(), Blocks.REDSTONE_LAMP);
         repeater(helper, AT.east(), Direction.WEST);
         helper.setBlock(AT.east(2), Blocks.REDSTONE_BLOCK);
 
@@ -39,16 +41,51 @@ public class RedstoneBridgeGameTests {
                 .thenExecuteAfter(10, () -> {
                     helper.assertTrue(cable.getValue().intValue() == 15,
                             "the repeater has to drive the bus, got " + cable.getValue());
-                    helper.assertTrue(helper.getLevel().getSignal(helper.absolutePos(AT), Direction.UP) == 15,
-                            "and the cable has to show it to a plain reader, got "
-                                    + helper.getLevel().getSignal(helper.absolutePos(AT), Direction.UP));
-                    helper.assertTrue(helper.getBlockState(AT.above()).getValue(RedstoneLampBlock.LIT),
-                            "so a lamp above the cable lights up");
+                    // Emission toward the open west face is asked of the cable as EAST: redstone is backwards.
+                    helper.assertTrue(helper.getLevel().getSignal(helper.absolutePos(AT), Direction.EAST) == 15,
+                            "and the open end has to show it, got "
+                                    + helper.getLevel().getSignal(helper.absolutePos(AT), Direction.EAST));
+                    helper.assertTrue(helper.getBlockState(AT.west()).getValue(RedstoneLampBlock.LIT),
+                            "so a lamp standing at the open end lights up");
                 })
                 .thenExecute(() -> helper.setBlock(AT.east(2), Blocks.AIR))
                 .thenExecuteAfter(10, () -> helper.assertTrue(
-                        !helper.getBlockState(AT.above()).getValue(RedstoneLampBlock.LIT),
+                        !helper.getBlockState(AT.west()).getValue(RedstoneLampBlock.LIT),
                         "and goes out when the drive is pulled")).thenSucceed();
+    }
+
+    /**
+     * The face rule, which is what keeps a bus from powering everything beside it: a cable speaks only at the
+     * free end of its straight segment. A cable joined at both ends sits in the middle of a run, so it answers
+     * nothing anywhere, and the last cable in the run is the one that shows.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void onlyTheOpenEndOfARunShowsRedstone(GameTestHelper helper) {
+        CableBlockEntity middle = cable(helper, AT, CableType.LOSSLESS_4);
+        CableBlockEntity tail = cable(helper, AT.west(), CableType.LOSSLESS_4);
+        repeater(helper, AT.east(), Direction.WEST);
+        helper.setBlock(AT.east(2), Blocks.REDSTONE_BLOCK);
+
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            var world = helper.getLevel();
+            BlockPos mid = helper.absolutePos(AT);
+            BlockPos end = helper.absolutePos(AT.west());
+            helper.assertTrue(middle.getValue().intValue() == 15 && tail.getValue().intValue() == 15,
+                    "the whole run has to be alive, got " + middle.getValue() + " and " + tail.getValue());
+            helper.assertTrue(world.getSignal(mid, Direction.EAST) == 0
+                            && world.getSignal(mid, Direction.WEST) == 0,
+                    "a cable joined at both ends shows nothing, got "
+                            + world.getSignal(mid, Direction.EAST) + " and "
+                            + world.getSignal(mid, Direction.WEST));
+            helper.assertTrue(world.getSignal(mid, Direction.SOUTH) == 0
+                            && world.getSignal(mid, Direction.UP) == 0,
+                    "nor ever out of a side, got " + world.getSignal(mid, Direction.SOUTH) + " and "
+                            + world.getSignal(mid, Direction.UP));
+            helper.assertTrue(world.getSignal(end, Direction.EAST) == 15,
+                    "while the last cable in the run shows at its open end, got "
+                            + world.getSignal(end, Direction.EAST));
+            helper.succeed();
+        });
     }
 
     /**
@@ -57,8 +94,8 @@ public class RedstoneBridgeGameTests {
      * repeater fills a cable first.
      *
      * <p>The slice each face shows is asserted on the block state rather than on the level, because a level
-     * query adds what a non conductor block receives from its neighbours - vanilla treats a box and a cable
-     * like dust, so the box beside a live cable reads as that cable's lane whatever its own faces do.
+     * query adds what a non conductor block receives from its neighbours, the way vanilla treats dust, so the
+     * state is the only place the box's own answer can be seen.
      */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
     public static void aDrivenBoxFacePowersALampBesideIt(GameTestHelper helper) {
@@ -98,66 +135,144 @@ public class RedstoneBridgeGameTests {
     }
 
     /**
-     * How much of a word gets through the door: the low nibble. The rest stays on the bus, where only this
-     * mod's machines can read it, since a redstone level has no room for more.
+     * What level an open end shows. A wide lossy cable carries several four bit lanes at once, and the design
+     * hands a plain reader the strongest surviving one rather than a lane picked by position. Asserted in the
+     * same tick the word is set, since nothing drives these cables and an idle run settles back to zero.
      */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
-    public static void aCableShowsOnlyItsLowNibble(GameTestHelper helper) {
-        CableBlockEntity cable = cable(helper, AT, CableType.HIGH_THROUGHPUT);
-        // 0x15A: a lane value of ten, with bits above it that a level cannot carry.
-        cable.setValueInternal(BigInteger.valueOf(0x15AL));
+    public static void aLossyCableShowsItsStrongestLane(GameTestHelper helper) {
+        CableBlockEntity cable = cable(helper, AT, CableType.LOSSY_8);
+        repeater(helper, AT.east(), Direction.WEST);
         BlockPos at = helper.absolutePos(AT);
 
-        helper.assertTrue(helper.getLevel().getSignal(at, Direction.DOWN) == 10,
-                "the low lane should reach a vanilla reader, got " + helper.getLevel().getSignal(at, Direction.DOWN));
-        helper.assertTrue(cable.getEmittedStrength() == 10,
-                "and the entity agrees about what it shows, got " + cable.getEmittedStrength());
-        helper.assertTrue(cable.getValue().intValue() == 0x15A,
-                "while the bus still carries the whole word, got " + cable.getValue());
+        // 0x5A: lanes of ten and five, so the end shows ten.
+        cable.setValueInternal(BigInteger.valueOf(0x5AL));
+        helper.assertTrue(cable.emittedStrengthTowards(Direction.WEST) == 10,
+                "the stronger lane is what shows, got " + cable.emittedStrengthTowards(Direction.WEST));
+        // 0xF1: one full lane is enough; a weak lane beside it does not drag the level down.
+        cable.setValueInternal(BigInteger.valueOf(0xF1L));
+        helper.assertTrue(cable.emittedStrengthTowards(Direction.WEST) == 15,
+                "a full lane shows fifteen whatever the other carries, got "
+                        + cable.emittedStrengthTowards(Direction.WEST));
+        helper.assertTrue(helper.getLevel().getSignal(at, Direction.EAST) == 15,
+                "and a reader asking the block is answered the same way, got "
+                        + helper.getLevel().getSignal(at, Direction.EAST));
+        cable.setValueInternal(BigInteger.valueOf(0x3L));
+        helper.assertTrue(cable.emittedStrengthTowards(Direction.WEST) == 3,
+                "a single lane of three reads three, got " + cable.emittedStrengthTowards(Direction.WEST));
+        cable.setValueInternal(BigInteger.ZERO);
+        helper.assertTrue(cable.emittedStrengthTowards(Direction.WEST) == 0,
+                "and a cable carrying nothing shows nothing");
+        helper.succeed();
+    }
+
+    /** A lossless cable never decays, so whatever it carries - one bit or thirty two - reads as full power. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void aLosslessCableShowsFullStrength(GameTestHelper helper) {
+        CableBlockEntity cable = cable(helper, AT, CableType.LOSSLESS_1);
+        repeater(helper, AT.east(), Direction.WEST);
+
+        cable.setValueInternal(BigInteger.ONE);
+        helper.assertTrue(cable.emittedStrengthTowards(Direction.WEST) == 15,
+                "one bit on a lossless run reads as full power, got "
+                        + cable.emittedStrengthTowards(Direction.WEST));
+
+        cable.setType(CableType.LOSSLESS_32);
+        cable.setValueInternal(BigInteger.valueOf(0x1234L));
+        helper.assertTrue(cable.emittedStrengthTowards(Direction.WEST) == 15,
+                "and so does a wide word, got " + cable.emittedStrengthTowards(Direction.WEST));
+        cable.setValueInternal(BigInteger.ZERO);
+        helper.assertTrue(cable.emittedStrengthTowards(Direction.WEST) == 0,
+                "while an idle lossless run stays dark");
+        helper.succeed();
+    }
+
+    /** The high throughput cable is not wiring in the redstone sense: it carries a word and powers nothing. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
+    public static void theDataBusCarriesNoRedstone(GameTestHelper helper) {
+        CableBlockEntity cable = cable(helper, AT, CableType.HIGH_THROUGHPUT);
+        repeater(helper, AT.east(), Direction.WEST);
+        cable.setValueInternal(BigInteger.valueOf(0x1F2E_3D4CL));
+        BlockPos at = helper.absolutePos(AT);
+        for (Direction asked : Direction.values()) {
+            helper.assertTrue(helper.getLevel().getSignal(at, asked) == 0,
+                    "a hundred and twenty eight bit word holds no redstone, " + asked.getName()
+                            + " reads " + helper.getLevel().getSignal(at, asked));
+        }
+        helper.assertTrue(cable.getValue().intValue() == 0x1F2E3D4C,
+                "while the bus still holds the whole word, got "
+                        + Integer.toHexString(cable.getValue().intValue()));
         helper.succeed();
     }
 
     /**
-     * The call Short Circuit actually makes, from the position one of its circuits would stand in. The seam is
-     * ours to hold either way, so the assertion runs in every build; with `./gradlew runGameTestServer
-     * -PwithShortCircuit` the mod is really loaded, and its circuit block is placed next to the cable to show
-     * both mods sit in one level and the lane is what reaches it.
+     * The wide bus turns wherever the player routes it and needs no junction box to do it: a box is for
+     * splitting a bus and for changing widths, not for corners. An L of three cables has to carry one word
+     * around the turn.
      */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
-    public static void whatShortCircuitAsksForIsOurLane(GameTestHelper helper) {
-        CableBlockEntity cable = cable(helper, AT, CableType.HIGH_THROUGHPUT);
-        cable.setValueInternal(BigInteger.valueOf(15L));
-        BlockPos at = helper.absolutePos(AT);
-        // A reader standing to the north asks the cable with SOUTH: redstone directions are backwards.
-        helper.assertTrue(helper.getLevel().getSignal(at, Direction.SOUTH) == 15,
-                "a vanilla reader beside the cable has to see its lane, got "
-                        + helper.getLevel().getSignal(at, Direction.SOUTH));
-        if (!net.neoforged.fml.ModList.get().isLoaded("short_circuit")) {
-            helper.succeed();
-            return;
-        }
-        net.minecraft.world.level.block.Block circuit = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("short_circuit", "circuit"));
-        helper.assertTrue(circuit != Blocks.AIR, "Short Circuit's circuit block resolves by that id");
-        helper.setBlock(AT.north(), circuit);
-        helper.assertTrue(helper.getLevel().getSignal(at, Direction.SOUTH) == 15,
-                "and a circuit placed there still reads the lane, got "
-                        + helper.getLevel().getSignal(at, Direction.SOUTH));
-        // Ten ticks of the circuit's own simulation running next to the cable: a plain reader outside this
-        // mod still cannot drive a bus, which is the rule the leg below the bridge keeps.
+    public static void theWideBusBendsWithoutABox(GameTestHelper helper) {
+        helper.assertTrue(CableType.HIGH_THROUGHPUT.freeRouting,
+                "the data bus has to be allowed to turn and split, which is what the placement rule reads");
+        cable(helper, AT, CableType.HIGH_THROUGHPUT);
+        cable(helper, AT.east(), CableType.HIGH_THROUGHPUT);
+        CableBlockEntity round = cable(helper, AT.east().north(), CableType.HIGH_THROUGHPUT);
+        repeater(helper, AT.west(), Direction.EAST);
+        helper.setBlock(AT.west(2), Blocks.REDSTONE_BLOCK);
+
         helper.startSequence().thenExecuteAfter(10, () -> {
-            helper.assertTrue(cable.getValue().intValue() == 0,
-                    "the circuit does not drive the cable, it only reads it, got " + cable.getValue());
+            helper.assertTrue(round.getValue().intValue() == 15,
+                    "a word has to come round the corner with no box in it, got " + round.getValue());
             helper.succeed();
         });
     }
 
     /**
+     * The call Short Circuit actually makes, from the position one of its circuits would stand in - at the
+     * open end of a run, which is where a wire hands power over. The seam is ours to hold either way, so the
+     * driven level is asserted in every build; with {@code ./gradlew runGameTestServer -PwithShortCircuit} the
+     * mod is really loaded, and its circuit block goes down at the end to show both mods sit in one level and
+     * that reading us does not write us.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void whatShortCircuitAsksForIsOurSignal(GameTestHelper helper) {
+        CableBlockEntity cable = cable(helper, AT, CableType.LOSSY_4);
+        repeater(helper, AT.east(), Direction.WEST);
+        helper.setBlock(AT.east(2), Blocks.REDSTONE_BLOCK);
+        BlockPos at = helper.absolutePos(AT);
+
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            helper.assertTrue(helper.getLevel().getSignal(at, Direction.EAST) == 15,
+                    "the open end of a driven run answers the vanilla query, got "
+                            + helper.getLevel().getSignal(at, Direction.EAST));
+            if (!net.neoforged.fml.ModList.get().isLoaded("short_circuit")) {
+                helper.succeed();
+                return;
+            }
+            net.minecraft.world.level.block.Block circuit =
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                                    "short_circuit", "circuit"));
+            helper.assertTrue(circuit != Blocks.AIR, "Short Circuit's circuit block resolves by that id");
+            helper.setBlock(AT.west(), circuit);
+            helper.startSequence().thenExecuteAfter(12, () -> {
+                helper.assertTrue(helper.getLevel().getSignal(at, Direction.EAST) == 15,
+                        "a circuit standing there still reads the signal, got "
+                                + helper.getLevel().getSignal(at, Direction.EAST));
+                helper.assertTrue(cable.getValue().intValue() == 15,
+                        "and the repeater still owns the word, so nothing feeds back into the bus, got "
+                                + cable.getValue());
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
      * The crossing itself, as a wide word leaving in slices: a box reads the hundred and twenty eight bit bus
-     * in on one face and publishes four bits at a time on the other five, each at its own offset. A cable can
-     * only ever show the low nibble of its own lane, so this is the shape a mod speaking plain levels has to
-     * be wired into. Asserted on the block state, which is the box's own answer without vanilla's dust-like
-     * maximum over the neighbours.
+     * in on one face and publishes four bits at a time on the other five, each at its own offset. The data bus
+     * carries no redstone of its own, so this is the shape a mod that speaks plain levels has to be wired
+     * into. Asserted on the block state, which is the box's own answer without vanilla's dust-like maximum
+     * over the neighbours.
      */
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
     public static void aWideBusLeavesFourBitsAtAFace(GameTestHelper helper) {
@@ -184,29 +299,6 @@ public class RedstoneBridgeGameTests {
                     "the " + outward[slice].getName() + " slice of 0x1F2E3D4C has to read " + expected[slice]
                             + ", got " + seen);
         }
-        helper.succeed();
-    }
-
-    /** A narrow cable must not invent levels it cannot carry. */
-    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
-    public static void aNarrowCableShowsOnlyItsOwnLane(GameTestHelper helper) {
-        CableBlockEntity cable = cable(helper, AT, CableType.LOSSLESS_1);
-        BlockPos at = helper.absolutePos(AT);
-
-        cable.setValueInternal(BigInteger.ONE);
-        helper.assertTrue(helper.getLevel().getSignal(at, Direction.NORTH) == 1,
-                "a single bit cable shows one, got " + helper.getLevel().getSignal(at, Direction.NORTH));
-        // Bit one is outside a one bit lane: showing it would be a strength the cable never carries.
-        cable.setValueInternal(BigInteger.valueOf(2L));
-        helper.assertTrue(helper.getLevel().getSignal(at, Direction.NORTH) == 0,
-                "a bit above the lane must stay invisible, got "
-                        + helper.getLevel().getSignal(at, Direction.NORTH));
-
-        cable.setType(CableType.LOSSLESS_4);
-        cable.setValueInternal(BigInteger.valueOf(0xF7L));
-        helper.assertTrue(helper.getLevel().getSignal(at, Direction.NORTH) == 7,
-                "four bits reach zero through fifteen, got "
-                        + helper.getLevel().getSignal(at, Direction.NORTH));
         helper.succeed();
     }
 

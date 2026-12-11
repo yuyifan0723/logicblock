@@ -109,6 +109,7 @@ public final class CableNetwork {
                 if (neighbour == null) {
                     continue;
                 }
+
                 int distance = state.distance + 1;
                 BigInteger value = state.sourceValue;
                 if (node.getCableType().lossy) {
@@ -261,6 +262,19 @@ public final class CableNetwork {
             return mouse.emittedValueForFace(outwardFace, bits);
         }
         return null;
+    }
+
+    /**
+     * Whether this entity is something the bus can talk to, answered from its class alone. Used to decide
+     * which side of a wide cable counts as an end, where asking the machine for a value would be circular.
+     */
+    public static boolean isBusDevice(@Nullable BlockEntity machine) {
+        return machine instanceof CableBlockEntity || machine instanceof CircuitBlockEntity
+                || machine instanceof CableBoxBlockEntity || machine instanceof RepeaterBlockEntity
+                || machine instanceof ShiftRegisterBlockEntity || machine instanceof MemoryBankBlockEntity
+                || machine instanceof DiskRackBlockEntity || machine instanceof OutputControllerBlockEntity
+                || machine instanceof InputControllerBlockEntity || machine instanceof KeyboardBlockEntity
+                || machine instanceof MouseBlockEntity;
     }
 
     /** Value a neighbouring machine pushes into the cable at {@code face} of {@code from}. */

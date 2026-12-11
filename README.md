@@ -12,9 +12,11 @@ A programmable redstone circuit system.
 - **Logic Wrench** – sneak + right-click to cycle the current bus color;
   right-click a circuit face to paint it; sneak + right-click a circuit to pick it up.
 - **Redstone Cable** – lossy types in 4/8/16/32/128 bits and lossless types in 1/2/4/8/32,
-  plus the 128-bit high throughput cable used by the storage buses.
-- **Cable Box** – a patch panel: each face gets a role, a bus color, a width and an offset,
-  so a wide bus can be split, shifted or turned without a cable being able to bend.
+  plus the 128-bit high throughput cable used by the storage buses. Only the 1-bit lossless and the 4-bit
+  lossy widths may bend or branch; the other redstone widths have to be turned by a box, while the high
+  throughput cable is data rather than wiring and bends and splits wherever the player routes it.
+- **Cable Box** – a patch panel: each face gets a role, a bus color, a width and an offset, so a wide bus can
+  be split and shifted, and the redstone widths can be turned.
 - **Signal Repeater** – retimes and re-quantises a bus, one tick of delay, with an automatic
   width calibration between 1 and 128 bits.
 - **Crystal Blank / Glass Cutter / Oscillator** – melt and cut crystal, then cut it to a period;
@@ -428,39 +430,41 @@ names a Short Circuit class, so it works with the mod absent and needs no switch
 `./gradlew fetchShortCircuit` still pulls `short_circuit-1.0.10-1.21.1-neoforge.jar` (288 KB, no dependencies
 of its own, sha1 `5c3f4e14b8eff73ea833991fc4c61cd087304168`) for anyone checking the interop by hand.
 
-- A cable now answers `getSignal` and `getDirectSignal` with the low nibble of its lane, and a box face
-  answers with the nibble of whatever that face publishes - only faces set to output, which is the same rule
-  the bus follows. The other direction already worked: a repeater turns a level back into bits, so a Short
-  Circuit circuit's output enters the bus wherever it touches a repeater or a chip. The leg
-  `aDrivenCablePowersALampBesideIt` runs that round trip on plain vanilla blocks - a redstone block in the
-  repeater's back, a cable in front of it, a lamp above the cable - which is the same shape a circuit output
-  presents.
-- Vanilla power is an int capped at fifteen by every producer, so one face is four bits of shared vocabulary.
-  A hundred and twenty eight bit word therefore crosses as thirty two nibbles, and a cable can only ever show
-  the low one of its own lane. That is what the cable boxes are for: one face reads the wide bus in and the
-  other five each publish a slice at their own offset, so seven boxes carry a whole word out to a mod that
-  speaks nothing but levels.
-- The cable announces a change to its neighbours only when those four bits move, since a bus word changes far
-  more often than its low nibble does; the box tracks each face the same way.
+- A redstone cable answers `getSignal` and `getDirectSignal` **at the open end of its straight run only**: the
+  face has to be free and the face opposite it joined, so a cable in the middle of a run powers nothing beside
+  it and never shows out of a side. What that end reports follows the width - a lossless run does not decay and
+  reads as fifteen while anything is on it, a lossy one reads as the strongest of its four bit lanes, which is
+  the level that survived attenuation. The high throughput cable answers nothing anywhere: it carries a word,
+  not redstone, and it bends and splits without a box because a box is for splitting widths, not corners.
+- A box face set to output answers with the nibble of the slice it publishes, which is how a wide word reaches
+  a mod that speaks plain levels: the data bus shows nothing on its own, so one face reads the bus in and the
+  other five publish four bits each at their own offset.
+- The cable announces a change to its neighbours only when the level it shows moves, since a bus word turns
+  over far more often than its redstone level does; the box tracks each face the same way.
 - Two vanilla rules measured rather than assumed, both recorded in the tests. Redstone directions are
   backwards: `getSignal(side)` asks for the emission toward `side.getOpposite()`, which is why the box reads
   `publishedForFace(direction.getOpposite().ordinal())` just as the chip and the repeater already do. And
-  because neither a cable nor a box is a solid conductor, `SignalGetter#getSignal` answers with the stronger
-  of the block's own emission and the direct power of its neighbours, exactly as it does for redstone dust -
-  so a box wired to a live cable reads that cable's lane to anything standing beside it.
+  because neither a cable nor a box is a solid conductor, `SignalGetter#getSignal` answers with the stronger of
+  the block's own emission and the direct power of its neighbours, exactly as it does for redstone dust - so a
+  face's own answer has to be read on the block state, where that maximum cannot hide it.
+- The other direction already worked: a repeater turns a level back into bits, so a Short Circuit circuit's
+  output enters the bus wherever it touches a repeater or a chip. It cannot enter through a bare cable, because
+  a cable deliberately never reads redstone - two runs adopting each other's level would stop the attenuation
+  maths describing anything, and the leg `showingPowerDoesNotMakeCablesReadIt` is what holds that line.
 
-Eight legs in `RedstoneBridgeGameTests` hold this up, and each was seen to fail when the thing it checks was
-broken: a lamp above a cable and above a box output face both follow the bus through a real repeater chain -
-including going out when the driver is pulled - and both stop lighting when the announcement is turned off;
-the lane slice is pinned at ten for a word of `0x15A`; a one bit cable refuses to show a bit it does not
-carry; and the face rule is asserted on the block state, where the dust-like maximum cannot hide it, by
-giving the two vertical faces different slices of the same bus, and the slicing itself is read back on
-one box with five output faces at offsets nought through sixteen, which expects five different
-nibbles of `0x1F2E3D4C` and so cannot pass with a face or an offset mixed up.
-`whatShortCircuitAsksForIsOurLane` runs in every build, and with `-PwithShortCircuit` the real mod is on the
-classpath: Short Circuit 1.0.10 boots beside this one, its `short_circuit:circuit` block is placed against a
-cable and reads the lane, and ten ticks of its own simulation leave the bus word untouched - a cable stays
-read-only from the outside, which is what keeps the two mods from driving each other.
+Ten legs in `RedstoneBridgeGameTests` hold this up, each seen to fail when the thing it checks was broken: a
+lamp at the open end follows a driven run through a real repeater chain and goes out when the driver is pulled,
+and stops lighting when the announcement is turned off; a cable joined at both ends answers zero on every face
+while the last cable in the run answers fifteen; a lossy eight bit cable reading `0x5A` shows ten and reading
+`0xF1` shows fifteen, so the level comes from the strongest lane rather than the near one; a lossless run shows
+fifteen for one bit and for thirty two, and nothing when idle; a `0x1F2E3D4C` word on the data bus reads zero on
+all six faces while the bus still holds the word; an L of three wide cables carries a word round the corner with
+no box in it; and the box slicing is read back on five output faces at offsets nought through sixteen, which
+expects five different nibbles and so cannot pass with a face or an offset mixed up.
+`whatShortCircuitAsksForIsOurSignal` runs in every build, and with `-PwithShortCircuit` the real mod is on the
+classpath: Short Circuit 1.0.10 boots beside this one, its `short_circuit:circuit` block is placed at the open
+end and reads the signal, and the driven word is still the repeater's afterwards - reading this mod does not
+write it.
 
 ## The test assembly program
 
@@ -507,9 +511,9 @@ core reaches the layer through one reflective call that does nothing unless Crea
   encoding the operator chose, capped to the rows a board has. A picture offers nothing rather than a
   wall of glyphs.
 
-Both sides are tested. The ordinary build runs 234 legs with no Create and confirms the three gated
+Both sides are tested. The ordinary build runs 237 legs with no Create and confirms the three gated
 resources and the compat serializer are absent. `./gradlew runGameTestServer -PwithCreate` boots Create
-6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 237: the
+6.0.10 along with the Flywheel 1.0.6 and Ponder 1.0.82 nested inside its own jar, and runs 240: the
 grinding table is fetched the way the millstone fetches it - through `AllRecipeTypes.MILLING`, cast to
 `MillingRecipe`, matched, timed and rolled - so a 256 tick blank comes back at 252 and one already at the
 floor is refused; the display source Create finds for an output manager is ours and names itself without
@@ -526,7 +530,7 @@ variant is meant to be published as a second file beside the main one.
 
 ```
 gradlew build                  # compiles and runs the unit tests
-gradlew runGameTestServer      # 234 headless game tests, exits on its own
+gradlew runGameTestServer      # 237 headless game tests, exits on its own
 gradlew runGameTestServer -PwithCreate       # the same suite plus the Create legs
 gradlew runGameTestServer -PwithShortCircuit  # Short Circuit loaded, to check the bridge coexists
 gradlew runClient              # only when a human needs to look at it
