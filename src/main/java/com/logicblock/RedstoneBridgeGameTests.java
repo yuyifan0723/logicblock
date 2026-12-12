@@ -51,7 +51,8 @@ public class RedstoneBridgeGameTests {
                 .thenExecute(() -> helper.setBlock(AT.east(2), Blocks.AIR))
                 .thenExecuteAfter(10, () -> helper.assertTrue(
                         !helper.getBlockState(AT.west()).getValue(RedstoneLampBlock.LIT),
-                        "and goes out when the drive is pulled")).thenSucceed();
+                        "and goes out when the drive is pulled"))
+                .thenSucceed();
     }
 
     /**
@@ -303,25 +304,21 @@ public class RedstoneBridgeGameTests {
     }
 
     /**
-     * The other half of the safety case: showing power outward must not turn cables into readers of it.
-     * A cable that also took its value from a neighbour's level would let two runs drive each other, and
-     * the decay maths would stop describing the run at all.
+     * The rule that replaced the old one: a plain source is an input. Only a plain source, though - a cable that
+     * took its word from another cable's shown strength would let two runs drive each other and the decay maths
+     * would stop describing anything, so another cable never counts as a driver.
      */
-    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
-    public static void showingPowerDoesNotMakeCablesReadIt(GameTestHelper helper) {
-        helper.setBlock(AT, LogicBlockMod.CABLE_BLOCK.get());
-        CableBlockEntity cable = helper.getBlockEntity(AT);
-        cable.setType(CableType.LOSSY_4);
-        cable.setValueInternal(BigInteger.ZERO);
-        helper.setBlock(AT.above(), Blocks.REDSTONE_BLOCK);
-        helper.setBlock(AT.east(), Blocks.REDSTONE_BLOCK);
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void onlyPlainSourcesFeedACable(GameTestHelper helper) {
+        CableBlockEntity fed = cable(helper, AT, CableType.LOSSLESS_4);
+        helper.setBlock(AT.west(), Blocks.REDSTONE_BLOCK);
+        CableBlockEntity lonely = cable(helper, new BlockPos(6, 1, 6), CableType.LOSSLESS_4);
 
-        helper.startSequence().thenExecuteAfter(4, () -> {
-            helper.assertTrue(cable.getValue().intValue() == 0,
-                    "a cable sits at zero next to powered blocks, it does not adopt their level, got "
-                            + cable.getValue());
-            helper.assertTrue(helper.getLevel().getSignal(helper.absolutePos(AT), Direction.UP) == 0,
-                    "and still shows nothing to its other neighbours");
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            helper.assertTrue(fed.getValue().signum() > 0,
+                    "a redstone block beside the run feeds it, got " + fed.getValue());
+            helper.assertTrue(lonely.getValue().signum() == 0,
+                    "while a run with nothing driving it stays at zero, got " + lonely.getValue());
             helper.succeed();
         });
     }
@@ -345,6 +342,47 @@ public class RedstoneBridgeGameTests {
                 "and with an empty bus it still shows nothing, got "
                         + helper.getLevel().getSignal(at, Direction.UP));
         helper.succeed();
+    }
+
+    /**
+     * A plain redstone line drives a redstone cable, and it fills every lane: an eight bit lossy cable is
+     * physically two redstone lines, so a strength arriving at one end has to appear on both of them. A lossless
+     * run has nothing to decay, so any signal at all arrives as full strength, and the data bus is not a redstone
+     * line and takes nothing.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void plainRedstoneFillsEveryLane(GameTestHelper helper) {
+        BlockPos source = new BlockPos(1, 1, 2);
+        helper.setBlock(source, Blocks.REDSTONE_BLOCK);
+        for (int step = 1; step <= 3; step++) {
+            helper.setBlock(source.east(step).below(), Blocks.STONE);
+            helper.setBlock(source.east(step), Blocks.REDSTONE_WIRE);
+        }
+        CableBlockEntity lossy = cable(helper, source.east(4), CableType.LOSSY_8);
+
+        BlockPos plain = new BlockPos(1, 1, 6);
+        helper.setBlock(plain.west(), Blocks.REDSTONE_BLOCK);
+        CableBlockEntity lossless = cable(helper, plain, CableType.LOSSLESS_8);
+
+        BlockPos bus = new BlockPos(6, 1, 6);
+        helper.setBlock(bus.west(), Blocks.REDSTONE_BLOCK);
+        CableBlockEntity data = cable(helper, bus, CableType.HIGH_THROUGHPUT);
+
+        helper.startSequence().thenExecuteAfter(10, () -> {
+            int strength = helper.getLevel().getSignal(helper.absolutePos(source.east(3)), Direction.EAST);
+            helper.assertTrue(strength > 0 && strength < 15,
+                    "the dust run has to deliver a decayed strength, got " + strength);
+            int expected = strength | (strength << 4);
+            helper.assertTrue(lossy.getValue().intValue() == expected,
+                    "both lanes of an eight bit run have to carry the strength that arrived, expected "
+                            + Integer.toHexString(expected) + " got "
+                            + Integer.toHexString(lossy.getValue().intValue()));
+            helper.assertTrue(lossless.getValue().signum() > 0,
+                    "a lossless run takes the signal at full strength, got " + lossless.getValue());
+            helper.assertTrue(data.getValue().signum() == 0,
+                    "the data bus is not a redstone line and takes nothing, got " + data.getValue());
+            helper.succeed();
+        });
     }
 
     private static CableBlockEntity cable(GameTestHelper helper, BlockPos pos, CableType type) {

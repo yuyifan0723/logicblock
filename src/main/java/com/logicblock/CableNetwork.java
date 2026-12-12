@@ -15,6 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -329,7 +330,35 @@ public final class CableNetwork {
         if (neighbour instanceof MouseBlockEntity mouse) {
             return mouse.emittedValueForFace(face.getOpposite().ordinal(), type.bits);
         }
-        return null;
+        // A plain redstone line drives a redstone cable too, and it fills every lane with its strength - which
+        // is what makes an eight bit lossy run behave like the two redstone lines it is physically made of. A
+        // lossless run has nothing to decay, so any signal at all arrives as full strength. The data bus is not
+        // a redstone line and takes nothing this way, and our own machines are excluded because they answer
+        // with a word: reading their nibble here would throw most of it away.
+        BlockPos neighbourPos = from.relative(face);
+        BlockState neighbourState = level.getBlockState(neighbourPos);
+        if (type == CableType.HIGH_THROUGHPUT || neighbour instanceof CableBlockEntity || isBusDevice(neighbour)
+                || !neighbourState.isSignalSource()) {
+            return null;
+        }
+        // The state answers for itself, without the weak power a level query would add: a lamp beside the cable
+        // is not a source, and asking the level would hand the cable its own strength back through it.
+        int strength = neighbourState.getSignal(level, neighbourPos, face);
+        if (strength <= 0) {
+            return null;
+        }
+        return redstoneLanes(type.lossy ? Math.min(15, strength) : 15, type.bits);
+    }
+
+    /** The same strength on every four bit lane of a cable of this width, masked to the width itself. */
+    private static BigInteger redstoneLanes(int strength, int bits) {
+        BigInteger lane = BigInteger.valueOf(strength & 0xF);
+        int lanes = Math.max(1, (bits + 3) / 4);
+        BigInteger value = BigInteger.ZERO;
+        for (int index = 0; index < lanes; index++) {
+            value = value.or(lane.shiftLeft(index * 4));
+        }
+        return value.and(BigInteger.ONE.shiftLeft(bits).subtract(BigInteger.ONE));
     }
 
     /**
