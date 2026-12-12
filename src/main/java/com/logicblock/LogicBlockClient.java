@@ -112,6 +112,26 @@ public final class LogicBlockClient {
                 context -> new ScreenBlockEntityRenderer());
     }
 
+    /**
+     * Shift and wheel steps the wrench mode, the way Mekanism's configurator does. The step has to happen on the
+     * server, which owns the item stack, so the wheel only asks: the handler above writes the new mode and tells
+     * the player what they are holding.
+     */
+    @SubscribeEvent
+    static void onScroll(net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.screen != null
+                || !minecraft.player.isShiftKeyDown()
+                || !(minecraft.player.getMainHandItem().getItem() instanceof WrenchItem)) {
+            return;
+        }
+        event.setCanceled(true);
+        if (event.getScrollDeltaY() != 0.0D) {
+            net.neoforged.neoforge.network.PacketDistributor
+                    .sendToServer(new ModNetwork.CycleWrenchModePayload());
+        }
+    }
+
     @SubscribeEvent
     static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         BindingFeedback.onClientTick();

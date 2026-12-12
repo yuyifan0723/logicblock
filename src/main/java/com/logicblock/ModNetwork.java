@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Map;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -35,6 +36,8 @@ public final class ModNetwork {
         registrar.playToServer(DiskPageRequestPayload.TYPE, DiskPageRequestPayload.STREAM_CODEC,
                 DiskPageRequestPayload::handle);
         registrar.playToClient(DiskPagePayload.TYPE, DiskPagePayload.STREAM_CODEC, DiskPagePayload::handle);
+        registrar.playToServer(CycleWrenchModePayload.TYPE, CycleWrenchModePayload.STREAM_CODEC,
+                CycleWrenchModePayload::handle);
         registrar.playToClient(LinkStatePayload.TYPE, LinkStatePayload.STREAM_CODEC,
                 LinkStatePayload::handle);
         registrar.playToClient(OpenCircuitViewPayload.TYPE, OpenCircuitViewPayload.STREAM_CODEC,
@@ -465,6 +468,35 @@ public final class ModNetwork {
 
         public static void handle(DiskPagePayload payload, IPayloadContext context) {
             ClientPayloadRouter.route(payload, context);
+        }
+    }
+
+    /** The wheel asks the server to step the held wrench to its next mode. */
+    public record CycleWrenchModePayload() implements CustomPacketPayload {
+        public static final Type<CycleWrenchModePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(LogicBlockMod.MODID, "cycle_wrench_mode"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, CycleWrenchModePayload> STREAM_CODEC =
+                StreamCodec.unit(new CycleWrenchModePayload());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+
+        public static void handle(CycleWrenchModePayload payload, IPayloadContext context) {
+            context.enqueueWork(() -> {
+                Player player = context.player();
+                if (player == null) {
+                    return;
+                }
+                ItemStack held = player.getMainHandItem();
+                if (!(held.getItem() instanceof WrenchItem)) {
+                    return;
+                }
+                WrenchMode mode = WrenchItem.nextMode(held);
+                player.displayClientMessage(Component.translatable("message.logicblock.wrench_mode",
+                        Component.translatable(mode.labelKey())), true);
+            });
         }
     }
 

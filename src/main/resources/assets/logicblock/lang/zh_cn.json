@@ -12,7 +12,7 @@
   "tooltip.logicblock.circuit_ports": "%s 个输入 / %s 个输出",
   "tooltip.logicblock.circuit_place": "放置为方块，或作为芯片在其它电路中使用",
   "tooltip.logicblock.wrench_color": "当前颜色：%s",
-  "tooltip.logicblock.wrench_usage": "潜行右键循环颜色；右键电路给该面上色；潜行右键电路拾取",
+  "tooltip.logicblock.wrench_usage": "右键：涂面/换色 · Shift+滚轮：换模式 · Shift+右键：执行模式",
   "color.logicblock.red": "红色",
   "color.logicblock.orange": "橙色",
   "color.logicblock.green": "绿色",
@@ -399,5 +399,17 @@
   "gui.logicblock.role.off": "关闭",
   "gui.logicblock.role.in": "输入",
   "gui.logicblock.role.out": "输出",
-  "gui.logicblock.diag.box_face": "%s 面：%s，颜色 %s，%s 位，偏移 %s"
+  "gui.logicblock.diag.box_face": "%s 面：%s，颜色 %s，%s 位，偏移 %s",
+  "message.logicblock.wrench_mode": "扳手模式：%s（Shift+滚轮切换）",
+  "tooltip.logicblock.wrench_mode": "模式：%s",
+  "gui.logicblock.wrench_mode.dismantle": "拆除",
+  "gui.logicblock.wrench_mode.clock": "时钟面",
+  "gui.logicblock.wrench_mode.face": "信号面",
+  "gui.logicblock.wrench_mode.in_face": "第二面",
+  "gui.logicblock.wrench_mode.role": "箱面角色",
+  "gui.logicblock.wrench_mode.eject": "弹内存条",
+  "gui.logicblock.wrench_mode.width": "中继位宽",
+  "message.logicblock.dismantled": "已拆除 %s",
+  "message.logicblock.clock_face": "时钟线改从 %s 面接入",
+  "message.logicblock.clock_face_off": "时钟线已从 %s 面拔下"
 }

@@ -92,10 +92,9 @@ public class CircuitGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
-    public static void sneakCyclesWrenchColor(GameTestHelper helper) {
+    public static void plainClickCyclesWrenchColor(GameTestHelper helper) {
         helper.setBlock(POS, Blocks.STONE);
         Player player = helper.makeMockPlayer(GameType.CREATIVE);
-        player.setShiftKeyDown(true);
         ItemStack wrench = new ItemStack(LogicBlockMod.LOGIC_WRENCH.get());
         WrenchItem.setColor(wrench, 2);
         BlockPos absolute = helper.absolutePos(POS);
@@ -105,6 +104,8 @@ public class CircuitGameTests {
 
         helper.assertTrue(WrenchItem.getColor(wrench) == 3,
                 "color should advance from 2 to 3, got " + WrenchItem.getColor(wrench));
+        helper.assertTrue(WrenchItem.getMode(wrench) == WrenchMode.DISMANTLE,
+                "and a plain click must not touch the mode, got " + WrenchItem.getMode(wrench));
         helper.succeed();
     }
 
@@ -113,6 +114,65 @@ public class CircuitGameTests {
         helper.assertTrue(new ItemStack(LogicBlockMod.LOGIC_WRENCH.get())
                 .is(net.neoforged.neoforge.common.Tags.Items.TOOLS_WRENCH),
                 "logic wrench should be in c:tools/wrench");
+        helper.succeed();
+    }
+
+    /**
+     * Mekanism's configurator shape: the wheel selects a mode and the shift click applies it. Dismantle is the
+     * default, which is what keeps "shift click a chip" handing the design back the way it always did.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void theWheelSelectsAndTheClickApplies(GameTestHelper helper) {
+        helper.setBlock(POS, LogicBlockMod.MEMORY_BANK.get());
+        MemoryBankBlockEntity bank = helper.getBlockEntity(POS);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setShiftKeyDown(true);
+        ItemStack wrench = new ItemStack(LogicBlockMod.LOGIC_WRENCH.get());
+        BlockPos absolute = helper.absolutePos(POS);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absolute), Direction.EAST, absolute, false);
+        UseOnContext context = new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, wrench, hit);
+
+        helper.assertTrue(WrenchItem.getMode(wrench) == WrenchMode.DISMANTLE, "dismantle has to be the default");
+        helper.assertTrue(WrenchItem.nextMode(wrench) == WrenchMode.CLOCK, "the wheel has to reach the clock mode");
+        LogicBlockMod.LOGIC_WRENCH.get().useOn(context);
+        helper.assertTrue(bank.isClockFace(Direction.EAST),
+                "a shift click has to set the clicked face as the clock, got " + bank.clockFace());
+        LogicBlockMod.LOGIC_WRENCH.get().useOn(context);
+        helper.assertTrue(bank.clockFace() == null, "and clicking the same face again pulls the line out");
+
+        // Walk the wheel round to the role mode and prove the same click now does the box instead.
+        while (WrenchItem.getMode(wrench) != WrenchMode.ROLE) {
+            WrenchItem.nextMode(wrench);
+        }
+        helper.setBlock(POS.above(), LogicBlockMod.CABLE_BOX.get());
+        CableBoxBlockEntity box = helper.getBlockEntity(POS.above());
+        BlockPos boxAt = helper.absolutePos(POS.above());
+        BlockHitResult boxHit = new BlockHitResult(Vec3.atCenterOf(boxAt), Direction.UP, boxAt, false);
+        LogicBlockMod.LOGIC_WRENCH.get().useOn(new UseOnContext(helper.getLevel(), player,
+                InteractionHand.MAIN_HAND, wrench, boxHit));
+        helper.assertTrue(box.getRole(Direction.UP.ordinal()) == CableBoxBlockEntity.ROLE_IN,
+                "the role mode has to advance the clicked box face, got " + box.getRole(Direction.UP.ordinal()));
+        helper.succeed();
+    }
+
+    /** Dismantle is a real removal: the machine goes and its item lands on the floor. */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 100)
+    public static void dismantleBreaksTheMachineAndDropsIt(GameTestHelper helper) {
+        helper.setBlock(POS, LogicBlockMod.MEMORY_BANK.get());
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setShiftKeyDown(true);
+        ItemStack wrench = new ItemStack(LogicBlockMod.LOGIC_WRENCH.get());
+        BlockPos absolute = helper.absolutePos(POS);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absolute), Direction.UP, absolute, false);
+        LogicBlockMod.LOGIC_WRENCH.get().useOn(new UseOnContext(helper.getLevel(), player,
+                InteractionHand.MAIN_HAND, wrench, hit));
+
+        helper.assertTrue(helper.getBlockState(POS).isAir(), "the bank has to be gone, found "
+                + helper.getBlockState(POS).getBlock());
+        boolean dropped = !helper.getLevel().getEntitiesOfClass(
+                net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(absolute).inflate(2)).isEmpty();
+        helper.assertTrue(dropped, "and its item has to land where it stood");
         helper.succeed();
     }
 

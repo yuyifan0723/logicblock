@@ -12,7 +12,7 @@
   "tooltip.logicblock.circuit_ports": "%s inputs / %s outputs",
   "tooltip.logicblock.circuit_place": "Place to use as a block, or use it as a chip",
   "tooltip.logicblock.wrench_color": "Current color: %s",
-  "tooltip.logicblock.wrench_usage": "Sneak + right-click to cycle color; right-click a circuit face to paint; sneak + right-click a circuit to pick it up",
+  "tooltip.logicblock.wrench_usage": "plain click: paint/swatch · shift + wheel: mode · shift + click: apply",
   "color.logicblock.red": "Red",
   "color.logicblock.orange": "Orange",
   "color.logicblock.green": "Green",
@@ -399,5 +399,17 @@
   "gui.logicblock.role.off": "off",
   "gui.logicblock.role.in": "in",
   "gui.logicblock.role.out": "out",
-  "gui.logicblock.diag.box_face": "%s face: %s, colour %s, %s bits at %s"
+  "gui.logicblock.diag.box_face": "%s face: %s, colour %s, %s bits at %s",
+  "message.logicblock.wrench_mode": "Wrench mode: %s (shift + wheel to change)",
+  "tooltip.logicblock.wrench_mode": "mode: %s",
+  "gui.logicblock.wrench_mode.dismantle": "dismantle",
+  "gui.logicblock.wrench_mode.clock": "clock face",
+  "gui.logicblock.wrench_mode.face": "signal face",
+  "gui.logicblock.wrench_mode.in_face": "second face",
+  "gui.logicblock.wrench_mode.role": "box face role",
+  "gui.logicblock.wrench_mode.eject": "eject memory stick",
+  "gui.logicblock.wrench_mode.width": "repeater width",
+  "message.logicblock.dismantled": "Dismantled %s",
+  "message.logicblock.clock_face": "Clock line now taken from the %s face",
+  "message.logicblock.clock_face_off": "Clock line pulled from the %s face"
 }
