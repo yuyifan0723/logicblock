@@ -31,7 +31,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * back through the item so the endurance model still applies: every write costs the disk, and a
  * page that has been rewritten too often starts returning garbage.
  */
-public class DiskRackBlockEntity extends BlockEntity {
+public class DiskRackBlockEntity extends BlockEntity implements Clocked {
     public static final int MAX_DISKS = 8;
     public static final int WINDOW_BYTES = 256;
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -55,6 +55,35 @@ public class DiskRackBlockEntity extends BlockEntity {
     private int outputFace = Direction.EAST.ordinal();
     private final MachineProgram.Slot program = new MachineProgram.Slot();
     private BigInteger lastSeen = BigInteger.ZERO;
+
+    /**
+     * The face this machine takes its clock from, or null when no clock line is plugged in. Machines no longer
+     * keep their own tempo: they step when the line on this face changes, which is what makes two stores in one
+     * circuit move together instead of each counting its own ticks.
+     */
+    @javax.annotation.Nullable
+    private net.minecraft.core.Direction clockFace;
+
+    @Override
+    @javax.annotation.Nullable
+    public net.minecraft.core.Direction clockFace() {
+        return clockFace;
+    }
+
+    @Override
+    public boolean isClockFace(net.minecraft.core.Direction face) {
+        return clockFace == face;
+    }
+
+    @Override
+    public void setClockFace(@javax.annotation.Nullable net.minecraft.core.Direction face) {
+        this.clockFace = face;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
 
     public DiskRackBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.DISK_RACK_ENTITY.get(), pos, state);
@@ -438,6 +467,7 @@ public class DiskRackBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        ClockFaceTag.write(tag, clockFace);
         tag.putInt("Selected", selected);
         tag.putInt("ViewOffset", viewOffset);
         tag.putByteArray("ViewBytes", viewBytes);
@@ -466,6 +496,7 @@ public class DiskRackBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        clockFace = ClockFaceTag.read(tag);
         selected = Math.max(0, Math.min(MAX_DISKS - 1, tag.getInt("Selected")));
         viewOffset = tag.getInt("ViewOffset");
         byte[] window = tag.getByteArray("ViewBytes");

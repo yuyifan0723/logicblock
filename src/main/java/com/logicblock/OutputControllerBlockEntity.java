@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * face except the one pointing back at the source. It is the far end of a bus that cannot be
  * routed through a wall, and because it only reads, several controllers can share one source.
  */
-public class OutputControllerBlockEntity extends ControllerBlockEntity {
+public class OutputControllerBlockEntity extends ControllerBlockEntity implements Clocked {
     public static final int BUS_BITS = 64;
     public static final int MAX_SCREENS = 16;
 
@@ -59,6 +59,34 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
     private boolean textUtf8 = true;
     private long frameIndex;
     private long scanCount;
+
+    /**
+     * The face this manager takes its refresh clock from, or null when no clock line is plugged in. The panel
+     * still has its own refresh cadence for the frames it pushes, but the decision to step comes from here.
+     */
+    @javax.annotation.Nullable
+    private net.minecraft.core.Direction clockFace;
+
+    @Override
+    @javax.annotation.Nullable
+    public net.minecraft.core.Direction clockFace() {
+        return clockFace;
+    }
+
+    @Override
+    public boolean isClockFace(net.minecraft.core.Direction face) {
+        return clockFace == face;
+    }
+
+    @Override
+    public void setClockFace(@javax.annotation.Nullable net.minecraft.core.Direction face) {
+        this.clockFace = face;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
 
     public OutputControllerBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.OUTPUT_CONTROLLER_ENTITY.get(), pos, state);
@@ -553,6 +581,7 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         tag.putInt("TextScale", textScale);
         tag.putInt("TextColour", textColour);
         tag.putInt("RefreshTicks", refreshTicks);
+        ClockFaceTag.write(tag, clockFace);
         tag.putLong("FramesPushed", framesPushed);
         tag.putString("Source", boundSource == null ? "" : boundSource.describe());
         tag.putString("MediaKind", kindOverride == null ? "" : kindOverride.name());
@@ -588,6 +617,7 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity {
         textScale = Math.max(1, tag.getInt("TextScale"));
         textColour = tag.contains("TextColour") ? ScreenPalette.normalize(tag.getInt("TextColour")) : 15;
         refreshTicks = Math.max(1, tag.getInt("RefreshTicks"));
+        clockFace = ClockFaceTag.read(tag);
         framesPushed = tag.getLong("FramesPushed");
         String source = tag.getString("Source");
         boundSource = source.isEmpty() ? null : ResourceSource.parse(source);

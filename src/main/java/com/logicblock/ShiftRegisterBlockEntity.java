@@ -38,7 +38,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * on the memory bus every four ticks and keeps up to four reads in flight, so a 64-bit slot
  * moves in two transactions and the front end never waits for the 5 Hz bank.
  */
-public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
+public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink, Clocked {
     public static final int SLOT_BYTES = 8;
     public static final int MAX_SLOTS = 32;
     public static final int BUS_BITS = 64;
@@ -113,6 +113,35 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
     private int droppedResponses;
 
     private static final long NO_STORE = Long.MIN_VALUE;
+
+    /**
+     * The face this machine takes its clock from, or null when no clock line is plugged in. Machines no longer
+     * keep their own tempo: they step when the line on this face changes, which is what makes two stores in one
+     * circuit move together instead of each counting its own ticks.
+     */
+    @javax.annotation.Nullable
+    private net.minecraft.core.Direction clockFace;
+
+    @Override
+    @javax.annotation.Nullable
+    public net.minecraft.core.Direction clockFace() {
+        return clockFace;
+    }
+
+    @Override
+    public boolean isClockFace(net.minecraft.core.Direction face) {
+        return clockFace == face;
+    }
+
+    @Override
+    public void setClockFace(@javax.annotation.Nullable net.minecraft.core.Direction face) {
+        this.clockFace = face;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
 
     public ShiftRegisterBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.SHIFT_REGISTER_ENTITY.get(), pos, state);
@@ -673,6 +702,7 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        ClockFaceTag.write(tag, clockFace);
         tag.putByteArray("Data", data);
         tag.putInt("Valid", validMask);
         tag.putInt("Dirty", dirtyMask);
@@ -726,6 +756,7 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        clockFace = ClockFaceTag.read(tag);
         byte[] stored = tag.getByteArray("Data");
         data = stored.length == 0 ? new byte[slotCount() * SLOT_BYTES] : stored;
         validMask = tag.getInt("Valid");

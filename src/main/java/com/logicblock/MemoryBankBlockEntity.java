@@ -36,7 +36,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * the enable bit is low and no more than five cycles per second are accepted, so read and write
  * timing is fixed. Contents live in a file, never on the heap.
  */
-public class MemoryBankBlockEntity extends BlockEntity {
+public class MemoryBankBlockEntity extends BlockEntity implements Clocked {
     public static final int MAX_STICKS = 4;
     public static final int MAX_ADDRESS_SPACE = 16 * 1024 * 1024;
     public static final int MAX_STICK_BYTES = 4 * 1024 * 1024;
@@ -81,6 +81,35 @@ public class MemoryBankBlockEntity extends BlockEntity {
     private final int[] readAddresses = new int[READ_LATENCY_CYCLES];
     private final int[] readRelease = new int[READ_LATENCY_CYCLES];
     private int outstandingReads;
+
+    /**
+     * The face this machine takes its clock from, or null when no clock line is plugged in. Machines no longer
+     * keep their own tempo: they step when the line on this face changes, which is what makes two stores in one
+     * circuit move together instead of each counting its own ticks.
+     */
+    @javax.annotation.Nullable
+    private net.minecraft.core.Direction clockFace;
+
+    @Override
+    @javax.annotation.Nullable
+    public net.minecraft.core.Direction clockFace() {
+        return clockFace;
+    }
+
+    @Override
+    public boolean isClockFace(net.minecraft.core.Direction face) {
+        return clockFace == face;
+    }
+
+    @Override
+    public void setClockFace(@javax.annotation.Nullable net.minecraft.core.Direction face) {
+        this.clockFace = face;
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+    }
 
     public MemoryBankBlockEntity(BlockPos pos, BlockState state) {
         super(LogicBlockMod.MEMORY_BANK_ENTITY.get(), pos, state);
@@ -568,6 +597,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        ClockFaceTag.write(tag, clockFace);
         tag.putUUID("StoreId", storeId);
         tag.putInt("InputFace", inputFace);
         tag.putInt("OutputFace", outputFace);
@@ -603,6 +633,7 @@ public class MemoryBankBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        clockFace = ClockFaceTag.read(tag);
         reopenStore();
         if (tag.hasUUID("StoreId")) {
             storeId = tag.getUUID("StoreId");
