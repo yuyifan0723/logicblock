@@ -92,7 +92,7 @@ public final class DiagnosticView {
             for (Direction face : Direction.values()) {
                 if (chip.hasPaintedFace(face.ordinal())) {
                     lines.add(Component.translatable("gui.logicblock.diag.face",
-                            face.getName(), chip.getFaceColor(face.ordinal()),
+                            face.getName(), colourName(chip.getFaceColor(face.ordinal())),
                             chip.getFaceValue(face.ordinal())));
                 }
             }
@@ -179,13 +179,17 @@ public final class DiagnosticView {
                     terminal.receivedBytes(), terminal.declaredBytes(), terminal.streamingLabel(),
                     terminal.targetDescription(), terminal.failureCount(), terminal.retainedLabel()));
         } else if (entity instanceof CableBoxBlockEntity box) {
-            StringBuilder roles = new StringBuilder();
+            // One readable line per face. The old readout packed role and colour into a single integer,
+            // and an unset colour of -1 shifted left four swallowed the role bits, so a fresh box printed
+            // "-16 8/-16 8/..." for ever.
             for (Direction face : Direction.values()) {
-                roles.append(box.getRole(face.ordinal()) | (box.getColor(face.ordinal()) << 4))
-                        .append(' ').append(box.getWidth(face.ordinal())).append('/');
+                lines.add(Component.translatable("gui.logicblock.diag.box_face",
+                        face.getName(), roleName(box.getRole(face.ordinal())),
+                        colourName(box.getColor(face.ordinal())),
+                        box.getWidth(face.ordinal()), box.getOffset(face.ordinal())));
             }
             lines.add(Component.translatable("gui.logicblock.diag.box",
-                    roles.toString(), box.busValue().bitLength()));
+                    box.busValue().bitLength()));
         } else if (entity instanceof RepeaterBlockEntity repeater) {
             lines.add(Component.translatable("gui.logicblock.diag.repeater",
                     repeater.getTargetBits(), repeater.getActiveWidth(), repeater.getValue()));
@@ -206,6 +210,22 @@ public final class DiagnosticView {
     }
 
     /** True when the microscope has something to say about this machine at all. */
+    /** A colour as words, because the index means nothing to a player looking through a lens. */
+    private static Component colourName(int index) {
+        if (index < 0 || index >= CircuitColors.NAMES.length) {
+            return Component.translatable("gui.logicblock.color.none");
+        }
+        return Component.translatable("gui.logicblock.color." + CircuitColors.NAMES[index]);
+    }
+
+    private static Component roleName(int role) {
+        return Component.translatable(switch (role) {
+            case CableBoxBlockEntity.ROLE_IN -> "gui.logicblock.role.in";
+            case CableBoxBlockEntity.ROLE_OUT -> "gui.logicblock.role.out";
+            default -> "gui.logicblock.role.off";
+        });
+    }
+
     public static boolean isReadable(BlockEntity entity) {
         return entity instanceof CircuitBlockEntity || entity instanceof CableBlockEntity
                 || entity instanceof ShiftRegisterBlockEntity || entity instanceof MemoryBankBlockEntity

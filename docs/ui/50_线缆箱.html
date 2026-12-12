@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线缆箱 · 通道图 / 显微镜 · LogicBlock</title>
+<style>
+  :root{
+    --bg:#0d1219; --panel:#141b26; --panel2:#1a2331; --panel3:#17202f; --field:#0e1621; --canvas:#0a0f17;
+    --border:#25303f; --border2:#2a3a52;
+    --text:#d6e0ee; --muted:#6b7f9e; --dim:#4a5c75;
+    --accent:#3b82f6; --green:#22c55e; --amber:#f59e0b; --red:#ef4444;
+    --rw:#7dd3a0; --ro:#7dd3fc; --wo:#fbbf24; --no:#f08a8a;
+    --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;}
+  .app{display:flex;flex-direction:column;height:100vh;}
+
+  header{flex:0 0 auto;display:flex;align-items:flex-end;gap:4px;padding:10px 14px 0;
+    background:var(--panel);border-bottom:1px solid var(--border);}
+  .brand{font-weight:700;letter-spacing:.4px;color:#e8f0ff;display:flex;align-items:center;gap:7px;
+    margin-right:14px;align-self:center;padding-bottom:9px;white-space:nowrap;}
+  .brand span{font-size:17px;}
+  .tab{position:relative;display:flex;align-items:center;gap:7px;padding:8px 15px 9px;
+    border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;cursor:pointer;
+    color:var(--muted);background:transparent;font-family:inherit;font-size:13px;transition:.14s;white-space:nowrap;}
+  .tab:hover{background:var(--panel2);color:#b9cbe3;}
+  .tab.active{background:var(--bg);color:#e8f0ff;border-color:var(--border);border-bottom-color:var(--bg);
+    margin-bottom:-1px;padding-bottom:10px;}
+  .tab.active::before{content:"";position:absolute;left:12px;right:12px;top:0;height:2px;background:var(--accent);border-radius:2px;}
+  .hspacer{flex:1;}
+  .hgroup{display:flex;align-items:center;gap:8px;align-self:center;padding-bottom:8px;color:var(--muted);font-size:12px;}
+  .seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;}
+  .seg button{border:none;border-radius:0;background:var(--panel2);padding:5px 10px;}
+  .seg button.active{background:var(--accent);color:#fff;}
+  .stat{display:inline-flex;align-items:center;gap:5px;background:var(--field);border:1px solid var(--border);
+    border-radius:20px;padding:2px 10px;font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .stat b{font-family:var(--mono);color:#9fb8d8;font-weight:600;}
+  .stat.bad b{color:var(--no);} .stat.warn b{color:var(--wo);} .stat.ok b{color:var(--rw);}
+
+  button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;
+    padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;transition:.13s;white-space:nowrap;}
+  button:hover{background:#243147;border-color:#36465e;color:#fff;}
+  button.primary{background:#1d4ed8;border-color:#2563eb;color:#fff;}
+  button.on{background:#14532d;border-color:#22c55e;color:#86efac;}
+  button:disabled{opacity:.35;cursor:not-allowed;}
+  .mini{padding:1px 6px;font-size:11px;border-radius:5px;font-family:var(--mono);}
+
+  main{flex:1;position:relative;min-height:0;overflow:hidden;}
+  .page{position:absolute;inset:0;display:none;flex-direction:column;animation:fade .18s ease;}
+  .page.active{display:flex;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+  .toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;
+    background:var(--panel);border-bottom:1px solid var(--border);flex:0 0 auto;}
+  .tlabel{font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-right:2px;}
+  .sep{width:1px;height:20px;background:var(--border);margin:0 4px;}
+  .legend{display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:5px;}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block;}
+
+  /* ---------- 通道图 ---------- */
+  .chart{flex:1;min-height:0;overflow:auto;padding:8px 14px 6px;background:var(--canvas);scrollbar-width:thin;}
+  .chart::-webkit-scrollbar{width:10px;}
+  .chart::-webkit-scrollbar-thumb{background:#2b3a4f;border-radius:5px;}
+  .ruler{display:flex;gap:6px;margin-bottom:3px;}
+  .ruler .lab{width:196px;flex:0 0 196px;}
+  .ruler .cells{flex:1;display:grid;grid-template-columns:repeat(32,1fr);gap:2px;min-width:0;}
+  .ruler .cell{font-size:9px;color:var(--dim);text-align:center;font-family:var(--mono);height:13px;line-height:13px;}
+
+  .row{display:flex;gap:6px;align-items:stretch;margin-bottom:3px;}
+  .row .lab{width:196px;flex:0 0 196px;display:flex;align-items:center;gap:5px;padding:2px 6px;
+    border-radius:6px;background:var(--panel3);border:1px solid #23314a;min-width:0;}
+  .row.sel .lab{border-color:var(--accent);}
+  .row .dot{width:9px;height:9px;border-radius:3px;flex:0 0 9px;box-shadow:0 0 0 1px rgba(255,255,255,.16);}
+  .row .nm{font-size:12px;font-weight:600;color:#dbe7f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .row .tag{font-size:9.5px;border-radius:20px;padding:1px 6px;color:#9fb8d8;background:#1e2b3f;flex:0 0 auto;}
+  .row .tag.out{color:#ffe9b8;background:#3a2f12;}
+  .row .tag.off{color:#7c90ad;background:#1b2230;}
+  .row .w{font-family:var(--mono);font-size:11px;color:#9fb8d8;min-width:14px;text-align:center;}
+  .row .lab .sp{flex:1;}
+  .row .lab button{padding:0 5px;font-size:11px;line-height:17px;border-radius:4px;}
+  .row.off{opacity:.5;}
+  .row .cells{flex:1;display:grid;grid-template-columns:repeat(32,1fr);gap:2px;min-width:0;}
+  .cell{height:27px;border-radius:3px;background:#111a27;border:1px solid #1c2637;
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);
+    font-size:9.5px;color:#2f4259;cursor:pointer;position:relative;user-select:none;}
+  .cell:hover{border-color:#3d5a80;color:#9fb8d8;}
+  .cell.on{color:#dff1ff;}
+  .cell.on.in{background:rgba(59,130,196,.26);border-color:#2e5f86;}
+  .cell.on.out{background:rgba(58,167,109,.24);border-color:#2c6248;}
+  .cell.sel{outline:2px solid #fbbf24;outline-offset:-1px;background:rgba(251,191,36,.16);color:#ffe9b8;}
+  .cell .g{position:absolute;top:0;right:2px;font-size:8.5px;color:#ffe9b8;font-weight:700;line-height:1.1;}
+  .cell .fd{position:absolute;bottom:1px;left:2px;display:flex;gap:1px;}
+  .cell .fd i{width:4px;height:4px;border-radius:1px;display:block;}
+
+  .matchrow{align-items:center;margin:5px 0 5px;}
+  .matchrow .lab{background:none;border:none;font-size:10.5px;color:var(--dim);justify-content:flex-end;}
+  .matchrow .cells .cell{height:9px;border-radius:2px;background:#0d1622;border-color:#141f2d;cursor:default;}
+  .matchrow .cells .cell.m{background:#14532d;border-color:#22c55e;box-shadow:0 0 5px rgba(34,197,94,.35);}
+
+  .problems{flex:0 0 auto;background:var(--panel);border-top:1px solid var(--border);max-height:118px;overflow:auto;}
+  .phd{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;gap:8px;
+    padding:6px 14px;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted);}
+  .phd b{color:#dbe7f7;}
+  .plist{padding:3px 14px 7px;display:flex;flex-direction:column;gap:2px;}
+  .prow{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#9fb8d8;padding:1px 0;}
+  .prow .k{width:44px;flex:0 0 44px;font-size:10px;border-radius:20px;padding:1px 7px;text-align:center;}
+  .k.err{background:#3a1a1a;color:#f08a8a;} .k.warn{background:#3a2f12;color:#fbbf24;}
+  .k.info{background:#12291f;color:#7dd3a0;}
+  .prow .loc{margin-left:auto;font-size:11px;padding:1px 8px;}
+
+  /* ---------- 显微镜 ---------- */
+  .hudwrap{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--canvas);}
+  .hud{width:min(1000px,100%);border:1px solid #2b3f57;border-radius:14px;background:#0b1520;
+    box-shadow:0 18px 50px rgba(0,0,0,.5),inset 0 0 0 1px rgba(125,211,160,.06);overflow:hidden;}
+  .hudhd{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid #1d2c3e;
+    background:linear-gradient(180deg,#102030,#0c1725);}
+  .hudhd .eye{width:22px;height:22px;border-radius:50%;border:2px solid #3f6b52;display:flex;
+    align-items:center;justify-content:center;color:#7dd3a0;font-size:12px;}
+  .hudhd b{color:#cfe6ff;font-size:13px;letter-spacing:.4px;}
+  .hudhd .sub{color:#5f8a74;font-size:11.5px;}
+  .hudhd .sp{flex:1;}
+  .hudbody{padding:18px 16px 16px;}
+  .oneline{display:grid;grid-template-columns:repeat(128,1fr);gap:1px;height:26px;
+    background:#0a0f17;border:1px solid #1d2c3e;border-radius:6px;padding:3px;overflow:hidden;}
+  .oneline i{background:#131d2b;border-radius:1px;display:block;}
+  .oneline i.hi{background:#fbbf24;box-shadow:0 0 6px rgba(251,191,36,.6);}
+  .oneline i.bus{background:#1e4a38;}
+  .hudscale{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9.5px;
+    color:#3f5570;margin-top:3px;padding:0 4px;}
+  .hudgrid{display:flex;gap:18px;margin-top:14px;align-items:flex-start;flex-wrap:wrap;}
+  .hudbits{display:flex;gap:4px;flex-wrap:wrap;flex:1;min-width:220px;}
+  .hbit{min-width:36px;height:34px;border-radius:6px;background:#0f1b29;border:1px solid #24384f;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:13px;font-weight:700;color:#cfe6ff;}
+  .hbit small{font-size:8.5px;color:#4f6c8c;font-weight:400;}
+  .hudside{width:270px;flex:0 0 270px;font-size:11.5px;color:#8fb6d8;line-height:1.85;}
+  .hudside .il{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #1d2c3e;padding:2px 0;}
+  .hudside .il b{font-family:var(--mono);color:#cfe6ff;font-weight:600;}
+  .hudfoot{padding:9px 16px;border-top:1px solid #1d2c3e;font-size:11px;color:#5f8a74;}
+  .hudwarn{margin-top:12px;font-size:11.5px;color:#fbbf24;line-height:1.7;}
+
+  .statusbar{flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:5px 14px;background:var(--panel);
+    border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);}
+  .statusbar .msg{flex:1;color:#8aa3c2;font-family:var(--mono);}
+  kbd{background:var(--field);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;
+    padding:1px 5px;font-family:var(--mono);font-size:10.5px;color:#9fb8d8;}
+  .toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);background:#3a1a1a;
+    border:1px solid #b91c1c;color:#fecaca;border-radius:8px;padding:7px 14px;font-size:12px;
+    opacity:0;pointer-events:none;transition:.16s;z-index:50;}
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand"><span>⬢</span>线缆箱</div>
+    <button class="tab active" data-page="chart"><span>⠿</span>通道图</button>
+    <button class="tab" data-page="hud"><span>◎</span>显微镜</button>
+    <div class="hspacer"></div>
+    <div class="hgroup">
+      <span>入重叠时</span>
+      <div class="seg" id="mergeSeg">
+        <button data-merge="or" class="active">或</button>
+        <button data-merge="and">与</button>
+      </div>
+      <span class="stat" id="stIn">入 <b>3 面 · 28 位</b></span>
+      <span class="stat" id="stOut">出 <b>3 面 · 32 位</b></span>
+      <span class="stat" id="stMatch">匹配 <b>28 列</b></span>
+      <span class="stat bad" id="stProb">问题 <b>0</b></span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== 通道图 ==================== -->
+    <section class="page active" id="page-chart">
+      <div class="toolbar">
+        <span class="tlabel">位段</span>
+        <div class="seg" id="pageSeg"></div>
+        <div class="sep"></div>
+        <button id="btnCopy">⧉ 复制选中面</button>
+        <button id="btnDelCopy" class="danger">删除副本</button>
+        <div class="sep"></div>
+        <button id="btnArrange">一键排布</button>
+        <button id="btnClear">全部清空</button>
+        <div class="sep"></div>
+        <div class="legend">
+          <span><i class="sw" style="background:#3b82c4"></i>入</span>
+          <span><i class="sw" style="background:#3aa76d"></i>出</span>
+          <span><i class="sw" style="background:#22c55e"></i>同列＝接通</span>
+          <span><i class="sw" style="background:#fbbf24"></i>入重叠</span>
+        </div>
+      </div>
+
+      <div class="chart" id="chart"></div>
+
+      <div class="problems">
+        <div class="phd"><b>检查</b><span id="probHead">—</span>
+          <span style="margin-left:auto;font-size:11px;color:#4a5c75">点一位 = 选中该面连续一段 · 拖多位 = 多选 · 双击 = 只选一位</span></div>
+        <div class="plist" id="probList"></div>
+      </div>
+
+      <div class="statusbar">
+        <span id="selInfo" class="stat" style="border-radius:6px">选中 <b>无</b></span>
+        <span class="msg" id="msg">同一个位置：上面有入、下面有出，就算这一位接通</span>
+        <span><kbd>Esc</kbd> 取消</span>
+        <span><kbd>Del</kbd> 删副本</span>
+      </div>
+    </section>
+
+    <!-- ==================== 显微镜 ==================== -->
+    <section class="page" id="page-hud">
+      <div class="toolbar">
+        <span class="tlabel">正对</span>
+        <div class="seg" id="faceSeg"></div>
+        <div class="sep"></div>
+        <span style="font-size:11.5px;color:var(--muted)">佩戴显微镜看向某面时，只显示这一面的一行通道图</span>
+        <span style="margin-left:auto;font-size:11.5px;color:var(--dim)">每 0.9 秒刷新</span>
+      </div>
+      <div class="hudwrap">
+        <div class="hud">
+          <div class="hudhd">
+            <div class="eye">◎</div>
+            <b id="hudTitle">显微镜 · 正对 南面</b>
+            <span class="sub" id="hudSub">输入 · 8 位</span>
+            <span class="sp"></span>
+            <span class="sub" id="hudNow">当前 0x00</span>
+          </div>
+          <div class="hudbody">
+            <div class="oneline" id="hudLine"></div>
+            <div class="hudscale"><span>0</span><span>32</span><span>64</span><span>96</span><span>127</span></div>
+            <div class="hudgrid">
+              <div class="hudbits" id="hudBits"></div>
+              <div class="hudside" id="hudSide"></div>
+            </div>
+            <div class="hudwarn" id="hudWarn"></div>
+          </div>
+          <div class="hudfoot">只读视图 · 接线回「通道图」页 · Esc 收起显微镜</div>
+        </div>
+      </div>
+      <div class="statusbar">
+        <span class="msg" id="hudMsg">黄色 = 这一面占用的位</span>
+        <span><kbd>1-6</kbd> 换面</span>
+        <span><kbd>Esc</kbd> 收起</span>
+      </div>
+    </section>
+  </main>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* =========================================================
+   数据：六个面，每位一个位置（列号 0–127）
+   ========================================================= */
+const BUS_BITS = 128, PAGE_COLS = 32, PAGES = BUS_BITS / PAGE_COLS;
+const FACE_DEF = [
+  { key:'up',    name:'上面', color:'#8b5cf6', dir:'+Y' },
+  { key:'down',  name:'下面', color:'#3aa76d', dir:'-Y' },
+  { key:'south', name:'南面', color:'#3b82c4', dir:'+Z' },
+  { key:'north', name:'北面', color:'#e08a2b', dir:'-Z' },
+  { key:'east',  name:'东面', color:'#d9534f', dir:'+X' },
+  { key:'west',  name:'西面', color:'#5c6b80', dir:'-X' },
+];
+const COPY_COLORS = ['#38bdf8', '#a78bfa', '#f472b6', '#facc15', '#34d399'];
+const range = (n, s) => Array.from({ length:n }, (_, i) => s + i);
+
+/* 示例：南入 0–7，下入 2–5（与南同列 → 合并），西入 16–31，
+   北出 0–7、东出 0–7（同列送两面 → 扇出），上出 24–39（32–39 没有入 → 少了） */
+let faces = [
+  { id:'south', name:'南面', role:'in',  color:'#3b82c4', bits:range(8, 0)  },
+  { id:'down',  name:'下面', role:'in',  color:'#3aa76d', bits:range(4, 2)  },
+  { id:'west',  name:'西面', role:'in',  color:'#5c6b80', bits:range(16, 16) },
+  { id:'north', name:'北面', role:'out', color:'#e08a2b', bits:range(8, 0)  },
+  { id:'east',  name:'东面', role:'out', color:'#d9534f', bits:range(8, 0)  },
+  { id:'up',    name:'上面', role:'out', color:'#8b5cf6', bits:range(16, 24) },
+];
+let page = 0, mergeMode = 'or';
+let sel = null;            /* {id, cols:[列号...]} */
+let drag = null;           /* 指针拖拽中 */
+let hudFace = 'south';
+let values = {};           /* 入面: [每位的值] */
+let copySeq = 0;
+let skipClickUntil = 0;
+
+const $ = id => document.getElementById(id);
+const hex = n => '0x' + n.toString(16).toUpperCase();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const byId = id => faces.find(f => f.id === id);
+const defOf = id => FACE_DEF.find(d => d.key === id);
+
+/* =========================================================
+   值
+   ========================================================= */
+function rollValues(){
+  for (const f of faces){
+    if (f.role !== 'in') continue;
+    let s = (Date.now() / 900 | 0) * 2654435761 + f.id.length * 97;
+    s >>>= 0;
+    values[f.id] = f.bits.map(() => {
+      s = (s * 1103515245 + 12345) >>> 0;
+      return (s >>> 16) & 1;
+    });
+  }
+}
+function faceVal(f){
+  const v = values[f.id] || [];
+  let n = 0;
+  v.forEach((b, i) => { if (b) n |= (1 << i); });
+  return n;
+}
+/** 每一列的入来源与合并后的值 */
+function busMap(){
+  const cols = Array.from({ length:BUS_BITS }, () => []);
+  for (const f of faces){
+    if (f.role !== 'in') continue;
+    f.bits.forEach((c, bit) => {
+      if (c < 0 || c >= BUS_BITS) return;
+      cols[c].push({ id:f.id, bit, v:((values[f.id] || [])[bit] || 0) });
+    });
+  }
+  return cols.map(srcs => {
+    let v = 0;
+    if (srcs.length){
+      v = srcs[0].v;
+      for (let i = 1; i < srcs.length; i++) v = mergeMode === 'and' ? (v & srcs[i].v) : (v | srcs[i].v);
+    }
+    return { srcs, v };
+  });
+}
+function outVal(f, bus){
+  let n = 0;
+  f.bits.forEach((c, bit) => {
+    if (c >= 0 && c < BUS_BITS && bus[c].srcs.length && bus[c].v) n |= (1 << bit);
+  });
+  return n;
+}
+
+/* =========================================================
+   检查
+   ========================================================= */
+function check(){
+  const bus = busMap();
+  const out = { orphan: new Map(), dup: new Map(), merged: 0, fanout: 0 };
+  for (const f of faces){
+    if (f.role !== 'out') continue;
+    const miss = f.bits.filter(c => !(bus[c] && bus[c].srcs.length)).length;
+    if (miss) out.orphan.set(f.id, miss);
+  }
+  for (const f of faces){
+    if (f.role === 'off') continue;
+    const seen = new Set(), d = [];
+    f.bits.forEach((c, bit) => { if (seen.has(c)) d.push(bit); seen.add(c); });
+    if (d.length) out.dup.set(f.id, d.length);
+  }
+  for (let c = 0; c < BUS_BITS; c++){
+    if (bus[c].srcs.length > 1) out.merged++;
+    const readers = faces.filter(f => f.role === 'out' && f.bits.includes(c)).length;
+    if (readers > 1) out.fanout++;
+  }
+  return out;
+}
+
+/* =========================================================
+   渲染：通道图
+   ========================================================= */
+function visibleFaces(){
+  return [
+    ...faces.filter(f => f.role === 'in'),
+    ...faces.filter(f => f.role === 'out'),
+    ...faces.filter(f => f.role === 'off'),
+  ];
+}
+function renderPages(){
+  $('pageSeg').innerHTML = Array.from({ length:PAGES }, (_, i) =>
+    `<button data-pg="${i}" class="${page === i ? 'active' : ''}">${i * PAGE_COLS}–${(i + 1) * PAGE_COLS - 1}</button>`).join('');
+}
+function cellHtml(f, c, bus){
+  const col = page * PAGE_COLS + c;
+  const on = f.bits.includes(col);
+  const isSel = sel && sel.id === f.id && sel.cols.includes(col);
+  let cls = 'cell';
+  if (on) cls += ' on ' + f.role;
+  if (isSel) cls += ' sel';
+  let glyph = '';
+  if (on && f.role === 'in' && bus[col].srcs.length > 1) glyph = `<span class="g">${mergeMode === 'and' ? '∧' : '∨'}</span>`;
+  let fan = '';
+  if (on && f.role === 'out'){
+    const readers = faces.filter(x => x.role === 'out' && x.bits.includes(col));
+    if (readers.length > 1) fan = `<span class="fd">${readers.map(x => `<i style="background:${x.color}"></i>`).join('')}</span>`;
+  }
+  return `<div class="${cls}" data-face="${f.id}" data-col="${col}">${col}${glyph}${fan}</div>`;
+}
+function renderChart(){
+  const bus = busMap();
+  let h = `<div class="ruler"><div class="lab"></div><div class="cells">` +
+    Array.from({ length:PAGE_COLS }, (_, c) => `<div class="cell">${page * PAGE_COLS + c}</div>`).join('') +
+    `</div></div>`;
+
+  const list = visibleFaces();
+  let matchOpen = false;
+  for (const f of list){
+    if (!matchOpen && f.role === 'out'){
+      matchOpen = true;
+      h += `<div class="row matchrow" id="matchRow"><div class="lab">同列接通</div><div class="cells">`;
+      for (let c = 0; c < PAGE_COLS; c++){
+        const col = page * PAGE_COLS + c;
+        const inAny = faces.some(x => x.role === 'in' && x.bits.includes(col));
+        const outAny = faces.some(x => x.role === 'out' && x.bits.includes(col));
+        h += `<div class="cell ${inAny && outAny ? 'm' : ''}"></div>`;
+      }
+      h += `</div></div>`;
+    }
+    const def = defOf(f.id) || { name:f.name, color:f.color, dir:'' };
+    const isCopy = !!f.copy;
+    const tag = f.role === 'off' ? '<span class="tag off">关</span>'
+      : f.role === 'in' ? '<span class="tag">入</span>' : '<span class="tag out">出</span>';
+    h += `<div class="row ${f.role} ${sel && sel.id === f.id ? 'sel' : ''} ${f.role === 'off' ? 'off' : ''}" data-face="${f.id}">
+      <div class="lab">
+        <span class="dot" style="background:${f.role === 'off' ? '#2b3a4f' : f.color}"></span>
+        <span class="nm">${esc(f.name)}</span>${tag}
+        <span class="sp"></span>
+        <button data-width="-1" title="少一位">−</button><span class="w">${f.bits.length}</span><button data-width="1" title="多一位">＋</button>
+        ${f.role === 'in' ? `<button data-copy="${f.id}" title="复制这个面">⧉</button>` : ''}
+        ${isCopy ? `<button data-del="${f.id}" class="danger" title="删除副本">×</button>` : ''}
+      </div>
+      <div class="cells">${Array.from({ length:PAGE_COLS }, (_, c) => cellHtml(f, c, bus)).join('')}</div>
+    </div>`;
+  }
+  /* 没有出时，匹配条也画出来 */
+  if (!matchOpen){
+    h += `<div class="row matchrow"><div class="lab">同列接通</div><div class="cells">` +
+      Array.from({ length:PAGE_COLS }, () => `<div class="cell"></div>`).join('') + `</div></div>`;
+  }
+  $('chart').innerHTML = h;
+}
+
+/* =========================================================
+   渲染：统计 / 问题 / 状态
+   ========================================================= */
+function renderStats(){
+  const ins = faces.filter(f => f.role === 'in'), outs = faces.filter(f => f.role === 'out');
+  const p = check();
+  const problems = [...p.orphan.values()].reduce((a, b) => a + b, 0) +
+                   [...p.dup.values()].reduce((a, b) => a + b, 0);
+  const matched = (() => {
+    let m = 0;
+    for (let c = 0; c < BUS_BITS; c++){
+      if (faces.some(f => f.role === 'in' && f.bits.includes(c)) &&
+          faces.some(f => f.role === 'out' && f.bits.includes(c))) m++;
+    }
+    return m;
+  })();
+  $('stIn').innerHTML = `入 <b>${ins.length} 面 · ${ins.reduce((a, f) => a + f.bits.length, 0)} 位</b>`;
+  $('stOut').innerHTML = `出 <b>${outs.length} 面 · ${outs.reduce((a, f) => a + f.bits.length, 0)} 位</b>`;
+  $('stMatch').innerHTML = `匹配 <b>${matched} 列</b>`;
+  const st = $('stProb');
+  st.className = 'stat ' + (problems ? 'bad' : (p.merged || p.fanout) ? 'warn' : 'ok');
+  st.innerHTML = `问题 <b>${problems}</b>`;
+  $('probHead').textContent = `${problems} 个问题 · ${p.merged} 列合并 · ${p.fanout} 列扇出`;
+
+  const nameOf = id => (byId(id) || {}).name || id;
+  const rows = [];
+  if (p.orphan.size){
+    rows.push({ k:'err', t:'少了', d: [...p.orphan].map(([id, n]) => `${nameOf(id)} 有 ${n} 位没有入`).join('；'), c:null });
+  }
+  if (p.dup.size){
+    rows.push({ k:'err', t:'多了', d: [...p.dup].map(([id, n]) => `${nameOf(id)} 有 ${n} 位接到同一列`).join('；'), c:null });
+  }
+  if (p.merged){
+    rows.push({ k:'warn', t:'合并', d:`入重叠 ${p.merged} 列，按「${mergeMode === 'and' ? '与' : '或'}」合并后再出（不算错）`, c:firstMerged() });
+  }
+  if (p.fanout){
+    rows.push({ k:'info', t:'扇出', d:`出重叠 ${p.fanout} 列，同一列送两个面（不算错）`, c:firstFanout() });
+  }
+  if (!rows.length) rows.push({ k:'info', t:'正常', d:'每一列都有来源，没有发现问题', c:null });
+  $('probList').innerHTML = rows.map(r => `<div class="prow"><span class="k ${r.k}">${r.t}</span><span>${esc(r.d)}</span>
+    ${r.c != null ? `<button class="loc" data-goto="${r.c}">定位</button>` : ''}</div>`).join('');
+}
+function firstMerged(){
+  const bus = busMap();
+  for (let c = 0; c < BUS_BITS; c++) if (bus[c].srcs.length > 1) return c;
+  return null;
+}
+function firstFanout(){
+  for (let c = 0; c < BUS_BITS; c++){
+    const n = faces.filter(f => f.role === 'out' && f.bits.includes(c)).length;
+    if (n > 1) return c;
+  }
+  return null;
+}
+function renderSelInfo(){
+  if (!sel){ $('selInfo').innerHTML = '选中 <b>无</b>'; return; }
+  const f = byId(sel.id);
+  const cols = sel.cols.slice().sort((a, b) => a - b);
+  $('selInfo').innerHTML = `选中 <b>${esc(f.name)} · ${cols.length} 位</b>`;
+  $('msg').textContent = `${f.name}：${cols[0]}–${cols[cols.length - 1]} 位 · 拖动可整段移动，双击可只选一位`;
+}
+
+/* =========================================================
+   显微镜
+   ========================================================= */
+function renderFaceSeg(){
+  $('faceSeg').innerHTML = FACE_DEF.map(d => {
+    const f = byId(d.key);
+    return `<button data-hf="${d.key}" class="${hudFace === d.key ? 'active' : ''}" ${!f || f.role === 'off' ? 'disabled' : ''}>${d.name}</button>`;
+  }).join('');
+}
+function renderHud(){
+  renderFaceSeg();
+  const f = byId(hudFace) || faces[0];
+  const def = defOf(f.id) || { name:f.name, dir:'' };
+  const bus = busMap();
+  const isIn = f.role === 'in';
+  const val = isIn ? faceVal(f) : outVal(f, bus);
+
+  $('hudTitle').textContent = '显微镜 · 正对 ' + def.name;
+  $('hudSub').textContent = (f.role === 'off' ? '未启用' : isIn ? '输入' : '输出') + ' · ' + f.bits.length + ' 位';
+  $('hudNow').textContent = '当前 ' + hex(val);
+
+  let line = '';
+  const set = new Set(f.bits);
+  for (let c = 0; c < BUS_BITS; c++){
+    line += `<i class="${set.has(c) ? 'hi' : bus[c].srcs.length ? 'bus' : ''}"></i>`;
+  }
+  $('hudLine').innerHTML = line;
+
+  $('hudBits').innerHTML = f.bits.map((c, bit) => {
+    const v = isIn ? (((values[f.id] || [])[bit]) || 0) : ((bus[c] && bus[c].srcs.length && bus[c].v) ? 1 : 0);
+    return `<span class="hbit">${v}<small>第 ${c} 位</small></span>`;
+  }).join('');
+
+  const lo = f.bits.length ? Math.min(...f.bits) : null;
+  const hi = f.bits.length ? Math.max(...f.bits) : null;
+  const merged = f.bits.filter(c => bus[c].srcs.length > 1).length;
+  const fans = f.bits.filter(c => faces.filter(x => x.role === 'out' && x.bits.includes(c)).length > 1).length;
+  $('hudSide').innerHTML = `
+    <div class="il"><span>面</span><b>${def.name}（${def.dir}）</b></div>
+    <div class="il"><span>角色</span><b>${f.role === 'off' ? '关' : isIn ? '入 · 写进总线' : '出 · 从总线读'}</b></div>
+    <div class="il"><span>占的位</span><b>${hi == null ? '没接' : lo + '–' + hi}</b></div>
+    <div class="il"><span>位数</span><b>${f.bits.length}</b></div>
+    <div class="il"><span>合并</span><b>${merged} 位</b></div>
+    <div class="il"><span>扇出</span><b>${fans} 位</b></div>
+    <div class="il"><span>当前值</span><b>${hex(val)}</b></div>`;
+
+  const miss = isIn ? 0 : f.bits.filter(c => !bus[c].srcs.length).length;
+  $('hudWarn').textContent = miss ? `这面有 ${miss} 位在这一列上没有入信号（恒为 0）`
+    : merged ? `这面有 ${merged} 位与别的入同列，按「${mergeMode === 'and' ? '与' : '或'}」合并`
+    : '';
+  $('hudMsg').textContent = `黄色 = ${def.name}占用的位；深绿 = 别的入面在写这一列`;
+}
+
+/* =========================================================
+   总渲染
+   ========================================================= */
+function renderAll(){
+  renderPages();
+  renderChart();
+  renderStats();
+  renderSelInfo();
+  renderHud();
+}
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* =========================================================
+   选中与移动
+   ========================================================= */
+function runOf(f, col){
+  const set = new Set(f.bits);
+  let lo = col, hi = col;
+  while (set.has(lo - 1)) lo--;
+  while (set.has(hi + 1)) hi++;
+  return f.bits.filter(c => c >= lo && c <= hi).sort((a, b) => a - b);
+}
+function selectRun(f, col){
+  const cols = runOf(f, col);
+  sel = cols.length ? { id:f.id, cols } : null;
+  renderAll();
+}
+function selectRange(f, a, b){
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  const cols = f.bits.filter(c => c >= lo && c <= hi).sort((x, y) => x - y);
+  sel = cols.length ? { id:f.id, cols } : null;
+  renderAll();
+}
+function moveSel(delta){
+  if (!sel || !delta) return;
+  const f = byId(sel.id);
+  const chosen = new Set(sel.cols);
+  const next = f.bits.map(c => chosen.has(c) ? c + delta : c);
+  if (next.some(c => c < 0 || c >= BUS_BITS)){ toast('放不下：会超出 0–' + (BUS_BITS - 1)); return; }
+  if (new Set(next).size !== next.length){ toast('多了：同一面有两位落到同一列'); return; }
+  f.bits = next;
+  sel = { id:sel.id, cols:sel.cols.map(c => c + delta) };
+  renderAll();
+}
+
+/* =========================================================
+   交互
+   ========================================================= */
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + t.dataset.page));
+  if (t.dataset.page === 'hud') renderHud();
+});
+$('mergeSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-merge]'); if (!b) return;
+  mergeMode = b.dataset.merge;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('active', x === b));
+  renderAll();
+});
+$('pageSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-pg]'); if (!b) return;
+  page = +b.dataset.pg; renderAll();
+});
+$('btnArrange').onclick = () => {
+  let c = 0;
+  for (const f of faces) if (f.role === 'in'){ f.bits = range(f.bits.length, c); c += f.bits.length; }
+  sel = null; renderAll();
+  toast('已把入面依次铺到前段（出面的读位不变）');
+};
+$('btnClear').onclick = () => {
+  for (const f of faces){ if (f.role !== 'off') f.bits = range(f.bits.length, 0); }
+  sel = null; renderAll();
+};
+$('btnCopy').onclick = () => {
+  if (!sel){ toast('先选中一个入面（点它的一位）'); return; }
+  const f = byId(sel.id);
+  if (f.role !== 'in'){ toast('只能复制入面'); return; }
+  const used = new Set(faces.flatMap(x => x.bits));
+  let start = Math.max(...f.bits) + 1;
+  while (start < BUS_BITS && used.has(start)) start++;
+  if (start + f.bits.length > BUS_BITS) start = 0;
+  const id = 'copy' + (++copySeq);
+  const color = COPY_COLORS[(copySeq - 1) % COPY_COLORS.length];
+  faces.push({ id, name:f.name + ' 副本', role:'in', color, copy:true, bits:range(f.bits.length, start) });
+  rollValues();
+  sel = { id, cols:range(f.bits.length, start) };
+  renderAll();
+  toast('已复制 ' + f.name + ' → ' + (f.name + ' 副本') + '（可单独拖动）');
+};
+$('btnDelCopy').onclick = () => {
+  const f = sel ? byId(sel.id) : null;
+  if (!f || !f.copy){ toast('先选中一个副本（点它的一位）'); return; }
+  faces = faces.filter(x => x.id !== f.id);
+  delete values[f.id];
+  sel = null; renderAll();
+};
+$('chart').addEventListener('click', e => {
+  if (performance.now() < skipClickUntil) return;
+  const w = e.target.closest('[data-width]');
+  if (w){
+    const row = w.closest('.row'), f = byId(row.dataset.face);
+    const d = +w.dataset.width;
+    if (d > 0){
+      const max = Math.max(...f.bits);
+      if (max + 1 >= BUS_BITS || f.bits.includes(max + 1)){ toast('右边没有空位可加'); return; }
+      f.bits.push(max + 1); rollValues();
+    } else {
+      if (f.bits.length <= 1){ toast('至少保留 1 位'); return; }
+      f.bits = f.bits.filter(c => c !== Math.max(...f.bits)); rollValues();
+    }
+    sel = null; renderAll(); return;
+  }
+  const cp = e.target.closest('[data-copy]');
+  if (cp){ const f = byId(cp.dataset.copy); sel = { id:f.id, cols:f.bits.slice() }; $('btnCopy').click(); return; }
+  const del = e.target.closest('[data-del]');
+  if (del){ const f = byId(del.dataset.del); faces = faces.filter(x => x.id !== f.id); delete values[f.id]; sel = null; renderAll(); return; }
+  const cell = e.target.closest('.cell[data-face]');
+  if (!cell){ return; }
+  const f = byId(cell.dataset.face);
+  if (!f || f.role === 'off') return;
+  const col = +cell.dataset.col;
+  if (sel && sel.id === f.id && sel.cols.includes(col)) return;   /* 拖动已在 pointerup 处理 */
+  selectRun(f, col);
+});
+$('chart').addEventListener('dblclick', e => {
+  const cell = e.target.closest('.cell[data-face]');
+  if (!cell) return;
+  const f = byId(cell.dataset.face);
+  if (!f || f.role === 'off') return;
+  sel = { id:f.id, cols:[+cell.dataset.col] };
+  renderAll();
+  toast('已只选这一位（可单独拖走）');
+});
+
+/* 指针：拖选 / 拖动整段 */
+$('chart').addEventListener('pointerdown', e => {
+  const cell = e.target.closest('.cell[data-face]');
+  if (!cell || e.button === 2) return;
+  const f = byId(cell.dataset.face);
+  if (!f || f.role === 'off') return;
+  const col = +cell.dataset.col;
+  const inSel = sel && sel.id === f.id && sel.cols.includes(col);
+  drag = { id:f.id, startCol:col, lastCol:col, mode:inSel ? 'move' : 'select', moved:false };
+  if (drag.mode === 'select'){ sel = { id:f.id, cols:[col] }; renderAll(); }
+  e.preventDefault();
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const cell = el && el.closest ? el.closest('.cell[data-face]') : null;
+  if (!cell) return;
+  if (+cell.dataset.col !== drag.lastCol) drag.moved = true;
+  drag.lastCol = +cell.dataset.col;
+  if (drag.mode === 'select' && cell.dataset.face === drag.id){
+    selectRange(byId(drag.id), drag.startCol, drag.lastCol);
+  }
+});
+window.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.mode === 'move'){
+    if (!d.moved) return;
+    moveSel(d.lastCol - d.startCol);
+    skipClickUntil = performance.now() + 320;
+    return;
+  }
+  if (!d.moved){
+    const f = byId(d.id);
+    selectRun(f, d.startCol);
+  } else {
+    skipClickUntil = performance.now() + 320;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'Escape'){ sel = null; renderAll(); return; }
+  if (e.key === 'Delete'){ $('btnDelCopy').click(); return; }
+  if (/^[1-6]$/.test(e.key)){
+    const d = FACE_DEF[+e.key - 1];
+    const f = byId(d.key);
+    if (f && f.role !== 'off'){ hudFace = f.id; renderHud(); }
+  }
+});
+$('probList').addEventListener('click', e => {
+  const goto = e.target.closest('[data-goto]');
+  if (!goto) return;
+  page = Math.floor(+goto.dataset.goto / PAGE_COLS);
+  renderAll();
+  toast('已跳到第 ' + goto.dataset.goto + ' 位所在段');
+});
+$('faceSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-hf]'); if (!b) return;
+  hudFace = b.dataset.hf; renderHud();
+});
+
+/* 值动画 */
+rollValues();
+renderAll();
+setInterval(() => { rollValues(); renderChart(); renderStats(); renderHud(); }, 900);
+</script>
+</body>
+</html>

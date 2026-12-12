@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>输入控制器 / 数据终端 · 统一外壳 · LogicBlock</title>
+<style>
+  /* ============ 共用样式件（与 10_内存集与移位寄存器.html 同族） ============ */
+  :root{
+    --bg:#0d1219; --panel:#141b26; --panel2:#1a2331; --panel3:#17202f; --field:#0e1621; --canvas:#0a0f17;
+    --border:#25303f; --border2:#2a3a52;
+    --text:#d6e0ee; --muted:#6b7f9e; --dim:#4a5c75;
+    --accent:#3b82f6; --green:#22c55e; --amber:#f59e0b; --red:#ef4444;
+    --rw:#7dd3a0; --ro:#7dd3fc; --wo:#fbbf24; --no:#f08a8a;
+    --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;}
+  .app{display:flex;flex-direction:column;height:100vh;}
+
+  header{flex:0 0 auto;display:flex;align-items:flex-end;gap:4px;padding:10px 14px 0;
+    background:var(--panel);border-bottom:1px solid var(--border);}
+  .brand{font-weight:700;letter-spacing:.4px;color:#e8f0ff;display:flex;align-items:center;gap:7px;
+    margin-right:14px;align-self:center;padding-bottom:9px;white-space:nowrap;}
+  .brand span{font-size:17px;}
+  .brand em{font-style:normal;font-weight:500;color:var(--muted);font-size:12px;}
+  .hspacer{flex:1;}
+  .hgroup{display:flex;align-items:center;gap:8px;align-self:center;padding-bottom:8px;color:var(--muted);font-size:12px;}
+  .seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;}
+  .seg button{border:none;border-radius:0;background:var(--panel2);padding:5px 11px;}
+  .seg button.active{background:var(--accent);color:#fff;}
+  .stat{display:inline-flex;align-items:center;gap:5px;background:var(--field);border:1px solid var(--border);
+    border-radius:20px;padding:2px 10px;font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .stat b{font-family:var(--mono);color:#9fb8d8;font-weight:600;}
+  .stat.live b{color:var(--rw);}
+  .stat.ok{border-color:#26553f;background:#12291f;color:#86efac;}
+  .stat.warn{border-color:#7f1d1d;background:#3a1a1a;color:#fca5a5;}
+
+  button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;
+    padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;transition:.13s;white-space:nowrap;}
+  button:hover{background:#243147;border-color:#36465e;color:#fff;}
+  button:active{transform:translateY(1px);}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  button.primary{background:#1d4ed8;border-color:#2563eb;color:#fff;}
+  button.primary:hover{background:#2563eb;}
+  button.danger:hover{background:#7f1d1d;border-color:#b91c1c;color:#fecaca;}
+  button.on{background:#14532d;border-color:#22c55e;color:#86efac;}
+  input,select{background:var(--field);border:1px solid var(--border);color:var(--text);border-radius:6px;
+    padding:5px 8px;font-size:12px;font-family:inherit;outline:none;}
+  input:focus,select:focus{border-color:var(--accent);}
+  input::placeholder{color:var(--dim);}
+  input.bad{border-color:var(--red);background:#2a1417;}
+
+  main{flex:1;position:relative;min-height:0;overflow:hidden;}
+  .page{position:absolute;inset:0;display:none;}
+  .page.active{display:flex;}
+  .col{display:flex;flex-direction:column;min-height:0;min-width:0;flex:1;}
+
+  .toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;
+    background:var(--panel);border-bottom:1px solid var(--border);flex:0 0 auto;}
+  .sep{width:1px;height:20px;background:var(--border);margin:0 4px;}
+  .tlabel{font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-right:2px;}
+
+  /* ---------- 顶栏（唯一随设备变化的区域） ---------- */
+  .devtop{flex:0 0 auto;display:grid;grid-template-columns:minmax(300px,.85fr) minmax(430px,1.15fr);
+    gap:12px;padding:10px 14px;background:var(--panel3);border-bottom:1px solid var(--border);}
+  .devtop .cap{font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:7px;
+    display:flex;align-items:center;justify-content:space-between;}
+  .devtop .cap .pill{font-size:10px;background:#1e3a5f;color:#7dd3fc;border-radius:20px;padding:1px 8px;letter-spacing:.4px;text-transform:none;}
+
+  /* ---------- Hex ---------- */
+  .body{flex:1;display:flex;min-height:0;}
+  .hexwrap{flex:1;min-width:520px;position:relative;background:var(--canvas);overflow:auto;scrollbar-width:thin;}
+  .hexwrap::-webkit-scrollbar{width:11px;height:11px;}
+  .hexwrap::-webkit-scrollbar-track{background:var(--canvas);}
+  .hexwrap::-webkit-scrollbar-thumb{background:#2b3a4f;border-radius:6px;border:2px solid var(--canvas);}
+  .hexgrid{font-family:var(--mono);font-size:12.5px;line-height:24px;padding:6px 12px 30px;user-select:none;}
+  .hr{display:flex;align-items:center;height:24px;white-space:nowrap;}
+  .hr:nth-child(even){background:rgba(255,255,255,.012);}
+  .tag{width:104px;flex:0 0 104px;font-size:11px;color:var(--dim);user-select:none;}
+  .tag i{font-style:normal;padding:1px 6px;border-radius:20px;font-size:10px;}
+  .off{width:62px;flex:0 0 62px;color:var(--dim);letter-spacing:.2px;}
+  .hb{display:inline-flex;justify-content:center;align-items:center;width:21px;height:19px;border-radius:3px;
+    cursor:pointer;position:relative;margin-right:1px;}
+  .hb.b8{margin-right:8px;}
+  .hb:hover{background:rgba(59,130,246,.14);}
+  .hb.sel{background:rgba(59,130,246,.28);}
+  .hb.cur{box-shadow:inset 0 0 0 1px var(--accent);background:rgba(59,130,246,.20);color:#fff;}
+  .hb.ro{color:var(--ro);} .hb.rw{color:var(--rw);} .hb.wo{color:var(--wo);}
+  .hb.no{color:var(--no);text-decoration:line-through;text-decoration-color:#7f1d1d;}
+  .hb.free{color:#33445c;}
+  .hb.edited{box-shadow:inset 0 0 0 1px #64748b;}
+  .asc{margin-left:16px;padding-left:11px;border-left:1px solid var(--border);color:#5f7695;letter-spacing:.4px;}
+  .asc.ro{color:#4d8fb8;} .asc.rw{color:#4f9d76;} .asc.wo{color:#a5824a;} .asc.no{color:#8a5050;}
+  .legend{display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:5px;}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block;}
+
+  /* ---------- 侧栏 ---------- */
+  .side{width:372px;flex:0 0 372px;background:var(--panel);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;min-height:0;overflow:auto;scrollbar-width:thin;}
+  .side.right{border-right:none;border-left:1px solid var(--border);}
+  .sec{padding:12px 14px;border-bottom:1px solid var(--border);}
+  .sec h3{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:1px;color:var(--muted);
+    text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;}
+  .sec h3 .pill{font-size:10px;background:#1e3a5f;color:#7dd3fc;border-radius:20px;padding:1px 8px;
+    letter-spacing:.4px;text-transform:none;}
+  .card{background:var(--panel3);border:1px solid #23314a;border-radius:9px;padding:9px 10px;margin-bottom:8px;}
+  .card.sel{border-color:var(--accent);box-shadow:0 0 0 1px rgba(59,130,246,.25);}
+  .card.empty{color:var(--dim);border-style:dashed;}
+  .crow{display:flex;align-items:center;gap:7px;}
+  .crow .nm{flex:1;min-width:0;font-size:12.5px;color:#c9d9ee;font-weight:600;}
+  .crow .sz{font-family:var(--mono);font-size:11.5px;color:var(--muted);}
+  .il{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);padding:3px 0;}
+  .il b{color:#9fb8d8;font-family:var(--mono);font-weight:600;}
+  .il b.g{color:var(--rw);} .il b.r{color:#fca5a5;} .il b.a{color:var(--wo);}
+  .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
+  .sbc{display:flex;align-items:center;gap:4px;background:var(--field);border:1px solid var(--border);
+    border-radius:5px;padding:3px 5px;font-family:var(--mono);font-size:10.5px;color:#8aa3c2;cursor:pointer;}
+  .sbc:hover{border-color:#3d5a80;}
+  .sbc .d{width:6px;height:6px;border-radius:50%;flex:0 0 6px;}
+  .sbc .d.v{background:var(--green);} .sbc .d.dd{background:var(--accent);} .sbc .d.b{background:var(--amber);}
+  .sbc .d.o{background:#2b3a4f;}
+  .sbc.cur{border-color:var(--accent);background:#15253c;}
+  .hint{font-size:11px;color:var(--dim);line-height:1.65;margin-top:5px;}
+  .err{font-size:11.5px;color:#fca5a5;margin-top:6px;display:none;}
+  .err.show{display:block;}
+
+  /* ---------- 写入段表 ---------- */
+  .stbl{border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+  .srow,.shead{display:grid;grid-template-columns:24px 96px 74px 56px 66px;gap:5px;align-items:center;
+    padding:5px 7px;font-size:11.5px;border-bottom:1px solid var(--border);}
+  .shead{background:var(--field);color:var(--muted);font-size:10.5px;letter-spacing:.5px;}
+  .srow{cursor:pointer;background:var(--panel3);}
+  .srow:hover{background:#1c2739;}
+  .srow.sel{background:#15253c;box-shadow:inset 3px 0 0 var(--accent);}
+  .srow .id{font-family:var(--mono);color:var(--dim);}
+  .srow .ty{color:#c9d9ee;font-weight:600;}
+  .srow .ad{font-family:var(--mono);color:#7dd3fc;font-size:11px;}
+  .srow .ln{font-family:var(--mono);color:var(--muted);}
+  .srow .op{display:flex;gap:2px;justify-content:flex-end;}
+  .srow .op button{padding:0 4px;font-size:11px;border-radius:4px;line-height:16px;}
+  .sbody{max-height:196px;overflow:auto;scrollbar-width:thin;}
+
+  /* ---------- 附近设备 ---------- */
+  .dev{display:flex;align-items:center;gap:8px;background:var(--panel3);border:1px solid #23314a;
+    border-radius:8px;padding:6px 9px;margin-bottom:6px;cursor:pointer;}
+  .dev:hover{border-color:#3d5a80;}
+  .dev.sel{border-color:var(--accent);background:#15253c;}
+  .dev .ic{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+    font-size:12px;flex:0 0 24px;background:#1e3a5f;color:#7dd3fc;}
+  .dev.rack .ic{background:#3a2f12;color:var(--wo);}
+  .dev.reg .ic{background:#12291f;color:var(--rw);}
+  .dev .t{flex:1;min-width:0;}
+  .dev .t b{display:block;font-size:12px;color:#c9d9ee;}
+  .dev .t small{font-family:var(--mono);font-size:10.5px;color:var(--dim);}
+
+  /* ---------- 进度 / 容量 ---------- */
+  .prog{display:flex;gap:1px;height:14px;background:var(--field);border:1px solid var(--border);
+    border-radius:4px;padding:2px;overflow:hidden;}
+  .pcell{flex:1 1 0;min-width:1px;background:#1b2534;border-radius:1px;}
+  .pcell.done{background:var(--green);}
+  .pcell.now{background:var(--amber);}
+  .bar{height:9px;border-radius:5px;background:var(--field);border:1px solid var(--border);overflow:hidden;display:flex;}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#3b82f6);}
+  .bar.full i{background:linear-gradient(90deg,#b45309,#f59e0b);}
+  .bar.over i{background:linear-gradient(90deg,#991b1b,#ef4444);}
+  .pathbox{display:flex;gap:6px;}
+  .pathbox input{flex:1;max-width:248px;}
+  input.EditBox{font-family:var(--mono);height:26px;}
+
+  .statusbar{flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:5px 14px;background:var(--panel);
+    border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);}
+  .statusbar .msg{flex:1;color:#8aa3c2;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  kbd{background:var(--field);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;
+    padding:1px 5px;font-family:var(--mono);font-size:10.5px;color:#9fb8d8;}
+  .flash{animation:fl .5s ease;}
+  @keyframes fl{from{background:rgba(59,130,246,.22);}to{background:transparent;}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand"><span>⬢</span>LogicBlock <em id="devName">输入控制器</em></div>
+    <div class="hspacer"></div>
+    <div class="hgroup">
+      <div class="seg" id="devSeg">
+        <button data-dev="in" class="active">输入控制器 · 写入外部</button>
+        <button data-dev="tr">数据终端 · 写入文件</button>
+      </div>
+      <span class="stat live" id="stClock">时钟 <b>每 4 tick</b></span>
+      <span class="stat" id="stBus">BUS_BITS <b>64</b></span>
+      <span class="stat" id="stSegs">段 <b>3 / 16</b></span>
+    </div>
+  </header>
+
+  <!-- ================= 顶栏：随设备变化（唯一变化的地方） ================= -->
+  <div class="devtop" id="devtop"></div>
+
+  <main>
+    <section class="page active" id="page-main">
+      <div class="col">
+        <div class="toolbar">
+          <span class="tlabel">主体 · 决定写入位置</span>
+          <span class="stat" style="border-radius:6px" id="hexSrc">预览来源 <b>采集字节</b></span>
+          <span class="stat" style="border-radius:6px">窗口 <b id="winLabel">0x000C00</b></span>
+          <button id="winPrev">← 前一屏</button>
+          <button id="winNext">后一屏 →</button>
+          <button id="winTop">跳到段首</button>
+          <span class="stat" id="stShell">外壳指纹 <b>—</b></span>
+          <div class="hspacer"></div>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--wo)"></i>即将写入</span>
+            <span><i class="sw" style="background:var(--ro)"></i>目标已有</span>
+            <span><i class="sw" style="background:#33445c"></i>本帧不写</span>
+          </div>
+        </div>
+
+        <div class="body">
+          <!-- 左：写入段表 + 外部地址选择器 -->
+          <aside class="side">
+            <div class="sec">
+              <h3>写入目标表 <span class="pill" id="segPill">3 / 16 段</span></h3>
+              <div class="stbl">
+                <div class="shead"><span>#</span><span>目标类型</span><span>起始地址</span><span>长度</span><span>操作</span></div>
+                <div class="sbody" id="segList"></div>
+              </div>
+              <div style="display:flex;gap:6px;margin-top:8px">
+                <button class="primary" id="btnSegAdd" style="flex:1">＋ 用下方地址新建段</button>
+                <button id="btnSegDel">删除段</button>
+              </div>
+              <div class="hint">Segment(kind,id,offset,length) · 最多 16 段 · 单次请求上限 16 KB。点行 → 右侧 Hex 高亮该段区间。</div>
+            </div>
+
+            <div class="sec">
+              <h3>外部地址选择器 <span class="pill">半径 10 格</span></h3>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:6px">写入目标（≤10 格，点选即换）</div>
+              <div id="devList"></div>
+              <div class="crow" style="margin-top:9px;gap:6px">
+                <input id="inAddr" placeholder="起始地址 0x…" style="flex:1;min-width:0;font-family:var(--mono)">
+                <input id="inLen" placeholder="长度" style="width:64px;font-family:var(--mono)">
+              </div>
+              <div id="diskPick" style="display:none;margin-top:8px">
+                <div class="crow" style="gap:6px">
+                  <span style="font-size:11.5px;color:var(--muted)">页</span>
+                  <select id="inPage" style="flex:1"></select>
+                  <span style="font-size:11.5px;color:var(--muted)">文件</span>
+                  <select id="inFile" style="flex:1"></select>
+                </div>
+                <div class="hint">PAGE_SIZE 1024 · 页 0 超级块 / 页 1 FAT / 页 2 目录 / 页 3 起数据。未格式化的盘不出现在下拉里。</div>
+              </div>
+              <div class="err" id="addrErr"></div>
+              <div class="crow" style="gap:6px;margin-top:8px">
+                <button id="btnApply" style="flex:1">应用到当前段</button>
+                <button id="btnPickSel" style="flex:0 0 96px">框选 Hex</button>
+              </div>
+              <div class="il" style="margin-top:8px"><span>当前段</span><b id="curSegLine">—</b></div>
+              <div class="il"><span>容量口径</span><b id="capLine">已用 3.2 KB / 16 KB</b></div>
+              <div class="bar" id="capBar" style="margin-top:5px"><i style="width:80%"></i></div>
+            </div>
+          </aside>
+
+          <!-- 右：Hex 预览 -->
+          <div class="col">
+            <div class="hexwrap" id="hexwrap"><div class="hexgrid" id="grid"></div></div>
+            <div class="statusbar">
+              <span id="selBadge" class="stat" style="border-radius:6px">段 <b>disk:4f2a…@0x000C00+1024</b></span>
+              <span class="msg" id="msg">点格子设光标 · 再按 0-9 A-F 改字节（示意）</span>
+              <span id="capBadge" class="stat" style="border-radius:6px">容量 <b>3.2 / 16 KB</b></span>
+              <span><kbd>Tab</kbd> 切设备</span>
+              <span><kbd>Esc</kbd> 取消选中</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ==================================================================
+   示例数据（确定性 LCG，刷新后一模一样）
+   ================================================================== */
+function lcg(seed){
+  let s = seed >>> 0;
+  return () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return (s >>> 13) & 0xff; };
+}
+function hash(str){
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const FACES = ['上', '下', '南', '北', '东', '西'];
+const PAGE_SIZE = 1024, MAX_SEGMENTS = 16, MAX_REQUEST_BYTES = 16 * 1024;
+const STICK_CAP = 16 * 1024;           /* 单条上限，默认 16 KB（控制器自带条） */
+const CHUNK = 32768, UPLOAD_MB = 16, BLKS_PER_TICK = 16;
+
+const DEVICES = [
+  { uuid:'62f1a0c4d5b7', kind:'mem',  type:'内存集',   bits:32, cap:4096, used:3020, x:12, y:64, z:-8, dist:4.12 },
+  { uuid:'9be5d107aa13', kind:'reg',  type:'移位寄存器', bits:64, cap:4096, used:512,  x:8,  y:66, z:-3, dist:6.70 },
+  { uuid:'a7c41e09b2d6', kind:'out',  type:'输出控制器 · 上传区', cap:16384, used:41, x:15, y:64, z:2, dist:5.03 },
+  { uuid:'c3d88f5201aa', kind:'rack', type:'磁盘柜',   x:4,  y:63, z:9,  dist:8.35,
+    disks:[
+      { slot:0, uuid:'4f2a1b88c7e0', formatted:true, kind:'disk', cap:4096, used:2252,
+        files:[ {name:'BOOT.BIN', page:3, bytes:1024}, {name:'FONT.ROM', page:6, bytes:2048}, {name:'LOG.TXT', page:9, bytes:512} ] },
+      { slot:1, uuid:'b5e19c77d003', formatted:false, kind:'disk', files:[] },
+    ] },
+];
+const byUuid = u => DEVICES.find(d => d.uuid === u);
+
+let segs = [
+  { kind:0, target:'62f1a0c4d5b7', type:'内存集',   off:0x000120, len:256 },
+  { kind:0, target:'9be5d107aa13', type:'移位寄存器', off:0x000000, len:64 },
+  { kind:1, target:'4f2a1b88c7e0', type:'磁盘页',   off:0x000C00, len:1024 },
+];
+
+/* ==================================================================
+   状态
+   ================================================================== */
+let dev = 'in';
+let selIdx = 2;              /* 当前段：disk:4f2a…@0x000C00+1024 */
+let cur = 0x000C00;          /* Hex 光标（绝对地址） */
+let winBase = 0x000C00;      /* Hex 窗口基址，256 字节一屏 */
+let edits = {};              /* 手改示意：绝对地址 -> 字节 */
+let bind = { target:'62f1a0c4d5b7' };
+let attached = ['62f1a0c4d5b7', '9be5d107aa13', '4f2a1b88c7e0'];
+let pickDev = '62f1a0c4d5b7';
+let sourceMode = 1;          /* 0 总线 / 1 物品计数 / 2 物品文本 */
+let captureIdx = 0;          /* 写入：%s 轮换 */
+let inputFace = '西';
+let clock = { div:4, running:true, frame:1208, ops:1208 };
+let term = {
+  path:'C:/schematics/boot.bin',
+  slot:2, streaming:true, deleteAfter:true,
+  declared:16 * 1024 * 1024, sent:8519680, failures:1,
+  state:'sending', timer:null, rack:'c3d88f5201aa', disk:'4f2a1b88c7e0',
+};
+const CAPTURES = [
+  { label:'bus', view:'正在采集：bus' },
+  { label:'disk:4f2a1b88@3072+1024 +2', view:'正在采集：disk:4f2a1b88@3072+1024 +2' },
+  { label:'off', view:'正在采集：off' },
+];
+const SOURCE_NAMES = ['总线', '物品计数', '物品文本'];
+
+const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+const hex4 = n => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+const hex6 = n => '0x' + n.toString(16).toUpperCase().padStart(6, '0');
+const short = u => u.slice(0, 4) + '…';
+const grp = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const kb = n => (n / 1024).toFixed(1) + ' KB';
+const kbCap = n => (n % 1024 === 0 ? (n / 1024) + ' KB' : kb(n));
+const setMsg = t => { document.getElementById('msg').textContent = t; };
+
+function segLabel(s){
+  return (s.kind === 1 ? 'disk:' : 'mem:') + short(s.target) + '@' + hex6(s.off) + '+' + s.len;
+}
+/* 采集 / 文件 的读数文案 */
+function captureLine(){
+  if (sourceMode === 1) return '正在采集：count <iron_ingot> x64';
+  if (sourceMode === 2) return '正在采集：text "BOOT OK"';
+  return '正在采集：' + CAPTURES[captureIdx].view.replace('正在采集：', '');
+}
+
+/* ==================================================================
+   Hex 内容：输入控制器 = 采集到的字节，终端 = 文件前 256 字节
+   ================================================================== */
+function byteAt(addr){
+  const seed = dev === 'tr' ? hash(term.path || 'file') + addr : hash('cap' + sourceMode + CAPTURES[captureIdx].label) + addr;
+  const r = lcg(seed >>> 0);
+  let v = r();
+  if (dev === 'tr'){
+    const head = 'LBTX';
+    if (addr >= 0x000C00 && addr - 0x000C00 < head.length) v = head.charCodeAt(addr - 0x000C00);
+    else if (addr >= 0x000C04 && addr < 0x000C14) v = 0x30 + ((addr * 7) % 10);
+    else v = (v + (addr & 0x3f)) & 0xff;
+  } else {
+    v = (v ^ (addr & 0x7f)) & 0xff;
+    if (addr % 9 === 0) v = 0;
+  }
+  if (Object.prototype.hasOwnProperty.call(edits, addr)) v = edits[addr];
+  return v;
+}
+function accAt(addr){
+  for (let i = 0; i < segs.length; i++){
+    const s = segs[i];
+    if (addr >= s.off && addr < s.off + s.len) return i === selIdx ? 'wo' : 'ro';
+  }
+  return 'free';
+}
+function ownerAt(addr){
+  const i = segs.findIndex(s => addr >= s.off && addr < s.off + s.len);
+  if (i < 0) return '本帧不写';
+  return segs[i].type + ' ' + short(segs[i].target) + ' · ' + segs[i].face + '面';
+}
+
+/* ==================================================================
+   渲染：写入段表
+   ================================================================== */
+function renderSegs(){
+  document.getElementById('segList').innerHTML = segs.map((s, i) => `
+    <div class="srow ${i === selIdx ? 'sel' : ''}" data-seg="${i}">
+      <span class="id">${i + 1}</span>
+      <span class="ty">${s.type}</span>
+      <span class="ad">${hex4(s.off)}</span>
+      <span class="ln">${s.len}</span>
+      <span class="op">
+        <button data-up="${i}" title="上移">↑</button>
+        <button data-dn="${i}" title="下移">↓</button>
+        <button data-del="${i}" class="danger" title="删除">×</button>
+      </span>
+    </div>`).join('') || `<div class="srow" style="color:var(--dim)">无段</div>`;
+  document.getElementById('segPill').textContent = segs.length + ' / ' + MAX_SEGMENTS + ' 段';
+  document.getElementById('stSegs').innerHTML = '段 <b>' + segs.length + ' / ' + MAX_SEGMENTS + '</b>';
+}
+
+/* ==================================================================
+   渲染：附近设备（≤10 格）
+   ================================================================== */
+function devIcon(k){ return k === 'mem' ? '⬢' : (k === 'reg' ? '⇄' : (k === 'out' ? '▤' : '⛁')); }
+function isBoundRack(d){
+  if (!bind.target) return false;
+  return d.uuid === bind.target || (d.kind === 'rack' && (d.disks || []).some(x => x.uuid === bind.target));
+}
+function renderDevList(){
+  document.getElementById('devList').innerHTML = DEVICES.map(d => {
+    let sub = d.uuid + ' · √' + d.dist.toFixed(2);
+    if (d.kind === 'rack'){
+      const ok = d.disks.filter(x => x.formatted).length;
+      sub = d.uuid + ' · √' + d.dist.toFixed(2) + ' · ' + ok + '/' + d.disks.length + ' 块可用';
+    } else {
+      sub = d.uuid + ' · ' + kbCap(d.cap) + ' · √' + d.dist.toFixed(2);
+    }
+    return `<div class="dev ${d.kind} ${pickDev === d.uuid || isBoundRack(d) ? 'sel' : ''}" data-dev-pick="${d.uuid}">
+      <span class="ic">${devIcon(d.kind)}</span>
+      <span class="t"><b>${d.type}${attached.includes(d.uuid) ? ' <span style="color:var(--rw);font-size:10px">已连</span>' : ''}${isBoundRack(d) ? ' <span style="color:#7dd3fc;font-size:10px">写入中</span>' : ''}</b><small>${sub}</small></span>
+      <span class="sz" style="font-family:var(--mono);font-size:11px;color:var(--muted)">${d.x},${d.y},${d.z}</span>
+    </div>`;
+  }).join('');
+
+  const rack = DEVICES.find(d => d.kind === 'rack');
+  const isDisk = byUuid(pickDev) && byUuid(pickDev).kind === 'rack';
+  document.getElementById('diskPick').style.display = isDisk ? '' : 'none';
+  if (isDisk){
+    const pages = [];
+    pages.push({ v:0, t:'页 0 · 超级块（只读）' });
+    pages.push({ v:1, t:'页 1 · FAT（只读）' });
+    pages.push({ v:2, t:'页 2 · 目录（只读）' });
+    for (let p = 3; p < 3 + 13; p++) pages.push({ v:p, t:'页 ' + p + ' · 数据 0x' + (p * PAGE_SIZE).toString(16).toUpperCase().padStart(6, '0') });
+    document.getElementById('inPage').innerHTML = pages.map(p => `<option value="${p.v}">${p.t}</option>`).join('');
+    const ok = rack.disks.filter(d => d.formatted);
+    document.getElementById('inFile').innerHTML = ok.map(d => d.files.map(f =>
+      `<option value="${f.page}" data-disk="${d.uuid}">${d.uuid.slice(0,4)} · ${f.name} · ${f.bytes} B</option>`).join('')).join('')
+      + `<option value="-1">（1 号盘 b5e1… 未格式化）</option>`;
+    document.getElementById('inAddr').placeholder = '起始地址 0x…（十六进制）';
+  } else {
+    const d = byUuid(pickDev);
+    document.getElementById('inAddr').placeholder = '起始地址 0x… / ' + (d ? kbCap(d.cap) : '');
+  }
+}
+
+/* ==================================================================
+   渲染：容量条 + 状态徽标
+   ================================================================== */
+function targetDevice(){
+  const s = segs[selIdx];
+  if (!s) return null;
+  const d = byUuid(s.target);
+  if (d) return d;
+  const rack = DEVICES.find(x => x.kind === 'rack');
+  const disk = rack.disks.find(x => x.uuid === s.target);
+  return disk ? { type:'磁盘页', cap:disk.cap, used:disk.used, uuid:disk.uuid, kind:'disk' } : null;
+}
+function usedOf(s){
+  const d = targetDevice();
+  if (!d) return { used:0, cap:STICK_CAP };
+  const mine = segs.filter(x => x.target === s.target).reduce((a, b) => a + b.len, 0);
+  return { used:(d.used || 0) + mine, cap:d.cap || STICK_CAP };
+}
+function renderCap(){
+  const s = segs[selIdx];
+  document.getElementById('curSegLine').textContent = s ? segLabel(s) : '未选中段';
+  if (!s){
+    document.getElementById('capBadge').innerHTML = '容量 <b>—</b>';
+    document.getElementById('capLine').innerHTML = '已用 — / —';
+    return;
+  }
+  const u = usedOf(s);
+  const pct = Math.min(100, Math.round(u.used / u.cap * 100));
+  const over = u.used > u.cap;
+  const bar = document.getElementById('capBar');
+  bar.className = 'bar' + (over ? ' over' : (pct > 85 ? ' full' : ''));
+  bar.firstElementChild.style.width = Math.min(100, pct) + '%';
+  document.getElementById('capLine').innerHTML = '已用 ' + kb(u.used) + ' / ' + kbCap(u.cap);
+  const badge = document.getElementById('capBadge');
+  badge.className = 'stat' + (over ? ' warn' : '');
+  badge.style.borderRadius = '6px';
+  badge.innerHTML = over
+    ? '<b>内存不足</b> 已用 ' + kb(u.used) + ' / ' + kbCap(u.cap)
+    : '容量 <b>' + kb(u.used) + ' / ' + kbCap(u.cap) + '</b>';
+}
+
+/* ==================================================================
+   渲染：Hex
+   ================================================================== */
+function clampWindow(){
+  const s = segs[selIdx];
+  if (!s){ winBase = 0; return; }
+  const last = s.off + s.len - 256;
+  if (winBase < s.off) winBase = s.off;
+  if (winBase > Math.max(s.off, last)) winBase = Math.max(s.off, last);
+  winBase = s.off + Math.floor((winBase - s.off) / 256) * 256;
+}
+function renderHex(){
+  clampWindow();
+  let h = '';
+  for (let r = 0; r < 16; r++){
+    const rowStart = winBase + r * 16;
+    h += `<div class="hr">${rowTag(rowStart)}<span class="off">${rowStart.toString(16).toUpperCase().padStart(6, '0')}</span>`;
+    for (let c = 0; c < 16; c++){
+      const a = rowStart + c, acc = accAt(a);
+      const cls = ['hb', acc, c === 8 ? 'b8' : '', a === cur ? 'cur' : '', edits[a] !== undefined ? 'edited' : ''].join(' ');
+      h += `<span class="${cls}" data-a="${a}">${hex2(byteAt(a))}</span>`;
+    }
+    let txt = '';
+    for (let c = 0; c < 16; c++){
+      const b = byteAt(rowStart + c);
+      txt += (b >= 32 && b <= 126) ? String.fromCharCode(b) : '·';
+    }
+    h += `<span class="asc ${accAt(rowStart)}">${txt}</span></div>`;
+  }
+  document.getElementById('grid').innerHTML = h;
+  document.getElementById('winLabel').textContent = hex6(winBase) + ' – ' + hex6(winBase + 255);
+  const s = segs[selIdx];
+  document.getElementById('selBadge').innerHTML = s ? '段 <b>' + segLabel(s) + '</b>' : '段 <b>无</b>';
+}
+function rowTag(addr){
+  const s = segs[selIdx];
+  if (!s) return '<span class="tag"></span>';
+  if (addr < s.off || addr >= s.off + s.len){
+    const other = segs.findIndex(x => addr >= x.off && addr < x.off + x.len);
+    if (other < 0) return '<span class="tag"></span>';
+    return `<span class="tag"><i style="background:#1e3a5f;color:#7dd3fc">段 ${other + 1}</i></span>`;
+  }
+  return `<span class="tag"><i style="background:#3a2f12;color:#fbbf24">写入 ${s.type}</i></span>`;
+}
+
+/* ==================================================================
+   渲染：顶栏（唯一随设备变化的部分）
+   ================================================================== */
+function renderTop(){
+  const el = document.getElementById('devtop');
+  el.innerHTML = dev === 'in' ? topInput() : topTerminal();
+  if (dev === 'tr') paintProgress();
+}
+function faceBtn(id, label, face){
+  return `<button id="${id}" style="flex:1">${label}：${face}</button>`;
+}
+function topInput(){
+  const d = byUuid(bind.target);
+  const boundTxt = d
+    ? '已绑定 · 距离 √' + d.dist.toFixed(2)
+    : '尚未绑定　范围 10 格';
+  return `
+  <div>
+    <div class="cap">绑定状态 <span class="pill">输入控制器</span></div>
+    <div class="card ${d ? 'sel' : 'empty'}">
+      <div class="crow"><span class="nm" style="font-family:var(--mono);font-weight:500;font-size:12px">${boundTxt}</span></div>
+      <div class="crow" style="margin-top:8px;gap:6px">
+        <button id="btnBind" data-act="10" style="flex:1">绑定最近</button>
+        <button id="btnUnbind" data-act="11" class="danger" style="flex:1">解除绑定</button>
+      </div>
+      <div style="font-size:11px;color:var(--dim);margin-top:7px">换目标：点左侧「写入目标」列表里的一台</div>
+    </div>
+  </div>
+  <div>
+    <div class="cap">采集与时钟 <span class="pill">HEIGHT 192</span></div>
+    <div class="card">
+      <div class="crow" style="gap:6px">
+        ${faceBtn('btnInFace', '进线面', inputFace)}
+        <button id="btnCapture" data-act="15" style="flex:1.4">写入：${CAPTURES[captureIdx].label}</button>
+      </div>
+      <button id="btnSource" data-act="18" style="width:100%;margin-top:6px">数据来源：${SOURCE_NAMES[sourceMode]}</button>
+      <div class="il" style="margin-top:7px"><span>${captureLine()}</span><b>${sourceMode === 1 ? '64 位' : 'BUS_BITS 64'}</b></div>
+      <div class="crow" style="gap:6px;margin-top:6px">
+        <button style="flex:1" id="btnPixelFormat" data-act="17">像素格式：RGB565</button>
+        <button style="flex:1" id="btnEncoding" data-act="14">编码：开</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="crow">
+        <span class="nm" style="font-size:12px">时钟</span>
+        <span class="sz">每 ${clock.div} tick 一帧 · 帧 ${clock.frame}</span>
+      </div>
+      <div class="crow" style="gap:5px;margin-top:7px">
+        <button id="clkSlow">变慢</button><button id="clkFast">变快</button>
+        <button id="clkRun" class="${clock.running ? 'on' : ''}" style="flex:1">${clock.running ? '运行中' : '已暂停'}</button>
+        <button id="clkStep">单步</button>
+      </div>
+    </div>
+  </div>`;
+}
+function cleanName(p){
+  const raw = p.split(/[\\/]/).pop() || '';
+  const dot = raw.lastIndexOf('.');
+  let stem = (dot > 0 ? raw.slice(0, dot) : raw).replace(/[<>:"\\|?*\u0000-\u001f .]/g, '').toUpperCase();
+  let ext = dot > 0 ? raw.slice(dot + 1).replace(/[<>:"\\|?*\u0000-\u001f .]/g, '').toUpperCase() : '';
+  if (!stem) return 'UPLOAD.BIN';
+  if (stem.length + ext.length + 1 <= 16) return ext ? stem + '.' + ext : stem;
+  return stem.slice(0, 8) + '~1' + (ext ? '.' + ext.slice(0, 3) : '');
+}
+function fileSize(p){
+  if (p === 'C:/schematics/boot.bin') return 16 * 1024 * 1024;
+  return 4096 + (hash(p) % (14 * 1024 * 1024));
+}
+function topTerminal(){
+  const rack = DEVICES.find(d => d.kind === 'rack');
+  const disk = rack.disks.find(x => x.uuid === term.disk);
+  const clean = cleanName(term.path);
+  const size = fileSize(term.path);
+  const tooBig = size > UPLOAD_MB * 1024 * 1024;
+  const stateTxt = term.state === 'done' ? '上传完成，' + grp(term.declared) + ' 字节'
+    : (term.state === 'idle' ? '空闲，目标 ' + (disk ? disk.uuid.slice(0, 4) + ' 号盘' : '无')
+    : (term.state === 'cancelled' ? '已中止，停在第 ' + Math.floor(term.sent / CHUNK) + ' 块' : '正在上传'));
+  return `
+  <div>
+    <div class="cap">选择文件 <span class="pill">EditBox 248×18</span></div>
+    <div class="card sel">
+      <div class="pathbox">
+        <input id="pathBox" class="EditBox" maxlength="128" placeholder="C:/schematics/boot.bin" value="${term.path.replace(/"/g, '&quot;')}">
+        <button id="btnBrowse">浏览…</button>
+      </div>
+      <div class="il" style="margin-top:8px"><span>清洗后名（≤16）</span><b class="${clean === 'UPLOAD.BIN' ? 'a' : ''}">${clean}</b></div>
+      <div class="il"><span>文件名 / 大小</span><b>${term.path.split(/[\\/]/).pop() || '—'} · ${grp(size)} 字节</b></div>
+      <div class="il"><span>上传上限</span><b class="${tooBig ? 'r' : ''}">${UPLOAD_MB} MB${tooBig ? ' · 超过上传上限或磁盘容量' : ''}</b></div>
+      <div class="err ${tooBig ? 'show' : ''}" id="pathErr">超过上传上限或磁盘容量</div>
+    </div>
+    <div class="card">
+      <div class="il"><span>目标磁盘：${disk ? short(disk.uuid) + ' · ' + disk.slot + ' 号位' : '无'}</span><b>已绑定磁盘柜：${term.rack ? '是' : '否'}</b></div>
+      <div class="crow" style="gap:6px;margin-top:8px">
+        <button id="btnBind2" style="flex:1">绑定最近</button>
+        <button id="btnUnbind2" class="danger" style="flex:1">解除绑定</button>
+        <button id="btnSlot" style="flex:0 0 78px">${term.slot} 号位</button>
+      </div>
+      <div class="slots" style="margin-top:7px">
+        ${[0,1,2,3,4,5,6,7].map(i => `<div class="sbc ${i === term.slot ? 'cur' : ''}" data-slot="${i}">
+          <i class="d ${i === 0 ? 'v' : (i === 1 ? 'o' : (i === term.slot ? 'dd' : 'o'))}"></i>${i}</div>`).join('')}
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="cap">上传会话 <span class="pill">CHUNK 32 KB · 每 tick 16 块</span></div>
+    <div class="card">
+      <div class="crow" style="gap:6px">
+        <button id="btnStream" class="${term.streaming ? 'on' : ''}" style="flex:1">${term.streaming ? '流式写入' : '先缓存'}</button>
+        <button id="btnDelete" class="${term.deleteAfter ? 'on' : ''}" style="flex:1">会话后删除：${term.deleteAfter ? '开' : '关'}</button>
+        <button id="btnCancel" class="danger" style="flex:0 0 66px">中止</button>
+      </div>
+      <div class="prog" id="progBar" style="margin-top:9px"></div>
+      <div class="il" style="margin-top:8px"><span>已传 ${grp(term.sent)} / ${grp(term.declared)} 字节　流式 ${term.streaming ? '开' : '关'}</span>
+        <b class="${term.state === 'done' ? 'g' : (term.state === 'cancelled' ? 'r' : '')}">${stateTxt}</b></div>
+      <div class="il"><span>会话 Session / 失败次数</span><b>S-${hash(term.path).toString(16).slice(0, 6).toUpperCase()} · ${term.failures}</b></div>
+      <button id="btnSend" class="primary" style="width:100%;margin-top:8px;padding:7px 10px">发送文件</button>
+    </div>
+    <div class="card">
+      <div class="il"><span>已声明 / 已接收</span><b>${grp(term.declared)} / ${grp(term.sent)}</b></div>
+      <div class="il"><span>分块</span><b>${Math.floor(term.sent / CHUNK)} / ${Math.ceil(term.declared / CHUNK)} 块</b></div>
+      <div class="hint">NBT：Slot / Session / Streaming / DeleteAfter / UploadName / UploadFile / UploadBytes / UploadId / Declared / Received / Failures。跑完且会话后删除为开 → 暂存件已清理。</div>
+    </div>
+  </div>`;
+}
+
+/* ==================================================================
+   外壳一致性证明：主体结构不随设备变化
+   ================================================================== */
+let shellFP = null;
+function structureFP(){
+  const ids = Array.from(document.querySelectorAll('main [id]')).map(e => e.id).join(',');
+  const tags = Array.from(document.querySelectorAll('main .grid, main .side, main .stbl')).map(e => e.className).join('|');
+  return hash(ids + '#' + tags).toString(16).slice(0, 6).toUpperCase();
+}
+function checkShell(){
+  const fp = structureFP();
+  const el = document.getElementById('stShell');
+  if (shellFP === null){ shellFP = fp; el.innerHTML = '外壳指纹 <b>' + fp + '</b>'; el.className = 'stat ok'; return; }
+  const same = fp === shellFP;
+  el.className = 'stat ' + (same ? 'ok' : 'warn');
+  el.innerHTML = '外壳指纹 <b>' + fp + '</b> ' + (same ? '主体未变 ✓' : '主体变了 ✗');
+}
+
+/* ==================================================================
+   渲染总入口
+   ================================================================== */
+function render(){
+  document.getElementById('devName').textContent = dev === 'in' ? '输入控制器' : '数据终端';
+  document.getElementById('stBus').innerHTML = dev === 'in' ? 'BUS_BITS <b>64</b>' : 'MAX_NAME_LENGTH <b>16</b>';
+  document.getElementById('hexSrc').innerHTML = dev === 'in'
+    ? '预览来源 <b>采集字节 · ' + CAPTURES[captureIdx].label.split('@')[0] + '</b>'
+    : '预览来源 <b>文件前 256 字节</b>';
+  document.getElementById('stClock').innerHTML = dev === 'in'
+    ? '时钟 <b>每 ' + clock.div + ' tick</b>' : '会话 <b>' + (term.state === 'sending' ? '进行中' : '空闲') + '</b>';
+  renderTop();
+  renderSegs();
+  renderDevList();
+  renderCap();
+  renderHex();
+  checkShell();
+}
+
+/* ==================================================================
+   交互：设备切换
+   ================================================================== */
+function switchDev(next){
+  if (next === dev) return;
+  dev = next;
+  edits = {};
+  if (next === 'tr' && term.state === 'sending' && !term.timer) term.timer = setInterval(tickProgress, 110);
+  document.querySelectorAll('#devSeg [data-dev]').forEach(b => b.classList.toggle('active', b.dataset.dev === next));
+  render();
+  setMsg(next === 'in'
+    ? '输入控制器：写入外部地址 · 顶栏换成「绑定方块」，主体（段表 / 地址 / Hex）不变'
+    : '数据终端：写入外部地址 · 顶栏换成「选择文件」，主体（段表 / 地址 / Hex）不变');
+}
+document.getElementById('devSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-dev]');
+  if (b) switchDev(b.dataset.dev);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Tab'){ e.preventDefault(); switchDev(dev === 'in' ? 'tr' : 'in'); return; }
+  if (e.key === 'Escape'){ selIdx = -1; render(); setMsg('已取消段选中（Esc）· 主体仍是同一套外壳'); return; }
+  const tag = document.activeElement ? document.activeElement.tagName : '';
+  if (tag === 'INPUT' || tag === 'SELECT') return;
+  if (/^[0-9a-fA-F]$/.test(e.key)){
+    const hi = parseInt(e.key, 16);
+    const prev = edits[cur] !== undefined ? edits[cur] : byteAt(cur);
+    edits[cur] = ((prev << 4) | hi) & 0xff;
+    if (accAt(cur) === 'free') setMsg(hex6(cur) + ' 不在任何写入段内，改动只是示意');
+    else setMsg('手改 ' + hex6(cur) + ' = ' + hex2(edits[cur]) + '（写入段内 · 示意）');
+    renderHex();
+  }
+  if (e.key === 'ArrowRight'){ cur++; renderHex(); }
+  if (e.key === 'ArrowLeft'){ cur--; renderHex(); }
+});
+
+/* ==================================================================
+   交互：段表
+   ================================================================== */
+document.getElementById('segList').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del){
+    const i = +del.dataset.del;
+    segs.splice(i, 1);
+    selIdx = Math.min(selIdx, segs.length - 1);
+    render(); setMsg('已删除第 ' + (i + 1) + ' 段'); return;
+  }
+  const up = e.target.closest('[data-up]');
+  if (up){
+    const i = +up.dataset.up;
+    if (i > 0){ const t = segs[i - 1]; segs[i - 1] = segs[i]; segs[i] = t; selIdx = i - 1; render(); setMsg('段 ' + (i + 1) + ' 上移'); }
+    return;
+  }
+  const dn = e.target.closest('[data-dn]');
+  if (dn){
+    const i = +dn.dataset.dn;
+    if (i < segs.length - 1){ const t = segs[i + 1]; segs[i + 1] = segs[i]; segs[i] = t; selIdx = i + 1; render(); setMsg('段 ' + (i + 1) + ' 下移'); }
+    return;
+  }
+  const row = e.target.closest('[data-seg]');
+  if (row){
+    selIdx = +row.dataset.seg;
+    cur = segs[selIdx].off;
+    winBase = segs[selIdx].off;
+    render();
+    setMsg('已选中第 ' + (selIdx + 1) + ' 段 ' + segLabel(segs[selIdx]) + ' · Hex 高亮该区间');
+  }
+});
+
+/* ==================================================================
+   交互：地址校验 / 新建段
+   ================================================================== */
+function parseAddr(v){
+  const t = v.trim().replace(/^0x/i, '');
+  if (!t) return null;
+  if (!/^[0-9a-fA-F]+$/.test(t)) return NaN;
+  return parseInt(t, 16);
+}
+function validate(){
+  const err = document.getElementById('addrErr');
+  const a = document.getElementById('inAddr');
+  if (a.value.trim() === '') return fail(err, a, '先填起始地址（支持 0x 十六进制）');
+  const addr = parseAddr(a.value);
+  const len = parseInt(document.getElementById('inLen').value, 10);
+  const d = byUuid(pickDev);
+  if (addr === null || Number.isNaN(addr)) return fail(err, a, '地址格式不对：只接受十六进制，例如 0x000C00');
+  if (isNaN(len) || len <= 0) return fail(err, a, '长度要大于 0');
+  if (len > MAX_REQUEST_BYTES) return fail(err, a, '单次请求超过 16 KB 上限（MAX_REQUEST_BYTES）');
+  if (d && d.kind !== 'rack' && addr + len > d.cap) return fail(err, a, '超出该条容量（' + kbCap(d.cap) + '）');
+  if (d && d.kind === 'rack' && addr + len > MAX_REQUEST_BYTES) return fail(err, a, '超出磁盘页窗口容量');
+  err.classList.remove('show'); a.classList.remove('bad');
+  const u = d && d.kind !== 'rack' ? { used:(d.used || 0) + len, cap:d.cap } : null;
+  if (u && u.used > u.cap){ setMsg('内存不足：该条已用 ' + kb(u.used) + ' / ' + kbCap(u.cap)); }
+  return { addr, len };
+}
+function fail(err, a, msg){
+  if (!msg){ err.classList.remove('show'); a.classList.remove('bad'); return null; }
+  err.textContent = msg; err.classList.add('show'); a.classList.add('bad');
+  setMsg(msg);
+  return null;
+}
+document.getElementById('inAddr').addEventListener('input', validate);
+document.getElementById('inLen').addEventListener('input', validate);
+document.getElementById('btnApply').onclick = () => {
+  const v = validate();
+  if (!v) return;
+  if (selIdx < 0){ setMsg('Esc 之后没有选中段：点一行写入段，或用「＋ 新建段」'); return; }
+  const s = segs[selIdx];
+  s.off = v.addr; s.len = v.len; s.target = pickDevTarget(); s.type = pickType();
+  cur = s.off; winBase = s.off; render();
+  setMsg('段 ' + (selIdx + 1) + ' 已改为 ' + segLabel(s));
+};
+document.getElementById('btnSegAdd').onclick = () => {
+  const v = validate();
+  if (!v) return;
+  if (segs.length >= MAX_SEGMENTS){ setMsg('最多 ' + MAX_SEGMENTS + ' 段（SegmentStore.MAX_SEGMENTS）'); return; }
+  segs.push({ kind:pickKind(), target:pickDevTarget(), type:pickType(), off:v.addr, len:v.len });
+  selIdx = segs.length - 1;
+  cur = segs[selIdx].off; winBase = segs[selIdx].off;
+  render(); setMsg('新建段 ' + segLabel(segs[selIdx]) + ' · 共 ' + segs.length + ' 段');
+};
+document.getElementById('btnPickSel').onclick = () => {
+  if (selIdx < 0){ setMsg('没有选中段'); return; }
+  const s = segs[selIdx];
+  document.getElementById('inAddr').value = hex6(s.off);
+  document.getElementById('inLen').value = s.len;
+  pickDev = s.kind === 1 ? 'c3d88f5201aa' : s.target;
+  validate(); render(); setMsg('已把段 ' + (selIdx + 1) + ' 的地址填回选择器');
+};
+function pickKind(){ return byUuid(pickDev) && byUuid(pickDev).kind === 'rack' ? 1 : 0; }
+function pickType(){
+  const d = byUuid(pickDev);
+  if (d && d.kind === 'rack') return '磁盘页';
+  return d ? d.type : '内存集';
+}
+function pickDevTarget(){
+  const d = byUuid(pickDev);
+  if (d && d.kind === 'rack'){
+    const sel = document.getElementById('inFile');
+    const opt = sel.selectedOptions[0];
+    return (opt && opt.dataset.disk) ? opt.dataset.disk : d.disks[0].uuid;
+  }
+  return d ? d.uuid : pickDev;
+}
+document.getElementById('inFile').addEventListener('change', () => {
+  const opt = document.getElementById('inFile').selectedOptions[0];
+  if (!opt || opt.value === '-1'){ setMsg('该盘位没有磁盘 / 未格式化，不能作为写入目标'); return; }
+  document.getElementById('inPage').value = opt.value;
+  const page = parseInt(opt.value, 10);
+  document.getElementById('inAddr').value = hex6(page * PAGE_SIZE);
+  document.getElementById('inLen').value = opt.textContent.split('·')[2] ? parseInt(opt.textContent.split('·')[2], 10) : 1024;
+  validate();
+});
+document.getElementById('inPage').addEventListener('change', () => {
+  const page = parseInt(document.getElementById('inPage').value, 10);
+  document.getElementById('inAddr').value = hex6(page * PAGE_SIZE);
+  validate();
+});
+
+/* ==================================================================
+   交互：附近设备 / 已连设备
+   ================================================================== */
+document.getElementById('devList').addEventListener('click', e => {
+  const b = e.target.closest('[data-dev-pick]');
+  if (!b) return;
+  pickDev = b.dataset.devPick;
+  const d = byUuid(pickDev);
+  /* 唯一的“选写入目标”入口：列表里高亮的那排就是当前目标 */
+  if (d){
+    bind.target = d.kind === 'rack'
+      ? (((d.disks || []).find(x => x.formatted) || (d.disks || [])[0] || {}).uuid || null)
+      : d.uuid;
+    if (bind.target && !attached.includes(bind.target)) attached.push(bind.target);
+    if (d.kind !== 'rack'){
+      document.getElementById('inAddr').value = hex6(0);
+      document.getElementById('inLen').value = 256;
+    }
+    if (segs[selIdx] && bind.target){
+      segs[selIdx] = Object.assign({}, segs[selIdx], { target:bind.target, type:typeOf(bind.target), kind:kindOf(bind.target) });
+    }
+  }
+  render(); setMsg('写入目标：' + d.type + ' · √' + d.dist.toFixed(2) + '（半径 10 格内）');
+});
+document.getElementById('devtop').addEventListener('click', e => {
+  const sl = e.target.closest('[data-slot]');
+  if (sl){ term.slot = +sl.dataset.slot; renderTop(); setMsg('目标盘位：' + term.slot + ' 号位'); }
+});
+function typeOf(u){ const d = byUuid(u); if (d) return d.kind === 'rack' ? '内存集' : d.type; return '磁盘页'; }
+function kindOf(u){ const d = byUuid(u); return (d && d.kind === 'mem') || (d && d.kind === 'reg') ? 0 : 1; }
+
+/* ==================================================================
+   交互：Hex 光标
+   ================================================================== */
+document.getElementById('grid').addEventListener('pointerdown', e => {
+  const c = e.target.closest('[data-a]');
+  if (!c) return;
+  cur = +c.dataset.a;
+  if (accAt(cur) === 'free') setMsg('光标 ' + hex6(cur) + ' 落在段外（本帧不写）');
+  else setMsg('光标 ' + hex6(cur) + ' · ' + ownerAt(cur) + ' = ' + hex2(byteAt(cur)) + '（' + byteAt(cur) + '）');
+  renderHex();
+});
+document.getElementById('grid').addEventListener('dblclick', e => {
+  const c = e.target.closest('[data-a]');
+  if (!c) return;
+  const a = +c.dataset.a;
+  if (accAt(a) === 'free'){ setMsg(hex6(a) + ' 不在写入段内，拒绝改（示意：写回会返回拒绝状态）'); return; }
+  edits[a] = (byteAt(a) + 1) & 0xff;
+  cur = a; renderHex(); setMsg('手改 ' + hex6(a) + ' = ' + hex2(edits[a]));
+});
+document.getElementById('winPrev').onclick = () => { winBase -= 256; renderHex(); };
+document.getElementById('winNext').onclick = () => { winBase += 256; renderHex(); };
+document.getElementById('winTop').onclick = () => { if (selIdx >= 0){ winBase = segs[selIdx].off; cur = winBase; renderHex(); } };
+
+/* ==================================================================
+   交互：顶栏（输入控制器）
+   ================================================================== */
+document.getElementById('devtop').addEventListener('click', e => {
+  const id = e.target.closest('button') ? e.target.closest('button').id : '';
+  if (id === 'btnBind'){
+    const free = DEVICES.filter(d => !attached.includes(d.uuid) && d.kind !== 'rack');
+    const cand = free[0] || DEVICES.find(d => d.kind === 'rack');
+    bind.target = cand.kind === 'rack' ? cand.disks[0].uuid : cand.uuid;
+    if (!attached.includes(bind.target)) attached.push(bind.target);
+    render(); setMsg('已绑定最近：' + (cand.type) + ' ' + short(bind.target) + '　√' + cand.dist.toFixed(2) + '（RANGE 10.0）');
+    return;
+  }
+  if (id === 'btnUnbind'){
+    bind.target = null;
+    render(); setMsg('尚未绑定　范围 10 格');
+    return;
+  }
+  if (id === 'btnInFace'){
+    inputFace = FACES[(FACES.indexOf(inputFace) + 1) % 6];
+    render(); setMsg('进线面：' + inputFace + '（CYCLE_INPUT_FACE 12）'); return;
+  }
+  if (id === 'btnSource'){
+    sourceMode = (sourceMode + 1) % 3;
+    edits = {}; render(); setMsg('数据来源：' + SOURCE_NAMES[sourceMode] + ' · ' + captureLine() + '（CYCLE_SOURCE 18）'); return;
+  }
+  if (id === 'btnCapture'){
+    captureIdx = (captureIdx + 1) % CAPTURES.length;
+    edits = {}; render(); setMsg('写入：' + CAPTURES[captureIdx].label + '（CYCLE_CAPTURE 15）'); return;
+  }
+  if (id === 'btnEncoding'){
+    e.target.classList.toggle('on');
+    e.target.textContent = '编码：' + (e.target.classList.contains('on') ? '开' : '关');
+    setMsg('TOGGLE_ENCODING 14'); return;
+  }
+  if (id === 'btnPixelFormat'){
+    const modes = ['RGB565', 'RGB888', 'L8', 'A4'];
+    const now = e.target.textContent.split('：')[1];
+    e.target.textContent = '像素格式：' + modes[(modes.indexOf(now) + 1) % modes.length];
+    setMsg('CYCLE_PIXEL_FORMAT 17'); return;
+  }
+  if (id === 'clkSlow'){ clock.div = Math.min(64, clock.div * 2); render(); return; }
+  if (id === 'clkFast'){ clock.div = Math.max(1, Math.floor(clock.div / 2)); render(); return; }
+  if (id === 'clkRun'){ clock.running = !clock.running; render(); setMsg(clock.running ? '时钟：运行' : '时钟：暂停'); return; }
+  if (id === 'clkStep'){ clock.frame++; render(); setMsg('单步 → 帧 ' + clock.frame); return; }
+
+  /* ---- 终端顶栏 ---- */
+  if (id === 'btnStream'){ term.streaming = !term.streaming; renderTop(); paintProgress();
+    setMsg(term.streaming ? '流式写入：边收边写盘' : '先缓存：整段落盘后再提交'); return; }
+  if (id === 'btnDelete'){ term.deleteAfter = !term.deleteAfter; renderTop(); paintProgress();
+    setMsg('会话后删除：' + (term.deleteAfter ? '开' : '关')); return; }
+  if (id === 'btnSlot'){ term.slot = (term.slot + 1) % 8; renderTop(); paintProgress();
+    setMsg(term.slot + ' 号位（槽位 0…7 轮换）'); return; }
+  if (id === 'btnBind2'){ term.rack = 'c3d88f5201aa'; term.disk = '4f2a1b88c7e0';
+    if (!attached.includes('c3d88f5201aa')) attached.push('c3d88f5201aa');
+    render(); setMsg('已绑定最近磁盘柜 c3d88f…　√8.35'); return; }
+  if (id === 'btnUnbind2'){ term.rack = null; term.disk = null; render(); setMsg('已解除磁盘柜绑定'); return; }
+  if (id === 'btnBrowse'){
+    const list = ['C:/schematics/boot.bin', 'C:/schematics/BOOTLOADER_IMAGE_v2.bin', 'C:/temp/<>::?.bin', 'D:/firmware/kernel.img'];
+    const pick = list[(hash(term.path) + 1) % list.length];
+    term.path = pick; edits = {}; renderTop(); bindPath();
+    setMsg('浏览… 选中 ' + pick + ' → 清洗后名 ' + cleanName(pick)); return;
+  }
+  if (id === 'btnSend'){ startUpload(); return; }
+  if (id === 'btnCancel'){ cancelUpload(); return; }
+});
+document.getElementById('devtop').addEventListener('input', e => {
+  if (e.target.id !== 'pathBox') return;
+  term.path = e.target.value;
+  const clean = cleanName(term.path);
+  const size = fileSize(term.path);
+  const card = e.target.closest('.card');
+  const rows = card.querySelectorAll('.il b');
+  rows[0].textContent = clean;
+  rows[0].className = (clean === 'UPLOAD.BIN' || clean.indexOf('~1') > 0) ? 'a' : '';
+  rows[1].textContent = (term.path.split(/[\\/]/).pop() || '—') + ' · ' + grp(size) + ' 字节';
+  const tooBig = size > UPLOAD_MB * 1024 * 1024;
+  rows[2].className = tooBig ? 'r' : '';
+  rows[2].textContent = UPLOAD_MB + ' MB' + (tooBig ? ' · 超过上传上限或磁盘容量' : '');
+  const err = document.getElementById('pathErr');
+  if (err) err.classList.toggle('show', tooBig);
+  setMsg('路径 → 清洗后名 ' + clean + '（MAX_NAME_LENGTH 16，非法字符兜底 UPLOAD.BIN）');
+});
+function bindPath(){ /* 重新绑定后 pathBox 已是新值，无需额外处理 */ }
+
+/* ==================================================================
+   上传进度
+   ================================================================== */
+function paintProgress(){
+  const bar = document.getElementById('progBar');
+  if (!bar) return;
+  const total = Math.ceil(term.declared / CHUNK);
+  const done = Math.floor(term.sent / CHUNK);
+  let h = '';
+  for (let i = 0; i < total; i++){
+    const cls = i < done ? 'done' : (i === done && term.state === 'sending' ? 'now' : '');
+    h += `<i class="pcell ${cls}"></i>`;
+  }
+  bar.innerHTML = h;
+}
+function tickProgress(){
+  const total = Math.ceil(term.declared / CHUNK);
+  term.sent = Math.min(term.declared, term.sent + BLKS_PER_TICK * CHUNK);
+  const done = Math.floor(term.sent / CHUNK);
+  if (dev !== 'tr'){
+    /* 面板切到输入控制器了：块实体照样在跑，这里只静默推进状态 */
+    if (term.sent >= term.declared){ clearInterval(term.timer); term.timer = null; term.state = 'done'; }
+    return;
+  }
+  const bar = document.getElementById('progBar');
+  if (bar){
+    const cells = bar.children;
+    for (let i = 0; i < cells.length; i++){
+      cells[i].className = 'pcell' + (i < done ? ' done' : (i === done && term.state === 'sending' ? ' now' : ''));
+    }
+  }
+  setMsg('已传 ' + grp(term.sent) + ' / ' + grp(term.declared) + ' 字节　流式 ' + (term.streaming ? '开' : '关')
+    + ' · 第 ' + done + '/' + total + ' 块');
+  if (term.sent >= term.declared){
+    clearInterval(term.timer); term.timer = null; term.state = 'done';
+    renderTop(); paintProgress();
+    setMsg('上传完成，' + grp(term.declared) + ' 字节 · '
+      + (term.deleteAfter ? '会话后删除：开 → 暂存件已清理' : '会话后删除：关 → 暂存件保留'));
+    const badge = document.getElementById('selBadge');
+    badge.className = 'stat ok';
+    badge.style.borderRadius = '6px';
+  }
+}
+function startUpload(){
+  const size = fileSize(term.path);
+  if (!term.rack){ setMsg('该盘位没有磁盘 / 未绑定磁盘柜，不能发送'); return; }
+  if (size > UPLOAD_MB * 1024 * 1024){ setMsg('超过上传上限或磁盘容量（上限 ' + UPLOAD_MB + ' MB）'); return; }
+  if (term.timer){ setMsg('已有传输在进行'); return; }
+  term.declared = size; term.sent = 0; term.state = 'sending';
+  renderTop(); paintProgress();
+  term.timer = setInterval(tickProgress, 110);
+  setMsg('开始上传 ' + grp(term.declared) + ' 字节');
+}
+function cancelUpload(){
+  if (term.timer){ clearInterval(term.timer); term.timer = null; }
+  term.sent = Math.floor(term.sent / CHUNK) * CHUNK;
+  term.failures++; term.state = 'cancelled';
+  renderTop(); paintProgress();
+  setMsg('已中止，停在第 ' + Math.floor(term.sent / CHUNK) + ' 块 · 失败次数 ' + term.failures);
+}
+
+/* ==================================================================
+   时钟自走（仅输入控制器）
+   ================================================================== */
+setInterval(() => {
+  if (dev !== 'in' || !clock.running) return;
+  clock.frame++; clock.ops++;
+  const top = document.getElementById('devtop');
+  const sz = top.querySelector('.card .sz');
+  if (sz) sz.textContent = '每 ' + clock.div + ' tick 一帧 · 帧 ' + clock.frame;
+}, 1000);
+
+/* ==================================================================
+   启动
+   ================================================================== */
+document.getElementById('inAddr').value = hex6(segs[selIdx].off);
+document.getElementById('inLen').value = segs[selIdx].len;
+render();
+setMsg('输入控制器 = 写外部地址的「输出控制器」· 顶栏可切数据终端，主体完全共用（Tab）');
+</script>
+</body>
+</html>

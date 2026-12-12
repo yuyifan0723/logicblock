@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>输出控制器 · 显示数据源 · LogicBlock</title>
+<style>
+  :root{
+    --bg:#0d1219; --panel:#141b26; --panel2:#1a2331; --panel3:#17202f; --field:#0e1621; --canvas:#0a0f17;
+    --border:#25303f; --border2:#2a3a52;
+    --text:#d6e0ee; --muted:#6b7f9e; --dim:#4a5c75;
+    --accent:#3b82f6; --green:#22c55e; --amber:#f59e0b; --red:#ef4444;
+    --rw:#7dd3a0; --ro:#7dd3fc; --wo:#fbbf24; --no:#f08a8a;
+    --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;}
+  .app{display:flex;flex-direction:column;height:100vh;}
+
+  header{flex:0 0 auto;display:flex;align-items:flex-end;gap:4px;padding:10px 14px 0;
+    background:var(--panel);border-bottom:1px solid var(--border);}
+  .brand{font-weight:700;letter-spacing:.4px;color:#e8f0ff;display:flex;align-items:center;gap:7px;
+    margin-right:14px;align-self:center;padding-bottom:9px;white-space:nowrap;}
+  .brand span{font-size:17px;}
+  .tab{position:relative;display:flex;align-items:center;gap:7px;padding:8px 15px 9px;
+    border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;cursor:pointer;
+    color:var(--muted);background:transparent;font-family:inherit;font-size:13px;transition:.14s;white-space:nowrap;}
+  .tab:hover{background:var(--panel2);color:#b9cbe3;}
+  .tab.active{background:var(--bg);color:#e8f0ff;border-color:var(--border);border-bottom-color:var(--bg);
+    margin-bottom:-1px;padding-bottom:10px;}
+  .tab.active::before{content:"";position:absolute;left:12px;right:12px;top:0;height:2px;background:var(--accent);border-radius:2px;}
+  .tab .ico{font-size:13px;opacity:.85;}
+  .hspacer{flex:1;}
+  .hgroup{display:flex;align-items:center;gap:8px;align-self:center;padding-bottom:8px;color:var(--muted);font-size:12px;}
+  .seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;}
+  .seg button{border:none;border-radius:0;background:var(--panel2);padding:5px 10px;}
+  .seg button.active{background:var(--accent);color:#fff;}
+  .stat{display:inline-flex;align-items:center;gap:5px;background:var(--field);border:1px solid var(--border);
+    border-radius:20px;padding:2px 10px;font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .stat b{font-family:var(--mono);color:#9fb8d8;font-weight:600;}
+  .stat.bad b{color:var(--no);} .stat.ok b{color:var(--rw);} .stat.warn b{color:var(--wo);}
+
+  button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;
+    padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;transition:.13s;white-space:nowrap;}
+  button:hover{background:#243147;border-color:#36465e;color:#fff;}
+  button.primary{background:#1d4ed8;border-color:#2563eb;color:#fff;}
+  button.danger:hover{background:#7f1d1d;border-color:#b91c1c;color:#fecaca;}
+  button:disabled{opacity:.35;cursor:not-allowed;}
+  .mini{padding:1px 6px;font-size:11px;border-radius:5px;}
+
+  .toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;
+    background:var(--panel);border-bottom:1px solid var(--border);flex:0 0 auto;}
+  .tlabel{font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-right:2px;}
+  .sep{width:1px;height:20px;background:var(--border);margin:0 4px;}
+
+  .body{flex:1;display:flex;min-height:0;}
+  .side{width:330px;flex:0 0 330px;background:var(--panel);display:flex;flex-direction:column;
+    min-height:0;overflow:auto;scrollbar-width:thin;}
+  .side.left{border-right:1px solid var(--border);}
+  .side.right{border-left:1px solid var(--border);width:300px;flex:0 0 300px;}
+  .side::-webkit-scrollbar{width:9px;}
+  .side::-webkit-scrollbar-thumb{background:#2b3a4f;border-radius:5px;}
+  .sec{padding:11px 13px;border-bottom:1px solid var(--border);}
+  .sec h3{margin:0 0 9px;font-size:11px;font-weight:600;letter-spacing:1px;color:var(--muted);
+    text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;}
+  .pill{font-size:10px;background:#1e3a5f;color:#7dd3fc;border-radius:20px;padding:1px 8px;letter-spacing:.4px;text-transform:none;}
+  .card{background:var(--panel3);border:1px solid #23314a;border-radius:9px;padding:8px 9px;margin-bottom:8px;}
+  .card.sel{border-color:var(--accent);}
+  .card.empty{color:var(--dim);border-style:dashed;}
+  .crow{display:flex;align-items:center;gap:7px;}
+  .crow .nm{font-size:12.5px;color:#dbe7f7;font-weight:600;}
+  .crow .sz{font-family:var(--mono);font-size:11px;color:var(--muted);}
+  .il{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);padding:2px 0;}
+  .il b{color:#9fb8d8;font-family:var(--mono);font-weight:600;}
+  .note{font-size:11px;color:var(--dim);line-height:1.65;margin-top:6px;}
+
+  .hexwrap{flex:1;min-width:0;overflow:auto;background:var(--canvas);scrollbar-width:thin;}
+  .hexwrap::-webkit-scrollbar{width:10px;}
+  .hexwrap::-webkit-scrollbar-thumb{background:#2b3a4f;border-radius:5px;}
+  .hexgrid{font-family:var(--mono);font-size:12.5px;line-height:24px;padding:8px 12px 30px;user-select:none;}
+  .hr{display:flex;align-items:center;height:24px;white-space:nowrap;}
+  .hr:nth-child(even){background:rgba(255,255,255,.012);}
+  .off{width:64px;flex:0 0 64px;color:var(--dim);letter-spacing:.2px;font-size:11.5px;}
+  .hb{display:inline-flex;justify-content:center;align-items:center;width:23px;height:19px;border-radius:3px;
+    margin-right:1px;color:#9fb3cd;cursor:default;}
+  .hb.b8{margin-right:8px;}
+  .hb.d0{background:rgba(59,130,196,.16);} .hb.d1{background:rgba(58,167,109,.16);}
+  .hb.d2{background:rgba(139,92,246,.16);} .hb.d3{background:rgba(224,138,43,.16);}
+  .hb.d4{background:rgba(217,83,79,.16);}
+  .hb.cur{box-shadow:inset 0 0 0 1px var(--accent);color:#fff;}
+  .hb.up{background:rgba(148,163,184,.20);box-shadow:inset 0 0 0 1px rgba(148,163,184,.35);}
+  .hb.u0{background:rgba(148,163,184,.22);}
+  .hb.u1{background:rgba(203,180,140,.20);}
+  .hb.u2{background:rgba(140,170,180,.22);}
+  .hb.u3{background:rgba(170,150,180,.22);}
+  .minihex{display:grid;grid-template-columns:repeat(16,1fr);gap:1px;margin-top:5px;}
+  .mc{height:16px;display:flex;align-items:center;justify-content:center;background:#0e1621;
+    border-radius:2px;font-family:var(--mono);font-size:9px;color:#8ea6c4;cursor:pointer;user-select:none;}
+  .mc.empty{color:#2f4259;}
+  .mc.cur{box-shadow:inset 0 0 0 1px var(--accent);color:#fff;background:#15253c;}
+  .drafthead{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);margin-top:7px;flex-wrap:wrap;}
+  .drafthead .sp{flex:1;}
+
+  /* 弹窗 */
+  .ovl{position:fixed;inset:0;background:rgba(4,8,14,.74);display:none;align-items:center;justify-content:center;z-index:80;}
+  .ovl.on{display:flex;}
+  .modal{width:min(780px,92vw);max-height:88vh;display:flex;flex-direction:column;background:var(--panel);
+    border:1px solid var(--border2);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.6);overflow:hidden;}
+  .mhd{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid var(--border);background:var(--panel2);}
+  .mhd b{font-size:13px;color:#e8f0ff;}
+  .mhd .sub{font-size:11.5px;color:var(--muted);}
+  .mhd .sp{flex:1;}
+  .mbody{flex:1;min-height:0;overflow:auto;padding:12px 14px;}
+  .mfoot{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--border);
+    background:var(--panel2);font-size:11.5px;color:var(--muted);}
+  .mfoot .sp{flex:1;}
+  .mhex{font-family:var(--mono);font-size:12px;line-height:22px;background:var(--canvas);
+    border:1px solid var(--border);border-radius:7px;padding:8px;user-select:none;}
+  .mhr{display:flex;height:22px;white-space:nowrap;}
+  .mhr .off{width:58px;flex:0 0 58px;color:var(--dim);font-size:11px;}
+  .mb{display:inline-flex;width:25px;height:19px;align-items:center;justify-content:center;border-radius:3px;
+    color:#9fb3cd;cursor:pointer;margin-right:1px;}
+  .mb.b8{margin-right:7px;}
+  .mb.inr{background:rgba(59,130,196,.18);}
+  .mb.sel{background:rgba(251,191,36,.35);color:#fff;}
+  .mb.cur{box-shadow:inset 0 0 0 1px var(--accent);}
+  .upblk{display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:6px;background:var(--field);
+    margin-bottom:5px;font-size:11.5px;color:#c9d9ee;}
+  .upblk .idx{font-family:var(--mono);color:#7dd3fc;}
+  .upblk .pos{font-family:var(--mono);color:#fbbf24;font-size:10.5px;}
+  .upblk .sz{margin-left:auto;font-family:var(--mono);color:var(--muted);font-size:10.5px;}
+  .upblk button{padding:0 5px;line-height:17px;font-size:11px;}
+  .blk{display:flex;align-items:center;gap:6px;padding:6px 7px;border-radius:7px;background:var(--panel3);
+    border:1px solid #23314a;margin-bottom:5px;font-size:11.5px;color:#c9d9ee;}
+  .blk:hover{border-color:#36465e;}
+  .blk .idx{font-family:var(--mono);color:var(--dim);width:16px;text-align:right;}
+  .blk .dot{width:9px;height:9px;border-radius:3px;flex:0 0 9px;}
+  .blk .src{font-weight:600;}
+  .blk .rd{font-family:var(--mono);color:var(--muted);font-size:10.5px;margin-left:auto;}
+  .blk button{padding:0 5px;line-height:17px;font-size:11px;}
+  .addcol{flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:8px;}
+  .addcol h4{margin:0 0 7px;font-size:11px;color:var(--muted);letter-spacing:.6px;}
+  .addrow{display:flex;align-items:center;gap:6px;padding:6px 7px;border-radius:6px;background:var(--field);
+    margin-bottom:4px;cursor:pointer;font-size:11.5px;color:#c9d9ee;}
+  .addrow:hover{background:#1b2637;}
+  .hb.gap{background:transparent;}
+
+  .statusbar{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:5px 14px;background:var(--panel);
+    border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);}
+  .statusbar .msg{flex:1;color:#8aa3c2;font-family:var(--mono);}
+  kbd{background:var(--field);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;
+    padding:1px 5px;font-family:var(--mono);font-size:10.5px;color:#9fb8d8;}
+
+  /* 上传用量 */
+  .bar{height:7px;border-radius:4px;background:#182437;overflow:hidden;box-shadow:inset 0 0 0 1px var(--border2);}
+  .bar i{display:block;height:100%;width:0;background:var(--rw);transition:width .15s;}
+  .bar.over i{background:var(--red);}
+  .gate{color:var(--no);font-size:11.5px;margin-top:6px;display:none;}
+  .gate.on{display:block;}
+
+  /* 静态：文件列表 */
+  .racktabs{display:flex;gap:4px;margin-bottom:7px;}
+  .racktabs button{flex:1;font-size:11.5px;padding:4px 6px;}
+  .racktabs button.on{background:#3d6bb3;border-color:#5b8cd6;color:#fff;}
+  .frow{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:6px;cursor:pointer;
+    border:1px solid transparent;font-size:12px;color:#c9d9ee;}
+  .frow:hover{background:#1b2637;}
+  .frow.sel{background:#15253c;border-color:var(--accent);}
+  .frow .fi{width:16px;text-align:center;color:var(--muted);}
+  .frow .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .frow .fs{font-family:var(--mono);font-size:11px;color:var(--muted);}
+  .frow.off{opacity:.45;cursor:not-allowed;}
+
+  /* 动态：器件行 */
+  .devrow{border:1px solid #23314a;border-radius:8px;padding:7px 8px;margin-bottom:7px;background:var(--panel3);}
+  .devrow.off{opacity:.5;}
+  .dr1{display:flex;align-items:center;gap:6px;}
+  .dr1 .dot{width:9px;height:9px;border-radius:3px;flex:0 0 9px;}
+  .dr1 b{font-size:12px;color:#dbe7f7;}
+  .dr1 .kind{font-size:10px;border-radius:20px;padding:1px 6px;background:#1e2b3f;color:#9fb8d8;}
+  .dr1 .sp{flex:1;}
+  .dr1 .rd{font-family:var(--mono);font-size:10.5px;color:#7dd3fc;}
+  .dr2{display:flex;align-items:center;gap:5px;margin-top:6px;}
+  .dr2 label{font-size:10px;color:var(--dim);flex:0 0 12px;}
+  .dr2 input[type=range]{flex:1;min-width:0;height:16px;accent-color:#3b82c6;}
+  .dr2 .v{font-family:var(--mono);font-size:10px;color:#8ea6c4;flex:0 0 54px;text-align:right;}
+  input[type=checkbox]{accent-color:#3b82c6;width:13px;height:13px;}
+
+  /* 右侧：Create 链接器 */
+  .textprev{background:#0a0f17;border:1px solid var(--border);border-radius:7px;padding:8px 9px;
+    font-family:var(--mono);font-size:11.5px;line-height:1.65;color:#9fd8b4;white-space:pre;overflow:hidden;
+    min-height:64px;}
+  .swatchrow{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;}
+  .swatchrow span{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--muted);}
+  .swatchrow i{width:9px;height:9px;border-radius:2px;display:block;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand"><span>⬢</span>输出控制器</div>
+    <button class="tab active" data-mode="static"><span class="ico">▤</span>静态输出</button>
+    <button class="tab" data-mode="dynamic"><span class="ico">⚡</span>动态输出</button>
+    <div class="hspacer"></div>
+    <div class="hgroup">
+      <span class="stat" id="stBind">绑定 <b>√4.12</b></span>
+      <span class="stat" id="stUp">上传 <b>0 B / 16 KB</b></span>
+      <span class="stat" id="stLink">Create 链接器 <b>开</b></span>
+    </div>
+  </header>
+
+  <div class="toolbar" id="bar"></div>
+
+  <div class="body">
+    <aside class="side left" id="left"></aside>
+    <div class="hexwrap"><div class="hexgrid" id="grid"></div></div>
+    <aside class="side right" id="right"></aside>
+  </div>
+
+  <div class="statusbar">
+    <span id="upBadge" class="stat" style="border-radius:6px">上传 <b>0 B / 16 KB</b></span>
+    <span class="msg" id="msg">静态：选一个文件，内容不再变；动态：每个时钟周期重新读一遍</span>
+    <span><kbd>Tab</kbd> 切模式</span>
+    <span><kbd>PgUp/PgDn</kbd> 翻页</span>
+  </div>
+</div>
+
+<div class="ovl" id="ovl">
+  <div class="modal">
+    <div class="mhd"><b id="mTitle">—</b><span class="sub" id="mSub"></span><span class="sp"></span>
+      <button id="mClose">✕</button></div>
+    <div class="mbody" id="mBody"></div>
+    <div class="mfoot" id="mFoot"></div>
+  </div>
+</div>
+
+<script>
+/* ================= 第 2 段：数据与状态 ================= */
+const STICK_LIMIT = 16384;     /* 控制器自带内存条容量（默认 16 KB） */
+const VIEW = 256;              /* 一屏字节数（HexView 口径） */
+const DEV_COLORS = ['#3b82c4', '#3aa76d', '#8b5cf6', '#e08a2b', '#d9534f'];
+const UP_COLORS = ['#94a3b8', '#cbb48c', '#8caab4', '#aa96b4'];
+
+function lcg(seed){
+  let s = seed >>> 0;
+  return () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return (s >>> 13) & 0xff; };
+}
+function hash(str){
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+const hex4 = n => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+const fmtB = n => n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- 静态：附近磁盘柜与文件 ---------- */
+const racks = [
+  { id:'r1', name:'磁盘柜 1', dist:4.12, disks:[
+      { id:'d1', name:'1 号盘 · SLC 4 MB', formatted:true, files:[
+          { name:'BOOT.BIN',  size:1536, page:4,  seed:1011 },
+          { name:'TITLE.PNG', size:4096, page:6,  seed:2022 },
+          { name:'NOTES.TXT', size:212,  page:10, seed:3033 },
+        ] },
+      { id:'d2', name:'2 号盘 · MLC 4 MB', formatted:false, files:[] },
+    ] },
+  { id:'r2', name:'磁盘柜 2', dist:7.85, disks:[
+      { id:'d3', name:'1 号盘 · TLC 4 MB', formatted:true, files:[
+          { name:'LOGO.LBM', size:2048, page:3, seed:4044 },
+        ] },
+    ] },
+];
+
+/* ---------- 动态：可选的内存 / 寄存器 ---------- */
+let devices = [
+  { id:'m1', name:'内存集 A', kind:'内存',   cap:16384, dist:4.12, seed:11, text:true },
+  { id:'m2', name:'内存集 B', kind:'内存',   cap:16384, dist:7.85, seed:12 },
+  { id:'g1', name:'移位寄存器 C', kind:'寄存器', cap:256,  dist:2.06, seed:13 },
+];
+/* 数据块流：按顺序拼成要显示的字节。kind='up' 引用上传块；kind='mem' 是某块存储器的一段。 */
+let stream = [
+  { kind:'up',  uid:'u1' },
+  { kind:'mem', devId:'m1', start:0x0000, end:0x00FF },
+  { kind:'up',  uid:'u2' },
+  { kind:'mem', devId:'g1', start:0x0000, end:0x003F },
+];
+
+let mode = 'static';
+let racksel = 0, diskSel = 0, fileSel = 0;
+let devSel = 0;
+let page = 0;
+let cur = 0;
+let linkOn = true;
+let tilesW = 4, tilesH = 2, pixel = 'TEXT';
+let clock = { div:4, running:true, frame:0 };
+let tick = 0;
+
+/* 上传区：存在控制器里的若干块（文件头 / 固定内容），各自带插入位置（按器件流偏移）。
+   容量闸只量这些块——绑定信息与读到的输出都不算“上传”。 */
+function headerBytes(){
+  const b = new Uint8Array(20);
+  [0x4C, 0x42, 0x54, 0x58].forEach((v, i) => { b[i] = v; });  /* LBTX */
+  b[4] = 1; b[5] = 0; b[6] = 0x00; b[7] = 0x06;
+  b[16] = 0x00; b[17] = 0x06; b[18] = 0x00; b[19] = 0x00;    /* 长度 1536 */
+  return b;
+}
+let uploads = [
+  { id:'u1', pos:0x0000, name:'BOOT.IMG', source:'终端', bytes: headerBytes() },
+  { id:'u2', pos:0x0100, name:'CFG.TXT', source:'手动', bytes: new TextEncoder().encode('CFG:BRIGHT=80') },
+];
+let upSeq = 2;
+let modal = null;   /* 弹窗状态：{kind:'dev'|'up', ...} */
+
+/* ---------- 取值 ---------- */
+function staticFile(){
+  const rack = racks[racksel];
+  const disk = rack.disks[diskSel];
+  return disk.formatted ? disk.files[fileSel] : null;
+}
+function fileBytes(f){
+  if (!f) return new Uint8Array(0);
+  const rnd = lcg(hash(f.name) ^ f.seed);
+  const out = new Uint8Array(f.size);
+  if (/\.TXT$/i.test(f.name)){
+    const text = 'LogicBlock 静态显示：选好文件就不再变化。Create 显示链接器读这一行。';
+    const enc = new TextEncoder().encode(text);
+    for (let i = 0; i < out.length; i++) out[i] = enc[i % enc.length];
+  } else if (/\.PNG$/i.test(f.name)){
+    const head = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    for (let i = 0; i < out.length; i++) out[i] = i < head.length ? head[i] : rnd();
+  } else {
+    for (let i = 0; i < out.length; i++) out[i] = rnd();
+  }
+  return out;
+}
+/** 某个器件某段在“这一帧”的字节（动态模式会随时钟变） */
+function devSliceAt(d, start, n){
+  const out = new Uint8Array(n);
+  if (d.text){
+    const msg = 'DEMO DYNAMIC FRAME ' + String(clock.frame).padStart(5, '0') +
+                '  TEMP 42C  STATUS OK  PING 0x' +
+                ((tick * 37) & 0xff).toString(16).toUpperCase().padStart(2, '0') + '  ';
+    const enc = new TextEncoder().encode(msg);
+    for (let i = 0; i < n; i++) out[i] = enc[(start + i) % enc.length];
+    return out;
+  }
+  const rnd = lcg((d.seed * 7919 + start * 131 + tick * 7) >>> 0);
+  for (let i = 0; i < n; i++) out[i] = rnd();
+  return out;
+}
+/** 按数据块流顺序拼起来（上传块 + 各存储器片段，同一器件可以出现多次） */
+function concat(){
+  const parts = [];
+  let at = 0;
+  for (const e of stream){
+    if (e.kind === 'up'){
+      const u = uploads.find(x => x.id === e.uid);
+      if (!u || !u.bytes.length) continue;
+      parts.push({ kind:'up', at, bytes:u.bytes, u, ui:uploads.indexOf(u) });
+      at += u.bytes.length;
+    } else {
+      const di = devices.findIndex(d => d.id === e.devId);
+      const d = devices[di];
+      if (!d) continue;
+      const n = Math.max(0, e.end - e.start + 1);
+      parts.push({ kind:'dev', at, bytes:devSliceAt(d, e.start, n), dev:d, ci:di });
+      at += n;
+    }
+  }
+  return parts;
+}
+function uploadBytes(){ let n = 0; for (const u of uploads) n += u.bytes.length; return n; }
+function devFull(d){
+  const out = new Uint8Array(d.cap);
+  if (d.text){
+    const msg = 'DEMO DYNAMIC FRAME 00000  TEMP 42C  STATUS OK  PING 0x00  ';
+    const enc = new TextEncoder().encode(msg);
+    for (let i = 0; i < out.length; i++) out[i] = enc[i % enc.length];
+    return out;
+  }
+  const rnd = lcg((d.seed * 7919) >>> 0);
+  for (let i = 0; i < out.length; i++) out[i] = rnd();
+  return out;
+}
+/** 真正被当作文本显示/投递的内容：不含上传区的文件头 */
+function payloadBytes(){
+  if (mode === 'static') return fileBytes(staticFile());
+  const out = [];
+  for (const p of concat()) if (p.kind !== 'up') for (const b of p.bytes) out.push(b);
+  return Uint8Array.from(out);
+}
+function viewBytes(){
+  if (mode === 'static') return fileBytes(staticFile());
+  const out = [];
+  for (const p of concat()) for (const b of p.bytes) out.push(b);
+  return Uint8Array.from(out);
+}
+function magicOf(bytes){
+  if (bytes.length < 4) return 'UNKNOWN';
+  const b = [...bytes.slice(0, 4)];
+  if (b[0] === 0x4C && b[1] === 0x42 && b[2] === 0x54 && b[3] === 0x58) return 'TEXT';
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return 'IMAGE(PNG)';
+  if (b[0] === 0x4C && b[1] === 0x42 && b[2] === 0x49 && b[3] === 0x4D) return 'IMAGE';
+  return 'UNKNOWN';
+}
+function textOf(bytes){
+  try { return new TextDecoder('utf-8', { fatal:false }).decode(bytes); }
+  catch (e){ return ''; }
+}
+function wrapLines(text, width){
+  const lines = [];
+  for (const raw of text.split(/\r?\n/)){
+    let s = raw;
+    while (s.length > width){ lines.push(s.slice(0, width)); s = s.slice(width); }
+    lines.push(s);
+  }
+  return lines;
+}
+/* ================= 第 3 段：渲染 ================= */
+const $ = id => document.getElementById(id);
+
+function clampPage(){
+  const pages = Math.max(1, Math.ceil(viewBytes().length / VIEW));
+  if (page > pages - 1) page = pages - 1;
+  if (page < 0) page = 0;
+  return pages;
+}
+function renderBar(){
+  const pages = clampPage();
+  let h = `<span class="tlabel">页</span>
+    <button id="pgPrev">← 上一页</button>
+    <span class="stat" style="border-radius:6px"><b>${page + 1} / ${pages}</b></span>
+    <button id="pgNext">下一页 →</button>
+    <div class="sep"></div>`;
+  if (mode === 'dynamic'){
+    h += `<span class="tlabel">时钟</span>
+      <div class="seg" id="clkSeg">
+        ${[1, 2, 4, 8].map(n => `<button data-clk="${n}" class="${clock.div === n ? 'active' : ''}">每 ${n} tick</button>`).join('')}
+      </div>
+      <button id="clkRun" class="${clock.running ? 'on' : ''}">${clock.running ? '运行中' : '已暂停'}</button>
+      <button id="clkStep">单步</button>
+      <div class="sep"></div>
+      <span class="stat" id="stFrame">刷新 <b>${clock.frame}</b></span>
+      <span class="note" style="margin:0">每个时钟周期重读一次并重画</span>`;
+  } else {
+    h += `<span class="stat ok">静态 · 不刷新</span>
+      <span class="note" style="margin:0">选文件即固定，没有时钟</span>`;
+  }
+  $('bar').innerHTML = h;
+}
+
+function miniCells(list, cur){
+  let out = '';
+  for (let i = 0; i < 128; i++){
+    const has = i < list.length;
+    out += `<span class="mc ${has ? '' : 'empty'} ${i === cur ? 'cur' : ''}" data-mc="${i}">${has ? hex2(list[i]) : '··'}</span>`;
+  }
+  return out;
+}
+function streamRow(e, i){
+  const btns = `<span style="flex:1"></span>
+    <button data-bup="${i}" class="mini">↑</button>
+    <button data-bdn="${i}" class="mini">↓</button>
+    <button data-bdel="${i}" class="mini danger">×</button>`;
+  if (e.kind === 'up'){
+    const u = uploads.find(x => x.id === e.uid);
+    const idx = Math.max(0, uploads.indexOf(u));
+    return `<div class="blk" data-blk="${i}">
+      <span class="idx">${i + 1}</span>
+      <span class="dot" style="background:${UP_COLORS[idx % 4]}"></span>
+      <span class="src">上传 · ${u ? u.name : '（已删除）'}</span>
+      <span class="rd">${u ? u.bytes.length + ' B · ' + u.source : '—'}</span>${btns}</div>`;
+  }
+  const di = devices.findIndex(d => d.id === e.devId);
+  const d = devices[di];
+  return `<div class="blk" data-blk="${i}">
+    <span class="idx">${i + 1}</span>
+    <span class="dot" style="background:${DEV_COLORS[Math.max(0, di) % 5]}"></span>
+    <span class="src">${d ? d.name : '（已断开）'}</span>
+    <span class="rd">${hex4(e.start)}–${hex4(e.end)} · ${e.end - e.start + 1} B</span>${btns}</div>`;
+}
+function renderLeft(){
+  let h = '';
+  if (mode === 'static'){
+    h += `<div class="sec"><h3>磁盘柜 <span class="pill">≤10 格</span></h3>
+      <div class="racktabs">${racks.map((r, i) =>
+        `<button data-rack="${i}" class="${racksel === i ? 'on' : ''}">${r.name} · √${r.dist.toFixed(2)}</button>`).join('')}</div>`;
+    const rack = racks[racksel];
+    h += `<div class="note">点盘位切换；未格式化的盘没有文件。</div><div style="margin-top:7px">`;
+    h += rack.disks.map((d, i) => `<div class="frow ${diskSel === i ? 'sel' : ''} ${d.formatted ? '' : 'off'}" data-disk="${i}">
+        <span class="fi">▣</span><span class="fn">${d.name}</span>
+        <span class="fs">${d.formatted ? d.files.length + ' 个文件' : '未格式化'}</span></div>`).join('');
+    h += `</div></div>`;
+
+    const disk = rack.disks[diskSel];
+    h += `<div class="sec"><h3>文件 <span class="pill">直接选</span></h3>`;
+    if (!disk.formatted){
+      h += `<div class="card empty"><div class="crow"><span class="nm">这盘没格式化</span></div>
+        <div class="note">到磁盘柜里格式化后才有文件列表。</div></div>`;
+    } else {
+      h += disk.files.map((f, i) => `<div class="frow ${fileSel === i ? 'sel' : ''}" data-file="${i}">
+          <span class="fi">▤</span><span class="fn">${f.name}</span>
+          <span class="fs">${fmtB(f.size)}</span></div>`).join('');
+      h += `<div class="note">文件第 ${disk.files[fileSel] ? disk.files[fileSel].page : '—'} 页起 · ${fmtB(disk.files[fileSel] ? disk.files[fileSel].size : 0)}</div>`;
+    }
+    h += `</div>`;
+  } else {
+    const total = concat().reduce((a, p) => a + p.bytes.length, 0);
+    h += `<div class="sec"><h3>数据块 <span class="pill">按顺序拼接</span></h3>
+      <div class="crow" style="gap:6px;margin-bottom:7px">
+        <button id="btnBlkAdd" class="primary" style="flex:1">＋ 添加数据块</button>
+        <span class="sz">${stream.length} 块 · ${fmtB(total)}</span>
+      </div>
+      <div id="blkList">${stream.map((e, i) => streamRow(e, i)).join('') || '<div class="card empty"><div class="crow"><span class="nm">还没有数据块</span></div></div>'}</div>
+      <div class="note">同一个存储器可以反复选不同区间；上传块也可以多次加入。双击一行改区间/内容。</div>
+    </div>`;
+  }
+  if (mode === 'static'){
+    const f = staticFile();
+    h += `<div class="sec"><h3>文件 <span class="pill">静态不用上传区</span></h3>
+      <div class="il"><span>已选</span><b>${f ? f.name : '—'}</b></div>
+      <div class="il"><span>大小</span><b>${f ? fmtB(f.size) : '—'}</b></div>
+      <div class="note">静态直接把文件内容显示出去，不存在"上传"；要放文件头或固定内容，用动态模式的上传区。</div>
+    </div>`;
+  }
+  $('left').innerHTML = h;
+}
+
+function partAt(parts, abs){
+  for (let i = 0; i < parts.length; i++){
+    if (abs >= parts[i].at && abs < parts[i].at + parts[i].bytes.length) return parts[i];
+  }
+  return null;
+}
+function renderHex(){
+  const bytes = viewBytes();
+  clampPage();
+  const parts = mode === 'dynamic' ? concat() : [];
+  const base = page * VIEW;
+  let h = '';
+  for (let r = 0; r < 16; r++){
+    const rowAbs = base + r * 16;
+    h += `<div class="hr"><span class="off">${hex4(rowAbs)}</span>`;
+    for (let c = 0; c < 16; c++){
+      const a = rowAbs + c;
+      if (a >= bytes.length){ h += `<span class="hb gap"></span>`; continue; }
+      const p = mode === 'dynamic' ? partAt(parts, a) : null;
+      const cls = p ? (p.kind === 'up' ? 'u' + ((p.ui || 0) % 4) : 'd' + ((p.ci || 0) % 5)) : '';
+      h += `<span class="hb ${cls} ${c === 8 ? 'b8' : ''} ${a === cur ? 'cur' : ''}">${hex2(bytes[a])}</span>`;
+    }
+    h += `</div>`;
+  }
+  $('grid').innerHTML = h;
+}
+
+function renderRight(){
+  const bytes = viewBytes();
+  const magic = magicOf(bytes);
+  const payload = payloadBytes();
+  const head = payload.slice(0, 512);
+  let ctrl = 0;
+  for (let i = 0; i < head.length; i++){
+    const b = head[i];
+    if (b < 0x20 && b !== 9 && b !== 10 && b !== 13) ctrl++;
+  }
+  const isText = head.length > 0 && ctrl / head.length < 0.05;
+  const lines = isText ? wrapLines(textOf(payload), 64).slice(0, 3) : [];
+  const used = uploadBytes(), over = used > STICK_LIMIT;
+  let h = `<div class="sec"><h3>屏幕 <span class="pill">绑定</span></h3>
+    <div class="card"><div class="crow"><span class="nm">已绑定 · √4.12</span></div>
+      <div class="crow" style="gap:6px;margin-top:7px">
+        <button style="flex:1" id="btnBind">绑定最近</button>
+        <button class="danger" style="flex:1" id="btnUnbind">解除绑定</button>
+      </div></div>
+    <div class="il"><span>屏面 TilesWide</span><span style="display:flex;gap:4px;align-items:center">
+      <button data-tw="-1">−</button><b>${tilesW}</b><button data-tw="1">＋</button></span></div>
+    <div class="il"><span>屏面 TilesHigh</span><span style="display:flex;gap:4px;align-items:center">
+      <button data-th="-1">−</button><b>${tilesH}</b><button data-th="1">＋</button></span></div>
+    <div class="il"><span>像素</span><b>${tilesW * 16} × ${tilesH * 16}</b></div>
+  </div>
+
+  <div class="sec"><h3>图式 <span class="pill">识别</span></h3>
+    <div class="seg" id="pixSeg">
+      ${['TEXT', 'IMAGE', 'INDEX4'].map(p => `<button data-pix="${p}" style="flex:1" class="${pixel === p ? 'active' : ''}">${p}</button>`).join('')}
+    </div>
+    <div class="il" style="margin-top:8px"><span>看起来是</span><b>${magic}</b></div>
+    <div class="il"><span>实际按</span><b style="color:${magic === 'TEXT' && pixel === 'TEXT' ? 'var(--rw)' : 'var(--wo)'}">${pixel}</b></div>
+    <div class="note">${magic === 'TEXT' && pixel === 'TEXT' ? '一致。' : '不一致时给橙字提醒：按图式画，别按魔数猜。'}</div>
+  </div>
+
+  <div class="sec"><h3>Create 显示链接器 <span class="pill">${linkOn ? '投递中' : '关闭'}</span></h3>
+    <div class="crow" style="gap:6px">
+      <button id="btnLink" class="${linkOn ? 'on' : ''}" style="flex:1">${linkOn ? '✓ 投到显示链接器' : '未投递'}</button>
+    </div>
+    <div class="textprev" style="margin-top:8px">${linkOn ? (isText ? (lines.join('\n') || '（空文本）') : '（二进制内容，不投递文本）') : '（已关闭，Create 读不到）'}</div>
+    <div class="note">Create 的显示链接器读取本控制器的一行文本（每行 64 字符上限，UTF-8）。
+      ${isText ? '' : '<b style="color:var(--wo)">当前内容不是文本，链接器不会显示。</b>'}</div>
+  </div>
+
+  <div class="sec"><h3>${mode === 'dynamic' ? '刷新' : '静态'}</h3>
+    <div class="il"><span>模式</span><b>${mode === 'dynamic' ? '动态 · 每 ' + clock.div + ' tick 重读' : '静态 · 不刷新'}</b></div>
+    <div class="il"><span>已刷新</span><b>${mode === 'dynamic' ? clock.frame + ' 次' : '—'}</b></div>
+    <div class="note">${mode === 'dynamic'
+      ? '每个时钟周期重新读取各器件对应区间并重画，画面就会动。'
+      : '选取文件后内容固定，没有时钟，不会自刷新。'}</div>
+  </div>
+
+  <div class="sec"><h3>上传区 <span class="pill">右下角 · 内容库</span></h3>
+    ${mode === 'dynamic' ? `
+      <div id="upList">${uploads.map((u, i) => `
+        <div class="upblk">
+          <span class="idx">#${i + 1}</span>
+          <span>${u.name || '上传块'}</span>
+          <span class="sz">${u.source} · ${u.bytes.length} B</span>
+          <button data-uedit="${u.id}">编辑</button>
+          <button data-udel="${u.id}" class="danger">×</button>
+        </div>`).join('') || '<div style="font-size:11px;color:var(--dim)">还没有块</div>'}
+      </div>
+      <button id="btnUpNew" class="primary" style="width:100%;margin-top:4px">＋ 新建上传块</button>
+      <div class="bar ${over ? 'over' : ''}" id="capBarR" style="margin-top:8px"><i style="width:${Math.min(100, used / STICK_LIMIT * 100)}%"></i></div>
+      <div class="il" style="margin-top:6px"><span>合计</span><b id="capUsedR">${fmtB(used)} / 16 KB</b></div>
+      <div class="gate ${over ? 'on' : ''}" id="gateR">${over ? '内存不足：上传区合计超出 ' + (used - STICK_LIMIT) + ' 字节' : ''}</div>
+      <div class="note">这里只存内容（文件头/固定内容）；要显示，去左侧「添加数据块 → 上传区」把它加进流。插入后终端可见。</div>
+    ` : `
+      <div class="il"><span>静态不用</span><b>—</b></div>
+      <div class="note">静态直接用文件内容；要放文件头或固定内容，切到动态模式。</div>
+    `}
+  </div>`;
+  $('right').innerHTML = h;
+}
+
+function renderStats(){
+  const used = uploadBytes(), over = mode === 'dynamic' && used > STICK_LIMIT;
+  const f = staticFile();
+  const chip = mode === 'static'
+    ? `文件 <b>${f ? fmtB(f.size) : '—'}</b>`
+    : `上传区 <b>${fmtB(used)} / 16 KB</b>`;
+  const st = $('stUp');
+  st.className = 'stat ' + (over ? 'bad' : 'ok');
+  st.innerHTML = chip;
+  $('upBadge').className = 'stat ' + (over ? 'bad' : '');
+  $('upBadge').innerHTML = chip;
+  $('stLink').innerHTML = `Create 链接器 <b>${linkOn ? '开' : '关'}</b>`;
+  $('msg').textContent = over
+    ? '内存不足：上传区超过单根内存上限（16 KB）'
+    : mode === 'static'
+      ? '静态：选文件 → 固定；文件内容投给 Create 显示链接器'
+      : `动态：${stream.length} 个数据块 · 上传区 ${fmtB(used)}（终端可见）· 每 ${clock.div} tick 重读（已刷新 ${clock.frame} 次）`;
+}
+function renderAll(){
+  renderBar(); renderLeft(); renderHex(); renderRight(); renderStats();
+}
+/** 滑杆拖动时只更新容量，不重建左栏（否则会把正在拖的滑杆换掉） */
+function updateCap(){
+  const used = uploadBytes(), over = used > STICK_LIMIT;
+  const bar = $('capBarR');
+  if (bar){
+    bar.classList.toggle('over', over);
+    const i = bar.querySelector('i');
+    if (i) i.style.width = Math.min(100, used / STICK_LIMIT * 100) + '%';
+  }
+  const b = $('capUsedR'); if (b) b.textContent = fmtB(used) + ' / 16 KB';
+  const g = $('gateR');
+  if (g){ g.classList.toggle('on', over); g.textContent = over ? ('内存不足：上传区合计超出 ' + (used - STICK_LIMIT) + ' 字节') : ''; }
+  renderStats();
+}
+/* ================= 第 4 段：交互 ================= */
+function setMsg(t){ $('msg').textContent = t; }
+
+/* 模式：静态 / 动态 二选一 */
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  if (mode === t.dataset.mode) return;
+  mode = t.dataset.mode;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  page = 0; cur = 0;
+  renderAll();
+  setMsg(mode === 'static' ? '静态输出：只选文件，不刷新' : '动态输出：每个时钟周期重读器件区间');
+});
+
+/* 工具栏 */
+$('bar').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'pgPrev'){ page = Math.max(0, page - 1); renderHex(); return; }
+  if (b.id === 'pgNext'){ page++; renderHex(); return; }
+  if (b.id === 'clkRun'){ clock.running = !clock.running; renderBar(); renderStats(); return; }
+  if (b.id === 'clkStep'){
+    tick++; clock.frame++;
+    renderBar(); renderHex(); renderRight(); renderStats();
+    setMsg('单步：帧 ' + clock.frame);
+    return;
+  }
+  if (b.dataset.clk){ clock.div = +b.dataset.clk; renderBar(); renderStats(); return; }
+});
+
+/* 左栏 */
+$('left').addEventListener('click', e => {
+  if (mode === 'static'){
+    const row = e.target.closest('[data-rack],[data-disk],[data-file]');
+    if (!row) return;
+    let note = '';
+    if (row.dataset.rack != null){
+      racksel = +row.dataset.rack; diskSel = 0; fileSel = 0; page = 0;
+      note = '磁盘柜：' + racks[racksel].name + ' · √' + racks[racksel].dist.toFixed(2);
+    } else if (row.dataset.disk != null){
+      const i = +row.dataset.disk;
+      if (!racks[racksel].disks[i].formatted){ setMsg('这盘未格式化，没有文件可选'); return; }
+      diskSel = i; fileSel = 0; page = 0;
+      note = '盘位：' + racks[racksel].disks[i].name;
+    } else if (row.dataset.file != null){
+      fileSel = +row.dataset.file; page = 0;
+      const f = staticFile();
+      if (f) note = '已选文件 ' + f.name + ' · ' + fmtB(f.size) + '（静态，不刷新）';
+    }
+    renderAll();
+    if (note) setMsg(note);
+    return;
+  }
+  if (e.target.closest('#btnBlkAdd')){ openAddBlock(); return; }
+  const b = e.target.closest('button');
+  if (!b) return;
+  const u = b.dataset.bup, d = b.dataset.bdn, x = b.dataset.bdel;
+  if (u != null){
+    const i = +u;
+    if (i > 0){ const t = stream[i - 1]; stream[i - 1] = stream[i]; stream[i] = t; renderAll(); }
+    return;
+  }
+  if (d != null){
+    const i = +d;
+    if (i < stream.length - 1){ const t = stream[i + 1]; stream[i + 1] = stream[i]; stream[i] = t; renderAll(); }
+    return;
+  }
+  if (x != null){ stream.splice(+x, 1); renderAll(); setMsg('已移除数据块'); return; }
+});
+/* 右栏 */
+$('right').addEventListener('click', e => {
+  const uedit = e.target.closest('[data-uedit]');
+  if (uedit){ openUploadEditor(uedit.dataset.uedit); return; }
+  const udel = e.target.closest('[data-udel]');
+  if (udel){ const id = udel.dataset.udel; uploads = uploads.filter(u => u.id !== id); stream = stream.filter(e => !(e.kind === 'up' && e.uid === id)); renderAll(); setMsg('已删除上传块（数据块里的引用也移除）'); return; }
+  if (e.target.closest('#btnUpNew')){ openUploadEditor(null); return; }
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.tw != null){ tilesW = Math.max(1, Math.min(4, tilesW + (+b.dataset.tw))); renderRight(); return; }
+  if (b.dataset.th != null){ tilesH = Math.max(1, Math.min(4, tilesH + (+b.dataset.th))); renderRight(); return; }
+  if (b.dataset.pix != null){ pixel = b.dataset.pix; renderRight(); return; }
+  if (b.id === 'btnLink'){ linkOn = !linkOn; renderRight(); renderStats(); setMsg(linkOn ? '已投给 Create 显示链接器' : '不再投给 Create 显示链接器'); return; }
+  if (b.id === 'btnBind'){ setMsg('已绑定最近的屏幕（√4.12）'); return; }
+  if (b.id === 'btnUnbind'){ setMsg('已解除屏幕绑定'); return; }
+});
+
+/* 键盘 */
+document.addEventListener('keydown', e => {
+  if (modal && modal.kind === 'up' && modal.cur >= 0 && /^[0-9a-fA-F]$/.test(e.key) &&
+      !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))){
+    e.preventDefault();
+    if (modal.cur >= modal.draft.length){
+      const nb = new Uint8Array(modal.cur + 1);
+      nb.set(modal.draft);
+      modal.draft = nb;
+    }
+    modal.draft[modal.cur] = parseInt(e.key, 16);
+    modal.source = '手动';
+    if (modal.cur < modal.draft.length - 1) modal.cur++;
+    renderUpModal();
+    return;
+  }
+  if (e.key === 'Escape' && modal){ closeModal(); return; }
+  if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') return;
+  if (e.key === 'Tab'){
+    e.preventDefault();
+    const next = mode === 'static' ? 'dynamic' : 'static';
+    document.querySelector('.tab[data-mode="' + next + '"]').click();
+    return;
+  }
+  if (e.key === 'PageDown'){ e.preventDefault(); page++; renderHex(); }
+  if (e.key === 'PageUp'){ e.preventDefault(); page = Math.max(0, page - 1); renderHex(); }
+});
+
+/* 时钟：只有动态模式跑 */
+setInterval(() => {
+  if (mode !== 'dynamic' || !clock.running) return;
+  tick++;
+  if (tick % clock.div !== 0) return;
+  clock.frame++;
+  renderHex(); renderRight(); renderStats(); renderBar(); updateCap();
+}, 250);
+
+
+/* ================= 第 5 段：弹窗（器件选区间 / 上传块编辑） ================= */
+function uploadTotalExcept(id){
+  let n = 0;
+  for (const u of uploads) if (u.id !== id) n += u.bytes.length;
+  return n;
+}
+function closeModal(){ modal = null; $('ovl').classList.remove('on'); }
+
+function openDevPicker(devId, entryIndex){
+  const di = devices.findIndex(d => d.id === devId);
+  const d = devices[di];
+  const e = entryIndex >= 0 ? stream[entryIndex] : null;
+  const a = e ? e.start : 0;
+  const b = e ? e.end : Math.min(d.cap - 1, 0xFF);
+  modal = { kind:'dev', devId, devIndex:di, entryIndex, page:Math.floor(a / VIEW), a, b, data:devFull(d), drag:false };
+  renderModal(); $('ovl').classList.add('on');
+}
+function openUploadEditor(id, addAfter){
+  const src = uploads.find(u => u.id === id);
+  modal = {
+    kind:'up', id: id || null, isNew: !src, addAfter: !!addAfter,
+    name: src ? src.name : '',
+    source: src ? src.source : '手动',
+    draft: src ? Uint8Array.from(src.bytes) : new Uint8Array(0),
+    cur: -1,
+  };
+  renderModal(); $('ovl').classList.add('on');
+}
+function openAddBlock(){
+  modal = { kind:'add' };
+  renderModal(); $('ovl').classList.add('on');
+}
+function renderModal(){
+  if (!modal) return;
+  if (modal.kind === 'dev') renderDevModal();
+  else if (modal.kind === 'add') renderAddModal();
+  else renderUpModal();
+}
+
+function renderDevModal(){
+  const d = devices[modal.devIndex];
+  const bytes = modal.data;
+  const pages = Math.max(1, Math.ceil(bytes.length / VIEW));
+  modal.page = Math.max(0, Math.min(modal.page, pages - 1));
+  const base = modal.page * VIEW;
+  const lo = Math.min(modal.a, modal.b), hi = Math.max(modal.a, modal.b);
+  let hex = '';
+  for (let r = 0; r < 16; r++){
+    const rowAbs = base + r * 16;
+    hex += `<div class="mhr"><span class="off">${hex4(rowAbs)}</span>`;
+    for (let c = 0; c < 16; c++){
+      const a = rowAbs + c;
+      if (a >= bytes.length){ hex += `<span class="mb"></span>`; continue; }
+      const sel = a >= lo && a <= hi;
+      hex += `<span class="mb ${sel ? 'sel' : ''} ${c === 8 ? 'b8' : ''}" data-dabs="${a}">${hex2(bytes[a])}</span>`;
+    }
+    hex += `</div>`;
+  }
+  $('mTitle').textContent = '选读取区间 · ' + d.name;
+  $('mSub').textContent = d.kind + ' · 容量 ' + fmtB(d.cap);
+  $('mBody').innerHTML = `
+    <div class="crow" style="gap:6px;margin-bottom:8px">
+      <button data-mpg="-1">← 上屏</button>
+      <span class="stat" style="border-radius:6px">第 <b>${modal.page + 1} / ${pages}</b> 屏</span>
+      <button data-mpg="1">下屏 →</button>
+      <span style="font-size:11px;color:var(--dim)">在格子上按下起点、拖到终点松开；只有这个范围内会被读走</span>
+    </div>
+    <div class="mhex">${hex}</div>`;
+  $('mFoot').innerHTML = `
+    <span>起点 <b style="font-family:var(--mono);color:#fbbf24">${hex4(lo)}</b></span>
+    <span>终点 <b style="font-family:var(--mono);color:#fbbf24">${hex4(hi)}</b></span>
+    <span>长度 <b style="font-family:var(--mono);color:#7dd3fc">${hi - lo + 1} B</b></span>
+    <span class="sp"></span>
+    <button id="mCancel">取消</button>
+    <button id="mOk" class="primary">确定</button>`;
+}
+
+function renderAddModal(){
+  $('mTitle').textContent = '添加数据块';
+  $('mSub').textContent = '选上传区的内容，或选一台已连接的存储器';
+  $('mBody').innerHTML = `
+    <div style="display:flex;gap:10px;align-items:flex-start">
+      <div class="addcol"><h4>上传区 · 存在控制器里的内容</h4>
+        ${uploads.map(u => `<div class="addrow" data-add-up="${u.id}">
+          <span style="font-family:var(--mono);color:#7dd3fc">▤</span>
+          <span style="font-weight:600">${u.name || '上传块'}</span>
+          <span style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted)">${u.bytes.length} B</span>
+        </div>`).join('') || '<div style="font-size:11px;color:var(--dim)">还没有上传块</div>'}
+        <button data-add-upnew style="width:100%;margin-top:6px;border-style:dashed">＋ 新建上传块…</button>
+      </div>
+      <div class="addcol"><h4>已连接的存储器</h4>
+        ${devices.map((d, i) => `<div class="addrow" data-add-dev="${d.id}">
+          <span style="font-family:var(--mono);color:${DEV_COLORS[i % 5]}">${d.kind === '内存' ? '⬢' : '⇄'}</span>
+          <span style="font-weight:600">${d.name}</span>
+          <span style="margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted)">${fmtB(d.cap)} · √${d.dist.toFixed(1)}</span>
+        </div>`).join('')}
+        <div style="font-size:11px;color:var(--dim);margin-top:6px">选一台 → 在它的 Hex 里框选区间；同一台可以再选一次。</div>
+      </div>
+    </div>`;
+  $('mFoot').innerHTML = `<span class="sp"></span><button id="mCancel">关闭</button>`;
+}
+function renderUpModal(){
+  const m = modal;
+  const usedAll = uploadTotalExcept(m.id) + m.draft.length;
+  const over = usedAll > STICK_LIMIT;
+  $('mTitle').textContent = m.isNew ? '新建上传块' : '编辑上传块';
+  $('mSub').textContent = '存在控制器里 · 插入后才算上传';
+  $('mBody').innerHTML = `
+    <div class="crow" style="gap:6px">
+      <span style="font-size:11.5px;color:var(--muted);flex:0 0 34px">名称</span>
+      <input id="mName" value="${esc(m.name || '')}" placeholder="BOOT.IMG" style="flex:1">
+    </div>
+    <div class="drafthead"><span>内容 <b style="color:${m.source === '声明' ? 'var(--ro)' : 'var(--muted)'}">${m.draft.length} B</b> · ${m.source}</span>
+      <span class="sp"></span><button data-mgrow>＋1 B</button></div>
+    <div class="minihex" id="mMini">${miniCells(m.draft, m.cur)}</div>
+    <div class="drafthead"><span>声明大小（0 填充）</span><span class="sp"></span>
+      ${[16, 32, 64, 128, 256].map(n => `<button data-mdecl="${n}" class="mini">${n}</button>`).join('')}</div>
+    <div class="gate ${over ? 'on' : ''}">${over ? '内存不足：合计 ' + fmtB(usedAll) + '，超出 ' + (usedAll - STICK_LIMIT) + ' 字节' : ''}</div>
+    <div class="note">先编辑、再保存：保存后这块才有确定大小并进入输出流；不保存就只是草稿。</div>`;
+  $('mFoot').innerHTML = `
+    <span>本块 <b style="font-family:var(--mono);color:#7dd3fc">${m.draft.length} B</b></span>
+    <span>合计 <b style="font-family:var(--mono)">${fmtB(usedAll)} / 16 KB</b></span>
+    <span class="sp"></span>
+    <button id="mCancel">取消</button>
+    <button id="mOk" class="primary" ${over ? 'disabled' : ''}>保存插入</button>`;
+}
+
+function okDev(){
+  const idx = modal.entryIndex;
+  const lo = Math.min(modal.a, modal.b), hi = Math.max(modal.a, modal.b);
+  const di = modal.devIndex;
+  const name = devices[di].name;
+  if (idx >= 0){
+    stream[idx].start = lo; stream[idx].end = hi;
+    closeModal(); renderAll();
+    setMsg('数据块 #' + (idx + 1) + ' 改成 ' + hex4(lo) + '–' + hex4(hi) + '（' + (hi - lo + 1) + ' B）');
+  } else {
+    stream.push({ kind:'mem', devId:modal.devId, start:lo, end:hi });
+    closeModal(); renderAll();
+    setMsg('已添加 ' + name + ' ' + hex4(lo) + '–' + hex4(hi) + '（' + (hi - lo + 1) + ' B）');
+  }
+}
+function saveUpload(){
+  const m = modal;
+  const others = uploadTotalExcept(m.id);
+  if (others + m.draft.length > STICK_LIMIT){ setMsg('内存不足：上传区合计会超过 16 KB'); return; }
+  if (m.draft.length === 0){
+    if (!m.isNew){
+      uploads = uploads.filter(u => u.id !== m.id);
+      stream = stream.filter(e => !(e.kind === 'up' && e.uid === m.id));
+    }
+    closeModal(); renderAll(); setMsg('空块没有保存');
+    return;
+  }
+  let id = m.id;
+  if (m.isNew){
+    id = 'u' + (++upSeq);
+    uploads.push({ id, name: m.name || ('上传块 ' + upSeq), source: m.source, bytes: Uint8Array.from(m.draft) });
+  } else {
+    const u = uploads.find(x => x.id === m.id);
+    if (u){ u.name = m.name || u.name; u.bytes = Uint8Array.from(m.draft); u.source = m.source; }
+  }
+  if (m.addAfter) stream.push({ kind:'up', uid:id });
+  closeModal(); renderAll();
+  setMsg('上传块已保存（' + m.draft.length + ' B）' + (m.addAfter ? '，已加入数据块' : ''));
+}
+$('ovl').addEventListener('click', e => {
+  if (e.target === $('ovl')){ closeModal(); return; }
+  const t = e.target.closest('button');
+  if (t){
+    if (t.id === 'mClose' || t.id === 'mCancel'){ closeModal(); return; }
+    if (t.id === 'mOk'){ modal.kind === 'dev' ? okDev() : saveUpload(); return; }
+    const pg = t.dataset.mpg;
+    if (pg != null){ modal.page = Math.max(0, modal.page + (+pg)); renderDevModal(); return; }
+    if (t.hasAttribute('data-mgrow')){
+      const nb = new Uint8Array(modal.draft.length + 1);
+      nb.set(modal.draft);
+      modal.draft = nb; modal.cur = nb.length - 1; modal.source = '手动';
+      renderUpModal(); return;
+    }
+    const md = t.dataset.mdecl;
+    if (md != null){ modal.draft = new Uint8Array(+md); modal.cur = -1; modal.source = '声明'; renderUpModal(); return; }
+    if (t.hasAttribute('data-add-upnew')){ closeModal(); openUploadEditor(null, true); return; }
+    return;
+  }
+  const aup = e.target.closest('[data-add-up]');
+  if (aup){
+    stream.push({ kind:'up', uid:aup.dataset.addUp });
+    const u = uploads.find(x => x.id === aup.dataset.addUp);
+    closeModal(); renderAll();
+    setMsg('已把上传块「' + (u ? u.name : '') + '」加入数据块');
+    return;
+  }
+  const adev = e.target.closest('[data-add-dev]');
+  if (adev){
+    const devId = adev.dataset.addDev;
+    closeModal();
+    openDevPicker(devId, -1);
+    return;
+  }
+  const mc = e.target.closest('[data-mc]');
+  if (mc){
+    const i = +mc.dataset.mc;
+    if (i >= modal.draft.length){
+      const nb = new Uint8Array(i + 1);
+      nb.set(modal.draft);
+      modal.draft = nb;
+    }
+    modal.cur = i;
+    renderUpModal();
+  }
+});
+$('mBody').addEventListener('input', e => {
+  if (e.target.id === 'mName' && modal) modal.name = e.target.value;
+});
+$('ovl').addEventListener('pointerdown', e => {
+  if (!modal || modal.kind !== 'dev') return;
+  const c = e.target.closest('[data-dabs]');
+  if (!c) return;
+  modal.drag = true;
+  modal.a = modal.b = +c.dataset.dabs;
+  renderDevModal();
+  e.preventDefault();
+});
+window.addEventListener('pointermove', e => {
+  if (!modal || !modal.drag) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const c = el && el.closest ? el.closest('[data-dabs]') : null;
+  if (c && +c.dataset.dabs !== modal.b){
+    modal.b = +c.dataset.dabs;
+    renderDevModal();
+  }
+});
+window.addEventListener('pointerup', () => { if (modal && modal.drag) modal.drag = false; });
+
+/* 双击数据块 → 改区间 / 改上传内容 */
+$('left').addEventListener('dblclick', e => {
+  if (e.target.closest('button,input')) return;
+  if (mode !== 'dynamic') return;
+  const row = e.target.closest('.blk');
+  if (!row) return;
+  const i = +row.dataset.blk;
+  const en = stream[i];
+  if (!en) return;
+  if (en.kind === 'up') openUploadEditor(en.uid, false);
+  else openDevPicker(en.devId, i);
+});
+/* 启动 */
+renderAll();
+</script>
+</body>
+</html>

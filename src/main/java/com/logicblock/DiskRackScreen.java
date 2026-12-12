@@ -75,7 +75,7 @@ public class DiskRackScreen extends Screen implements MenuAccess<DiskRackMenu> {
                     ? EditorUi.text("gui.logicblock.rack_bay_empty", bay + 1).getString()
                     : EditorUi.text("gui.logicblock.rack_bay", bay + 1,
                             SolidStateDiskItem.getGrade(disk).serializedName.toUpperCase(),
-                            SolidStateDiskItem.getSizeBytes(disk) / (1024 * 1024),
+                            EditorUi.bytes(SolidStateDiskItem.getSizeBytes(disk)),
                             SolidStateDiskItem.getWrites(disk),
                             SolidStateDiskItem.damageMap(disk).size()).getString();
             EditorUi.button(graphics, font, hits, x + 6, y + 24 + bay * 18, BAY_WIDTH, 16, label,

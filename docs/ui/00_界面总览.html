@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogicBlock 界面稿 · 总览</title>
+<style>
+  :root{
+    --bg:#0d1219; --panel:#141b26; --panel2:#1a2331; --panel3:#17202f; --field:#0e1621;
+    --border:#25303f; --border2:#2a3a52;
+    --text:#d6e0ee; --muted:#6b7f9e; --dim:#4a5c75;
+    --accent:#3b82f6; --green:#22c55e; --amber:#f59e0b; --red:#ef4444;
+    --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;}
+  .app{display:flex;height:100vh;}
+
+  nav{width:322px;flex:0 0 322px;background:var(--panel);border-right:1px solid var(--border);
+    overflow:auto;padding:16px 14px 30px;scrollbar-width:thin;}
+  nav h1{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px;color:#e8f0ff;letter-spacing:.4px;}
+  nav h1 span{font-size:18px;}
+  nav .sub{font-size:11.5px;color:var(--muted);margin-bottom:16px;line-height:1.6;}
+  .item{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--border);
+    color:var(--text);border-radius:9px;padding:10px 12px;margin-bottom:8px;cursor:pointer;font-family:inherit;
+    transition:.13s;}
+  .item:hover{background:#243147;border-color:#36465e;}
+  .item.active{border-color:var(--accent);background:#15253c;box-shadow:0 0 0 1px rgba(59,130,246,.25);}
+  .item b{display:block;font-size:13px;margin-bottom:3px;}
+  .item small{display:block;color:var(--muted);font-size:11.5px;line-height:1.55;}
+  .item .kb{display:inline-block;font-family:var(--mono);font-size:10.5px;color:#7dd3fc;background:#1e3a5f;
+    border-radius:20px;padding:1px 7px;margin-left:6px;vertical-align:1px;}
+  .note{background:var(--field);border:1px solid var(--border);border-radius:9px;padding:11px 12px;
+    font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:14px;}
+  .note b{color:#9fb8d8;}
+  .note a{color:#7dd3fc;}
+
+  .stage{flex:1;min-width:0;display:flex;flex-direction:column;}
+  .bar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--panel);
+    border-bottom:1px solid var(--border);font-size:12.5px;color:var(--muted);}
+  .bar b{color:#e8f0ff;font-size:13px;}
+  .bar button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;
+    padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;}
+  .bar button:hover{background:#243147;border-color:#36465e;color:#fff;}
+  .bar .sp{flex:1;}
+  iframe{flex:1;width:100%;border:0;background:#0d1219;min-height:0;}
+  .fallback{flex:1;display:none;align-items:center;justify-content:center;text-align:center;
+    color:var(--muted);line-height:1.9;padding:30px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <h1><span>⬢</span>LogicBlock 界面稿</h1>
+    <div class="sub">点左边条目在右侧看稿；每份都是独立可双击的 HTML，配色与控件沿用同一套外壳。</div>
+
+    <button class="item active" data-src="10_内存集与移位寄存器.html">
+      <b>内存集 / 移位寄存器<span class="kb">统一外壳</span></b>
+      <small>顶栏切设备；Hex 按访问表四色上字；右栏专家项（访问表/控制字/端口）默认收起，点标题展开。</small>
+    </button>
+    <button class="item" data-src="20_磁盘柜.html">
+      <b>磁盘柜<span class="kb">无电路编辑器</span></b>
+      <small>8 盘位 + 寿命条；页选择器 0…4095；Hex 标明所属页与文件区间；已格式化才有文件管理器（分区/40 目录项）。</small>
+    </button>
+    <button class="item" data-src="30_输出控制器.html">
+      <b>输出控制器<span class="kb">静态 / 动态 二选一</span></b>
+      <small>静态＝直接选文件、不刷新；动态＝左侧「数据块」按顺序拼接（＋添加：上传区内容或已连接存储器，同一台可多次选；双击弹窗选起止），右下角上传区只是内容库（编辑/声明，≤单条 4 KB，终端可见）；每时钟周期重读；Hex 按块着色；不区分大小端；带 Create 显示链接器预览。</small>
+    </button>
+    <button class="item" data-src="40_输入控制器与数据终端.html">
+      <b>输入控制器 / 数据终端<span class="kb">同一套外壳</span></b>
+      <small>只差顶栏：绑定方块 vs 选择文件；目标方块只显示一次（一张列表），写入面已删（由线缆扫描决定）。</small>
+    </button>
+    <button class="item" data-src="50_线缆箱.html">
+      <b>线缆箱<span class="kb">通道图 · 同列接通</span></b>
+      <small>六个面各一行、每一列一位：入在上、出在下，同列即接通；点一位选整段、拖多位、双击拆单位、按住整段拖走；入面可复制成副本；显微镜下一行图。</small>
+    </button>
+    <button class="item" data-src="UI设计说明.md">
+      <b>UI 设计说明<span class="kb">附加说明</span></b>
+      <small>每条规则对应的现有代码位置、必须新增的数据字段、7 个待你定的点。</small>
+    </button>
+
+    <div class="note">
+      <b>看稿提示</b><br>
+      · 浏览器窗口拉宽到 ≥1280px 才是设计宽度，窄了右栏会挤。<br>
+      · 若右侧空白（浏览器禁止本地页内嵌），用上方 <b>新窗口打开</b>，或直接双击本目录里的文件。<br>
+      · 改过稿子后在命令行跑 <b>python check.py</b> 验语法（内联脚本少个冒号会整段静默不执行）。
+    </div>
+  </nav>
+
+  <div class="stage">
+    <div class="bar">
+      <b id="title">内存集 / 移位寄存器</b>
+      <span id="desc">Hex 编辑器 + 电路编辑器 · 同一套外壳</span>
+      <span class="sp"></span>
+      <button id="btnReload">↻ 重载</button>
+      <button id="btnPop">↗ 新窗口打开</button>
+    </div>
+    <iframe id="frame" src="10_内存集与移位寄存器.html"></iframe>
+    <div class="fallback" id="fallback">
+      当前浏览器不允许在本地页面里内嵌其它本地文件。<br>
+      请点上方 <b>新窗口打开</b>，或直接双击 <b>docs/ui</b> 目录里的某一份稿子。
+    </div>
+  </div>
+</div>
+
+<script>
+const META = {
+  '10_内存集与移位寄存器.html': ['内存集 / 移位寄存器', 'Hex 编辑器 + 电路编辑器 · 同一套外壳'],
+  '20_磁盘柜.html': ['磁盘柜', '盘位 · 页选择器 · 文件管理器 · Hex'],
+  '30_输出控制器.html': ['输出控制器 · 数据源', '静态（磁盘）/ 动态（内存·寄存器）'],
+  '40_输入控制器与数据终端.html': ['输入控制器 / 数据终端', '同一套外壳，只差顶栏'],
+  '50_线缆箱.html': ['线缆箱', '通道图（128 位 × 6 面）+ 每面电压'],
+  'UI设计说明.md': ['UI 设计说明', '附加说明文档'],
+};
+const frame = document.getElementById('frame'), fb = document.getElementById('fallback');
+let current = '10_内存集与移位寄存器.html';
+
+function load(src){
+  current = src;
+  if (src.endsWith('.md')){
+    frame.style.display = 'none'; fb.style.display = 'flex';
+    fb.innerHTML = '附加说明是 Markdown，建议用编辑器打开：<b>' + src + '</b><br>（或点上方「新窗口打开」看纯文本）';
+  } else {
+    frame.style.display = ''; fb.style.display = 'none';
+    frame.src = encodeURI(src);
+  }
+  const m = META[src] || [src, ''];
+  document.getElementById('title').textContent = m[0];
+  document.getElementById('desc').textContent = m[1];
+  document.querySelectorAll('.item').forEach(b => b.classList.toggle('active', b.dataset.src === src));
+}
+document.querySelectorAll('.item').forEach(b => b.onclick = () => load(b.dataset.src));
+document.getElementById('btnReload').onclick = () => { if (!current.endsWith('.md')) frame.src = encodeURI(current); };
+document.getElementById('btnPop').onclick = () => window.open(encodeURI(current), '_blank');
+frame.addEventListener('load', () => {
+  try { void frame.contentDocument.documentElement; }
+  catch (e) { frame.style.display = 'none'; fb.style.display = 'flex'; }
+});
+</script>
+</body>
+</html>

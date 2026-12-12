@@ -64,8 +64,8 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
         graphics.drawString(font, title, x + 8, y + 6, EditorUi.TEXT, false);
 
         MemoryBankBlockEntity bank = bank();
-        int capacityKb = bank == null ? 0 : bank.capacityBytes() / 1024;
-        graphics.drawString(font, EditorUi.text("gui.logicblock.bank_capacity", capacityKb),
+        long capacity = bank == null ? 0 : bank.capacityBytes();
+        graphics.drawString(font, EditorUi.text("gui.logicblock.bank_capacity", EditorUi.bytes(capacity)),
                 x + 8, y + 18, EditorUi.TEXT_DIM, false);
         graphics.drawString(font, EditorUi.text("gui.logicblock.bank_sticks", stickLine(bank)),
                 x + 8, y + 29, EditorUi.TEXT, false);
@@ -155,7 +155,7 @@ public class MemoryBankScreen extends Screen implements MenuAccess<MemoryBankMen
                 line.append("  ");
             }
             line.append(i + 1).append(':').append(i < sticks.size()
-                    ? MemoryStickItem.getSizeBytes(sticks.get(i)) / 1024 + "K" : "--");
+                    ? EditorUi.bytes(MemoryStickItem.getSizeBytes(sticks.get(i))) : "--");
         }
         return line.toString();
     }

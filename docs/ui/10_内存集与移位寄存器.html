@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内存集 / 移位寄存器 · 统一外壳 · LogicBlock</title>
+<style>
+  /* ============ 共用样式件（所有稿子同一段） ============ */
+  :root{
+    --bg:#0d1219; --panel:#141b26; --panel2:#1a2331; --panel3:#17202f; --field:#0e1621; --canvas:#0a0f17;
+    --border:#25303f; --border2:#2a3a52;
+    --text:#d6e0ee; --muted:#6b7f9e; --dim:#4a5c75;
+    --accent:#3b82f6; --green:#22c55e; --amber:#f59e0b; --red:#ef4444;
+    --rw:#7dd3a0; --ro:#7dd3fc; --wo:#fbbf24; --no:#f08a8a;
+    --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;}
+  .app{display:flex;flex-direction:column;height:100vh;}
+
+  header{flex:0 0 auto;display:flex;align-items:flex-end;gap:4px;padding:10px 14px 0;
+    background:var(--panel);border-bottom:1px solid var(--border);}
+  .brand{font-weight:700;letter-spacing:.4px;color:#e8f0ff;display:flex;align-items:center;gap:7px;
+    margin-right:14px;align-self:center;padding-bottom:9px;white-space:nowrap;}
+  .brand span{font-size:17px;}
+  .brand em{font-style:normal;font-weight:500;color:var(--muted);font-size:12px;}
+  .tab{position:relative;display:flex;align-items:center;gap:7px;padding:8px 15px 9px;
+    border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;cursor:pointer;
+    color:var(--muted);background:transparent;font-family:inherit;font-size:13px;transition:.14s;white-space:nowrap;}
+  .tab:hover{background:var(--panel2);color:#b9cbe3;}
+  .tab.active{background:var(--bg);color:#e8f0ff;border-color:var(--border);border-bottom-color:var(--bg);
+    margin-bottom:-1px;padding-bottom:10px;}
+  .tab.active::before{content:"";position:absolute;left:12px;right:12px;top:0;height:2px;background:var(--accent);border-radius:2px;}
+  .tab .ico{font-size:13px;opacity:.85;}
+  .hspacer{flex:1;}
+  .hgroup{display:flex;align-items:center;gap:8px;align-self:center;padding-bottom:8px;color:var(--muted);font-size:12px;}
+  .seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;}
+  .seg button{border:none;border-radius:0;background:var(--panel2);padding:5px 11px;}
+  .seg button.active{background:var(--accent);color:#fff;}
+  .stat{display:inline-flex;align-items:center;gap:5px;background:var(--field);border:1px solid var(--border);
+    border-radius:20px;padding:2px 10px;font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .stat b{font-family:var(--mono);color:#9fb8d8;font-weight:600;}
+  .stat.live b{color:var(--rw);}
+
+  button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;
+    padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;transition:.13s;white-space:nowrap;}
+  button:hover{background:#243147;border-color:#36465e;color:#fff;}
+  button:active{transform:translateY(1px);}
+  button:disabled{opacity:.4;cursor:not-allowed;}
+  button.primary{background:#1d4ed8;border-color:#2563eb;color:#fff;}
+  button.primary:hover{background:#2563eb;}
+  button.danger:hover{background:#7f1d1d;border-color:#b91c1c;color:#fecaca;}
+  button.on{background:#14532d;border-color:#22c55e;color:#86efac;}
+  input,select{background:var(--field);border:1px solid var(--border);color:var(--text);border-radius:6px;
+    padding:5px 8px;font-size:12px;font-family:inherit;outline:none;}
+  input:focus,select:focus{border-color:var(--accent);}
+  input::placeholder{color:var(--dim);}
+
+  main{flex:1;position:relative;min-height:0;overflow:hidden;}
+  .page{position:absolute;inset:0;display:none;animation:fade .18s ease;}
+  .page.active{display:flex;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+  .col{display:flex;flex-direction:column;min-height:0;min-width:0;flex:1;}
+
+  .toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;
+    background:var(--panel);border-bottom:1px solid var(--border);flex:0 0 auto;}
+  .sep{width:1px;height:20px;background:var(--border);margin:0 4px;}
+  .tlabel{font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-right:2px;}
+
+  /* ---------- Hex ---------- */
+  .body{flex:1;display:flex;min-height:0;}
+  .hexwrap{flex:1;min-width:560px;position:relative;background:var(--canvas);overflow:auto;scrollbar-width:thin;}
+  .hexwrap::-webkit-scrollbar{width:11px;height:11px;}
+  .hexwrap::-webkit-scrollbar-track{background:var(--canvas);}
+  .hexwrap::-webkit-scrollbar-thumb{background:#2b3a4f;border-radius:6px;border:2px solid var(--canvas);}
+  .hexgrid{font-family:var(--mono);font-size:12.5px;line-height:24px;padding:6px 12px 30px;user-select:none;}
+  .hr{display:flex;align-items:center;height:24px;white-space:nowrap;}
+  .hr:nth-child(even){background:rgba(255,255,255,.012);}
+  .tag{width:104px;flex:0 0 104px;font-size:11px;color:var(--dim);user-select:none;}
+  .tag i{font-style:normal;padding:1px 6px;border-radius:20px;font-size:10px;}
+  .off{width:62px;flex:0 0 62px;color:var(--dim);letter-spacing:.2px;}
+  .hb{display:inline-flex;justify-content:center;align-items:center;width:21px;height:19px;border-radius:3px;
+    cursor:pointer;position:relative;margin-right:1px;}
+  .hb.b8{margin-right:8px;}
+  .hb:hover{background:rgba(59,130,246,.14);}
+  .hb.sel{background:rgba(59,130,246,.28);}
+  .hb.cur{box-shadow:inset 0 0 0 1px var(--accent);background:rgba(59,130,246,.20);color:#fff;}
+  .hb.ro{color:var(--ro);} .hb.rw{color:var(--rw);} .hb.wo{color:var(--wo);}
+  .hb.no{color:var(--no);text-decoration:line-through;text-decoration-color:#7f1d1d;}
+  .hb.free{color:#33445c;}
+  .asc{margin-left:16px;padding-left:11px;border-left:1px solid var(--border);color:#5f7695;letter-spacing:.4px;}
+  .asc.ro{color:#4d8fb8;} .asc.rw{color:#4f9d76;} .asc.wo{color:#a5824a;} .asc.no{color:#8a5050;}
+
+  .legend{display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:5px;}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block;}
+
+  /* ---------- 右侧栏 ---------- */
+  .side{width:308px;flex:0 0 308px;background:var(--panel);border-left:1px solid var(--border);
+    display:flex;flex-direction:column;min-height:0;overflow:auto;scrollbar-width:thin;}
+  .sec{padding:12px 14px;border-bottom:1px solid var(--border);}
+  .sec h3{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:1px;color:var(--muted);
+    text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;}
+  .sec h3::before{content:"▾";color:var(--dim);margin-right:6px;font-size:10px;}
+  .sec.collapsed h3::before{content:"▸";}
+  .sec.collapsed > *:not(h3){display:none;}
+  .sec.collapsed h3{margin-bottom:0;}
+  .sec h3 .pill{font-size:10px;background:#1e3a5f;color:#7dd3fc;border-radius:20px;padding:1px 8px;
+    letter-spacing:.4px;text-transform:none;}
+  .card{background:var(--panel3);border:1px solid #23314a;border-radius:9px;padding:9px 10px;margin-bottom:8px;}
+  .card.sel{border-color:var(--accent);box-shadow:0 0 0 1px rgba(59,130,246,.25);}
+  .card.empty{color:var(--dim);border-style:dashed;}
+  .crow{display:flex;align-items:center;gap:7px;}
+  .crow .nm{flex:1;min-width:0;font-size:12.5px;color:#c9d9ee;font-weight:600;}
+  .crow .sz{font-family:var(--mono);font-size:11.5px;color:var(--muted);}
+  .bits{display:flex;gap:3px;margin-top:7px;flex-wrap:wrap;}
+  .bit{min-width:26px;height:24px;border-radius:5px;background:var(--field);border:1px solid var(--border2);
+    color:#4b5f7a;font-family:var(--mono);font-size:12px;font-weight:700;cursor:pointer;}
+  .bit:hover{border-color:#3d5a80;}
+  .bit.on{background:#14532d;border-color:#22c55e;color:#86efac;box-shadow:0 0 8px rgba(34,197,94,.3);}
+  .il{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);padding:3px 0;}
+  .il b{color:#9fb8d8;font-family:var(--mono);font-weight:600;}
+  .map{display:flex;gap:2px;font-family:var(--mono);font-size:10.5px;margin-top:4px;}
+  .map div{padding:5px 4px;border-radius:4px;text-align:center;color:#0b1220;font-weight:700;white-space:nowrap;}
+  .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
+  .sbc{display:flex;align-items:center;gap:4px;background:var(--field);border:1px solid var(--border);
+    border-radius:5px;padding:3px 5px;font-family:var(--mono);font-size:10.5px;color:#8aa3c2;cursor:pointer;}
+  .sbc:hover{border-color:#3d5a80;}
+  .sbc .d{width:6px;height:6px;border-radius:50%;flex:0 0 6px;}
+  .sbc .d.v{background:var(--green);} .sbc .d.dd{background:var(--accent);} .sbc .d.b{background:var(--amber);}
+  .sbc .d.o{background:#2b3a4f;}
+  .sbc.cur{border-color:var(--accent);background:#15253c;}
+
+  .statusbar{flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:5px 14px;background:var(--panel);
+    border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);}
+  .statusbar .msg{flex:1;color:#8aa3c2;font-family:var(--mono);}
+  kbd{background:var(--field);border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;
+    padding:1px 5px;font-family:var(--mono);font-size:10.5px;color:#9fb8d8;}
+
+  /* ---------- 电路页 ---------- */
+  .palette{width:196px;flex:0 0 196px;background:var(--panel);border-right:1px solid var(--border);
+    padding:12px 10px;overflow:auto;}
+  .st{font-size:11px;color:var(--muted);margin:14px 2px 7px;letter-spacing:1px;font-weight:600;}
+  .st:first-child{margin-top:0;}
+  .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .pbtn{background:var(--panel2);border:1px solid var(--border2);color:#c9d7ea;border-radius:7px;
+    padding:9px 4px;font-size:12px;cursor:pointer;text-align:center;font-family:inherit;transition:.13s;}
+  .pbtn:hover{background:#24354c;border-color:#3d5a80;color:#fff;}
+  .pbtn.fix{background:#12291f;border-color:#26553f;color:#a5e8c4;text-align:left;padding:8px 10px;}
+  .pbtn.fix small{display:block;color:#5c8a72;font-size:10px;margin-top:2px;}
+  .canvas{flex:1;min-width:0;position:relative;background-color:#0d1522;
+    background-image:radial-gradient(circle,#1c2b40 1px,transparent 1px);background-size:22px 22px;overflow:hidden;}
+  .note{position:absolute;left:12px;top:12px;right:12px;display:flex;gap:8px;align-items:center;z-index:5;}
+  .bubble{background:rgba(24,34,50,.92);border:1px solid var(--border2);border-radius:7px;padding:6px 11px;
+    font-size:12px;color:#c3d3e8;backdrop-filter:blur(6px);}
+  .svgwrap{position:absolute;inset:0;}
+  svg{position:absolute;inset:0;width:100%;height:100%;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand"><span>⬢</span>LogicBlock <em id="devName">内存集</em></div>
+    <button class="tab active" data-page="hex"><span class="ico">⬢</span>Hex 编辑器</button>
+    <button class="tab" data-page="circuit"><span class="ico">⚡</span>电路编辑器</button>
+
+    <div class="hspacer"></div>
+
+    <div class="hgroup">
+      <div class="seg" id="devSeg">
+        <button data-dev="bank" class="active">内存集 · 32 位</button>
+        <button data-dev="reg">移位寄存器 · 64 位</button>
+      </div>
+      <span class="stat live" id="stClock">时钟 <b>每 4 tick</b></span>
+      <span class="stat" id="stCap">容量 <b>4 KB</b></span>
+      <span class="stat" id="stOps">操作 <b>1 208</b></span>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ======================= Hex 页 ======================= -->
+    <section class="page active" id="page-hex">
+      <div class="col">
+        <div class="toolbar">
+          <span class="tlabel">页面</span>
+          <button id="pgPrev">← 上一页</button>
+          <span class="stat" style="border-radius:6px"><b id="pgLabel">0x00 / 0x0F</b></span>
+          <button id="pgNext">下一页 →</button>
+          <input id="pgGoto" placeholder="跳转 0x…" style="width:96px">
+          <div class="sep"></div>
+          <span class="tlabel">写入</span>
+          <button id="btnPatch">✎ 写入选中段</button>
+          <button id="btnFill">清空段</button>
+          <div class="sep"></div>
+          <div class="legend">
+            <span><i class="sw" style="background:var(--rw)"></i>可读可写</span>
+            <span><i class="sw" style="background:var(--ro)"></i>只读</span>
+            <span><i class="sw" style="background:var(--wo)"></i>只写</span>
+            <span><i class="sw" style="background:var(--no)"></i>禁读禁写</span>
+            <span><i class="sw" style="background:#33445c"></i>未映射</span>
+          </div>
+        </div>
+
+        <div class="body">
+          <div class="hexwrap" id="hexwrap"><div class="hexgrid" id="grid"></div></div>
+
+          <aside class="side">
+            <div class="sec" id="secSticks">
+              <h3>内存条 <span class="pill">4 槽</span></h3>
+              <div id="stickList"></div>
+              <div style="font-size:11px;color:var(--dim);margin-top:4px;line-height:1.6">
+                权限来自新开的<b style="color:#7c90ad"> 访问表</b>（每段：起始字节 / 长度 / 权限）。
+                默认整条「可读可写」；点色块改整条，点段行进 Hex 里框选改局部。
+              </div>
+            </div>
+
+            <div class="sec" id="secSlots" style="display:none">
+              <h3>槽位状态 <span class="pill">32 × 8 B</span></h3>
+              <div class="slots" id="slotGrid"></div>
+              <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:9px">
+                <span><i class="d" style="width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block"></i> V 有效</span>
+                <span><i class="d" style="width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block"></i> D 已改</span>
+                <span><i class="d" style="width:7px;height:7px;border-radius:50%;background:var(--amber);display:inline-block"></i> B 占用</span>
+              </div>
+            </div>
+
+            <div class="sec collapsed">
+              <h3>访问表 <span class="pill" id="aclCount">4 段</span></h3>
+              <div id="aclList"></div>
+              <button id="btnAclAdd" style="width:100%;margin-top:2px;border-style:dashed">＋ 用当前选区新建一段</button>
+            </div>
+
+            <div class="sec collapsed">
+              <h3>控制字 <span class="pill">32 位</span></h3>
+              <div class="map">
+                <div style="flex:2;background:#8b5cf6">31-30<br>OP</div>
+                <div style="flex:4;background:#334155;color:#7f94b0">29-26<br>—</div>
+                <div style="flex:1;background:#334155;color:#7f94b0">25<br>空</div>
+                <div style="flex:1;background:#334155;color:#7f94b0">24<br>EN</div>
+                <div style="flex:2;background:#3b82c4">23-22<br>条号</div>
+                <div style="flex:22;background:#22c55e">21-0<br>字节地址</div>
+              </div>
+              <div class="il" style="margin-top:9px"><span>本段解析</span><b id="wordDecode">读 · 1 号条 + 0x1A2</b></div>
+              <div class="il"><span>时延</span><b>读 4 拍 · 写 4 相</b></div>
+            </div>
+
+            <div class="sec collapsed">
+              <h3>端口与程序</h3>
+              <div class="crow" style="gap:6px">
+                <button style="flex:1">进线面：上</button>
+                <button style="flex:1">出线面：北</button>
+              </div>
+              <div class="crow" style="gap:6px;margin-top:6px">
+                <button style="flex:1">装入手中的电路</button>
+                <button class="danger" style="flex:0 0 62px">卸载</button>
+              </div>
+              <div class="il" style="margin-top:8px"><span>程序</span><b id="progName">boot.bin · 256 位</b></div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="statusbar">
+          <span id="selBadge" class="stat" style="border-radius:6px">选区 <b>无</b></span>
+          <span class="msg" id="msg">拖拽框选一段连续字节 · 起点与终点显示在左侧徽标</span>
+          <span><kbd>↑↓←→</kbd> 移动</span>
+          <span><kbd>0-9 A-F</kbd> 写入</span>
+          <span><kbd>Esc</kbd> 清除选区</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 电路页 ======================= -->
+    <section class="page" id="page-circuit">
+      <aside class="palette">
+        <h3 style="margin:0 0 4px;font-size:13px;color:#e8f0ff">元件库</h3>
+        <div style="font-size:11px;color:var(--dim)">固定控件由设备注入，不可删除</div>
+
+        <div class="st">固定控件</div>
+        <div class="pgrid" style="grid-template-columns:1fr" id="fixList"></div>
+
+        <div class="st">逻辑门</div>
+        <div class="pgrid">
+          <button class="pbtn">与门</button><button class="pbtn">或门</button>
+          <button class="pbtn">非门</button><button class="pbtn">与非</button>
+          <button class="pbtn">或非</button><button class="pbtn">异或</button>
+          <button class="pbtn">同或</button><button class="pbtn">锁存器</button>
+        </div>
+
+        <div class="st">自定义芯片</div>
+        <div class="pgrid" style="grid-template-columns:1fr">
+          <button class="pbtn" style="text-align:left;color:#a5e8c4;border-color:#26553f;background:#12291f">
+            🔲 4 位加法器<small>4 入 / 5 出</small></button>
+        </div>
+      </aside>
+
+      <div class="canvas">
+        <div class="note">
+          <span class="bubble">🔗 <b>默认规则</b>：同段位宽直接连线，<b>每一位一根线</b>（输入第 n 位 → Mem 第 n 位 → 输出第 n 位）。改线即覆盖默认。</span>
+          <span class="bubble" style="margin-left:auto">位宽 <b id="circuitWidth">32 位</b></span>
+        </div>
+        <div class="svgwrap"><svg id="csvg" viewBox="0 0 900 520" preserveAspectRatio="xMidYMid meet"></svg></div>
+      </div>
+
+      <aside class="side">
+        <div class="sec">
+          <h3>模拟调试 <span class="pill">输入电平</span></h3>
+          <div id="dbgIn"></div>
+        </div>
+        <div class="sec">
+          <h3>输出</h3>
+          <div class="card"><div class="crow"><span class="nm">OUT·Y</span>
+            <span class="sz" style="font-family:var(--mono);color:var(--rw)">0000 0000</span></div></div>
+          <div class="il"><span>稳定迭代</span><b>6 次</b></div>
+          <div class="il"><span>节点 / 连线</span><b>4 / 3</b></div>
+        </div>
+        <div class="sec">
+          <h3>动作</h3>
+          <div class="crow" style="gap:6px">
+            <button class="primary" style="flex:1">💾 保存</button>
+            <button style="flex:1">📦 封装</button>
+            <button style="flex:0 0 60px">🗑 清空</button>
+          </div>
+          <div style="font-size:11px;color:var(--dim);margin-top:8px;line-height:1.6">
+            保存＝写回本设备的段直连模板；封装＝到封装台另存为 .logicblock 芯片。
+          </div>
+        </div>
+      </aside>
+    </section>
+
+  </main>
+</div>
+
+<script>
+/* ================= 示例数据 ================= */
+const PAGE_BYTES = 256, SPACE = 4096, PAGES = SPACE / PAGE_BYTES;
+const mem = new Uint8Array(SPACE);
+(function seed(){
+  let s = 0x1234abcd;
+  const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) >> 8 & 0xff;
+  for (let i = 0; i < SPACE; i++) mem[i] = rnd();
+  const head = "LBTX" + [0,0,0,1].map(n => String.fromCharCode(n)).join("") + "BOOT.IMG";
+  for (let i = 0; i < head.length; i++) mem[i] = head.charCodeAt(i) & 0xff;
+})();
+
+/* 访问表：起始 / 长度 / 权限（ro·rw·wo·no） */
+let acl = [
+  { lo:0x000, len:0x0C0, acc:'ro', name:'BOOT 只读' },
+  { lo:0x0C0, len:0x240, acc:'rw', name:'程序与数据' },
+  { lo:0x300, len:0x080, acc:'wo', name:'显存帧缓冲' },
+  { lo:0x380, len:0x080, acc:'no', name:'保留（禁用）' },
+];
+const ACL_STYLE = { ro:['只读','#7dd3fc','#1e3a5f'], rw:['读写','#7dd3a0','#12291f'],
+                    wo:['只写','#fbbf24','#3a2f12'], no:['禁用','#f08a8a','#3a1a1a'] };
+function accAt(a){
+  for (const r of acl) if (a >= r.lo && a < r.lo + r.len) return r.acc;
+  return 'free';
+}
+function ownerAt(a){
+  if (dev === 'reg') return '寄存器 · 槽 ' + (a >> 3);
+  const r = acl.find(r => a >= r.lo && a < r.lo + r.len);
+  return r ? (r.name + ' · ' + ACL_STYLE[r.acc][0]) : '未映射';
+}
+
+const sticks = [
+  { n:1, kb:16, acc:'rw' }, { n:2, kb:16, acc:'ro' }, { n:3, kb:0, acc:null }, { n:4, kb:0, acc:null },
+];
+const slotBits = Array.from({ length:32 }, (_, i) => ({
+  v: i % 3 !== 2, d: i % 5 === 0, b: i === 7 || i === 8,
+}));
+
+/* ================= 状态 ================= */
+let dev = 'bank', page = 1, cur = 0x123, sel = null, dragging = false;
+const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+const hex4 = n => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+const setMsg = t => document.getElementById('msg').textContent = t;
+
+/* ================= Hex 渲染 ================= */
+function renderHex(){
+  const base = (dev === 'reg' ? 0 : page) * PAGE_BYTES;
+  let h = '';
+  for (let r = 0; r < 16; r++){
+    const rowStart = base + r * 16;
+    const inSel = i => sel && i >= Math.min(sel.a, sel.b) && i <= Math.max(sel.a, sel.b);
+    const mark = dev === 'reg' ? slotMark(rowStart) : regionTag(rowStart);
+    h += `<div class="hr">${mark}<span class="off">${rowStart.toString(16).toUpperCase().padStart(4,'0')}</span>`;
+    for (let c = 0; c < 16; c++){
+      const a = rowStart + c, acc = accAt(a);
+      const cls = ['hb', acc, c === 8 ? 'b8' : '', inSel(a) ? 'sel' : '', a === cur ? 'cur' : ''].join(' ');
+      h += `<span class="${cls}" data-a="${a}">${hex2(a < SPACE ? mem[a] : 0)}</span>`;
+    }
+    let txt = '';
+    for (let c = 0; c < 16; c++){
+      const b = mem[rowStart + c];
+      txt += (b >= 32 && b <= 126) ? String.fromCharCode(b) : '·';
+    }
+    h += `<span class="asc ${accAt(rowStart)}">${txt}</span></div>`;
+  }
+  document.getElementById('grid').innerHTML = h;
+  document.getElementById('pgLabel').textContent = dev === 'reg'
+    ? '整块 256 B（32 槽 × 8 B）'
+    : `0x${page.toString(16).toUpperCase()} / 0x${(PAGES-1).toString(16).toUpperCase()}（${hex4(base)} 起）`;
+  updateStatus();
+}
+function regionTag(addr){
+  const r = acl.find(r => addr >= r.lo && addr < r.lo + r.len);
+  if (!r) return '<span class="tag"></span>';
+  const [label, fg, bg] = ACL_STYLE[r.acc];
+  return `<span class="tag"><i style="background:${bg};color:${fg}">${label}</i></span>`;
+}
+function slotMark(addr){
+  const i = addr >> 3, s = slotBits[i] || { v:false, d:false, b:false };
+  const dot = (on, k) => `<i class="d ${on ? k : 'o'}"></i>`;
+  return `<span class="tag">${dot(s.v,'v')}${dot(s.d,'dd')}${dot(s.b,'b')} 槽 ${i}</span>`;
+}
+function updateStatus(){
+  const badge = document.getElementById('selBadge');
+  if (sel && sel.a !== sel.b){
+    const lo = Math.min(sel.a, sel.b), hi = Math.max(sel.a, sel.b);
+    badge.innerHTML = `选区 <b>${hex4(lo)} – ${hex4(hi)}</b> · <b>${hi - lo + 1}</b> 字节`;
+    setMsg(`连续段 · 归属 ${ownerAt(lo)}${ownerAt(lo) !== ownerAt(hi) ? ' → ' + ownerAt(hi) + '（跨段，写入按段拆分）' : ''}`);
+  } else {
+    badge.innerHTML = '选区 <b>无</b>';
+    setMsg(`字节 ${hex4(cur)} = ${hex2(mem[cur])}（${mem[cur]}）　归属 ${ownerAt(cur)}`);
+  }
+  document.getElementById('wordDecode').textContent =
+    dev === 'reg' ? `写 · 槽 ${cur >> 3} · 立即数` : `读 · ${ownerAt(cur)}`;
+}
+
+/* ================= 侧栏渲染 ================= */
+function renderSide(){
+  document.getElementById('secSticks').style.display = dev === 'bank' ? '' : 'none';
+  document.getElementById('secSlots').style.display  = dev === 'reg'  ? '' : 'none';
+  document.getElementById('devName').textContent = dev === 'bank' ? '内存集' : '移位寄存器';
+  document.getElementById('stCap').innerHTML = dev === 'bank' ? '容量 <b>4 KB</b>' : '片上缓存 <b>256 B</b>';
+  document.getElementById('stOps').innerHTML = dev === 'bank' ? '操作 <b>1 208</b>' : '在途 <b>2 个事务</b>';
+  document.getElementById('circuitWidth').textContent = dev === 'bank' ? '32 位' : '64 位';
+  ['pgPrev', 'pgNext', 'pgGoto'].forEach(id => document.getElementById(id).disabled = dev === 'reg');
+
+  if (dev === 'bank'){
+    document.getElementById('stickList').innerHTML = sticks.map(s => s.kb ? `
+      <div class="card">
+        <div class="crow"><span class="nm">${s.n} 号内存条</span><span class="sz">${s.kb} KB</span>
+          <button class="danger" style="padding:2px 8px">弹出</button></div>
+        <div class="seg" style="margin-top:8px;width:100%">
+          ${['rw','ro','wo','no'].map(a => `<button data-stick="${s.n}" data-acc="${a}"
+            class="${s.acc === a ? 'active' : ''}" style="flex:1;padding:4px 2px">${ACL_STYLE[a][0]}</button>`).join('')}
+        </div>
+      </div>` : '').join('') + `<div class="card empty"><div class="crow"><span class="nm">空槽：未插入内存条</span></div></div>`;
+  } else {
+    document.getElementById('slotGrid').innerHTML = slotBits.map((s, i) => `
+      <div class="sbc ${Math.floor(cur / 8) === i ? 'cur' : ''}" data-slot="${i}">
+        <i class="d ${s.v ? 'v' : 'o'}"></i><i class="d ${s.d ? 'dd' : 'o'}"></i><i class="d ${s.b ? 'b' : 'o'}"></i>${i}
+      </div>`).join('');
+  }
+
+  document.getElementById('aclCount').textContent = acl.length + ' 段';
+  document.getElementById('aclList').innerHTML = acl.map((r, i) => {
+    const [label, fg, bg] = ACL_STYLE[r.acc];
+    return `<div class="card" data-acl="${i}" style="cursor:pointer;padding:7px 9px">
+      <div class="crow"><span class="nm" style="font-size:12px">${r.name}</span>
+        <span class="sz">${hex4(r.lo)} +${r.len.toString(16).toUpperCase()}</span></div>
+      <div class="crow" style="margin-top:5px">
+        <span class="pill" style="font-size:10px;background:${bg};color:${fg};border-radius:20px;padding:1px 8px">${label}</span>
+        <span style="flex:1"></span>
+        <button data-acl-del="${i}" style="padding:1px 7px;font-size:11px">×</button></div>
+    </div>`;
+  }).join('');
+
+  renderFix();
+  renderDebug();
+}
+function renderFix(){
+  const w = dev === 'bank' ? '32 位' : '64 位';
+  const items = dev === 'bank'
+    ? [['时钟 CLK','1 位'],['输入 IN', w],['Mem', w + ' · 8 B 页'],['输出 OUT', w]]
+    : [['时钟 CLK','1 位 · 分频 4'],['输入 IN', w],['Mem', '32 位 · 片上'],['输出 OUT', w]];
+  document.getElementById('fixList').innerHTML = items.map(([n, s]) =>
+    `<button class="pbtn fix">${n}<small>${s}</small></button>`).join('');
+}
+function renderDebug(){
+  const bits = dev === 'bank' ? 32 : 64;
+  const on = i => i % 3 === 0;
+  document.getElementById('dbgIn').innerHTML = `
+    <div class="card"><div class="crow"><span class="nm">IN·A</span><span class="sz">${bits} 位 · 一位一根</span></div>
+      <div class="bits">${Array.from({ length:bits }, (_, i) =>
+        `<button class="bit ${on(i) ? 'on' : ''}" data-in="${i}">${on(i) ? 1 : 0}</button>`).join('')}</div>
+    </div>
+    <div class="card"><div class="crow"><span class="nm">CLK</span><span class="sz">每 4 tick 一帧</span></div>
+      <div class="bits"><button class="bit on">1</button><button class="bit">变慢</button><button class="bit">变快</button><button class="bit">暂停</button></div></div>`;
+}
+
+/* ================= 电路图：每一位一根线，不抽象成总线 ================= */
+function renderCircuit(){
+  const bits = dev === 'bank' ? 32 : 64;
+  const sp = bits > 40 ? 5.4 : 7.6;
+  const y0 = 72;
+  const body = bits * sp;
+  const inX = 64, inW = 96, memX = 346, memW = 176, outX = 720, outW = 118;
+  const py = k => y0 + k * sp + sp / 2;
+  let h = '';
+  for (let k = 0; k < bits; k++){
+    const y = py(k);
+    h += `<path d="M${inX + inW},${y} C${inX + inW + 80},${y} ${memX - 80},${y} ${memX},${y}"
+      fill="none" stroke="#4ade80" stroke-opacity=".4" stroke-width="1.1"/>`;
+    h += `<path d="M${memX + memW},${y} C${memX + memW + 80},${y} ${outX - 80},${y} ${outX},${y}"
+      fill="none" stroke="#4ade80" stroke-opacity=".4" stroke-width="1.1"/>`;
+  }
+  const node = (x, w, title, fill, sub) => `
+    <rect x="${x}" y="${y0}" width="${w}" height="${body}" rx="10" fill="${fill}"
+      stroke="rgba(255,255,255,.2)" stroke-width="1.2" filter="drop-shadow(0 3px 7px rgba(0,0,0,.45))"/>
+    <text x="${x + w / 2}" y="${y0 - 30}" text-anchor="middle" fill="#e8f0ff" font-size="13" font-weight="600">${title}</text>
+    <text x="${x + w / 2}" y="${y0 - 15}" text-anchor="middle" fill="#6b7f9e" font-size="10">${sub}</text>`;
+  h += node(inX, inW, `IN · ${bits} 位`, '#3b82c4', '每位单独一根进线');
+  h += node(memX, memW, `Mem · ${bits} 位`, '#2f6b4f', 'd / q 各 ' + bits + ' 根');
+  h += node(outX, outW, `OUT · ${bits} 位`, '#3aa76d', '一出一一对应');
+  for (let k = 0; k < bits; k++){
+    const y = py(k);
+    h += `<circle cx="${inX + inW}" cy="${y}" r="1.8" fill="#60a5fa"/>`;
+    h += `<circle cx="${memX}" cy="${y}" r="1.8" fill="#60a5fa"/>`;
+    h += `<circle cx="${memX + memW}" cy="${y}" r="1.8" fill="#34d399"/>`;
+    h += `<circle cx="${outX}" cy="${y}" r="1.8" fill="#60a5fa"/>`;
+    if (k % 8 === 0){
+      h += `<text x="${inX - 8}" y="${y + 3}" text-anchor="end" fill="#4a5c75" font-size="9" font-family="monospace">${k}</text>`;
+      h += `<text x="${outX + outW + 8}" y="${y + 3}" fill="#4a5c75" font-size="9" font-family="monospace">${k}</text>`;
+    }
+  }
+  const clkY = y0 + body + 30;
+  h += `<rect x="${inX}" y="${clkY}" width="${inW}" height="28" rx="7" fill="#7c3aed"
+    stroke="rgba(255,255,255,.2)"/><text x="${inX + inW / 2}" y="${clkY + 18}" text-anchor="middle"
+    fill="#fff" font-size="11" font-weight="600">CLK</text>`;
+  h += `<path d="M${inX + inW},${clkY + 14} C${inX + inW + 60},${clkY + 14} ${memX + 44},${y0 + body + 34} ${memX + 44},${y0 + body}"
+    fill="none" stroke="#a78bfa" stroke-width="1.6"/>`;
+  h += `<circle cx="${memX + 44}" cy="${y0 + body}" r="2.4" fill="#a78bfa"/>`;
+  h += `<text x="${memX + 52}" y="${y0 + body + 16}" fill="#8b7bb8" font-size="9">clk</text>`;
+  document.getElementById('csvg').innerHTML = h;
+}
+
+/* ================= 交互 ================= */
+document.querySelector('.side').addEventListener('click', e => {
+  const h = e.target.closest('.sec > h3');
+  if (h) h.parentElement.classList.toggle('collapsed');
+});
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + t.dataset.page));
+});
+document.getElementById('devSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-dev]'); if (!b) return;
+  dev = b.dataset.dev;
+  if (dev === 'reg') page = 0;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('active', x === b));
+  renderSide(); renderHex(); renderCircuit();
+});
+document.getElementById('pgPrev').onclick = () => { page = Math.max(0, page - 1); renderHex(); };
+document.getElementById('pgNext').onclick = () => { page = Math.min(PAGES - 1, page + 1); renderHex(); };
+document.getElementById('pgGoto').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = parseInt(e.target.value.replace(/^0x/i, ''), 16);
+  if (isNaN(v) || v < 0 || v >= PAGES) { setMsg('页号超出范围 0x00–0x0F'); return; }
+  page = v; renderHex();
+});
+document.getElementById('grid').addEventListener('pointerdown', e => {
+  const c = e.target.closest('[data-a]'); if (!c) return;
+  cur = +c.dataset.a; sel = { a: cur, b: cur }; dragging = true; renderHex(); e.preventDefault();
+});
+window.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const c = el && el.closest ? el.closest('[data-a]') : null;
+  if (c && +c.dataset.a !== sel.b){ sel.b = +c.dataset.a; cur = sel.b; renderHex(); }
+});
+window.addEventListener('pointerup', () => {
+  if (!dragging) return;
+  dragging = false;
+  if (sel && sel.a === sel.b) sel = null;
+  renderHex();
+});
+document.getElementById('grid').addEventListener('dblclick', e => {
+  const c = e.target.closest('[data-a]'); if (!c) return;
+  const a = +c.dataset.a, acc = accAt(a);
+  if (acc === 'ro' || acc === 'no') setMsg(`${hex4(a)} 为「${ACL_STYLE[acc][0]}」，拒绝写入（写入会返回 4 号状态：拒绝）`);
+});
+document.getElementById('btnAclAdd').onclick = () => {
+  if (!sel){ setMsg('先在 Hex 里框选一段连续字节'); return; }
+  const lo = Math.min(sel.a, sel.b), hi = Math.max(sel.a, sel.b);
+  acl.push({ lo, len: hi - lo + 1, acc:'rw', name:'新段 ' + acl.length });
+  acl.sort((x, y) => x.lo - y.lo); sel = null; renderSide(); renderHex();
+};
+document.getElementById('aclList').addEventListener('click', e => {
+  const del = e.target.closest('[data-acl-del]');
+  if (del){ acl.splice(+del.dataset.aclDel, 1); renderSide(); renderHex(); return; }
+  const row = e.target.closest('[data-acl]'); if (!row) return;
+  const r = acl[+row.dataset.acl];
+  r.acc = { ro:'rw', rw:'wo', wo:'no', no:'ro' }[r.acc];
+  sel = { a:r.lo, b:r.lo + r.len - 1 }; renderSide(); renderHex();
+});
+document.getElementById('stickList').addEventListener('click', e => {
+  const b = e.target.closest('[data-acc]'); if (!b) return;
+  const s = sticks.find(x => x.n === +b.dataset.stick); s.acc = b.dataset.acc; renderSide(); renderHex();
+});
+document.getElementById('slotGrid').addEventListener('click', e => {
+  const s = e.target.closest('[data-slot]'); if (!s) return;
+  const i = +s.dataset.slot; sel = { a:i * 8, b:i * 8 + 7 }; cur = i * 8; page = 0; renderHex(); renderSide();
+});
+document.getElementById('dbgIn').addEventListener('click', e => {
+  const b = e.target.closest('[data-in]'); if (!b) return;
+  b.classList.toggle('on'); b.textContent = b.classList.contains('on') ? 1 : 0;
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ sel = null; renderHex(); }
+});
+
+renderSide(); renderHex(); renderCircuit();
+</script>
+</body>
+</html>

@@ -39,12 +39,7 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
     /** The blocks this controller was pointed at while linking, in the order they were attached. */
     private final java.util.List<BlockPos> attached = new java.util.ArrayList<>();
 
-    /**
-     * What the operator says the gathered word means. The devices this controller reads are the input, and this
-     * is the output side of the same machine: a design turns the captured word into whatever the bus wants,
-     * exactly like the rack and the bank use theirs.
-     */
-    private final MachineProgram.Slot program = new MachineProgram.Slot();
+
     private long captureAt;
     private long capturedBytes;
     private int captureChoice;
@@ -330,32 +325,6 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
         return captureChoice - 1;
     }
 
-    /** Installs the circuit in hand as this controller output transform. */
-    public boolean installProgram(ItemStack stack) {
-        if (!program.install(stack)) {
-            return false;
-        }
-        setChanged();
-        if (level != null) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
-                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
-        }
-        return true;
-    }
-
-    public void clearProgram() {
-        program.clear();
-        setChanged();
-        if (level != null) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
-                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
-        }
-    }
-
-    public String programLabel() {
-        return program.label();
-    }
-
     @Override
     protected void saveDisplay(net.minecraft.nbt.CompoundTag tag) {
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
@@ -380,7 +349,6 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
             flat[i * 3 + 2] = at.getZ();
         }
         tag.putIntArray("Attached", flat);
-        program.save(tag);
     }
 
     @Override
@@ -399,7 +367,6 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
         sourceMode = Math.max(0, Math.min(2, tag.getInt("Source")));
         itemTarget = tag.hasUUID("ItemTarget") ? tag.getUUID("ItemTarget") : null;
         lastLabel = null;
-        program.load(tag);
         attached.clear();
         int[] flat = tag.getIntArray("Attached");
         for (int i = 0; i + 2 < flat.length; i += 3) {
@@ -476,7 +443,7 @@ public class InputControllerBlockEntity extends ControllerBlockEntity {
             return null;
         }
         int bits = Math.min(BUS_BITS, cableBits);
-        return mask(program.apply(lastWord), bits);
+        return mask(lastWord, bits);
     }
 
     /** Test seam: pushes one word at the bound device immediately. */

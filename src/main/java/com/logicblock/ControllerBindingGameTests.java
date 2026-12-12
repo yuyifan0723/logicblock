@@ -126,58 +126,6 @@ public class ControllerBindingGameTests {
     }
 
     /**
-     * The other half of the design note: the devices a controller gathers from are its input, and what it puts
-     * on the bus is whatever the operator says the gathered word means. Installing a circuit as the controller's
-     * program has to change that word, which is the difference between a binding page and a machine you can
-     * actually configure.
-     */
-    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 200)
-    public static void aLinkedControllerShapesWhatItPushesOut(GameTestHelper helper) {
-        BlockPos at = new BlockPos(2, 1, 6);
-        // A register is the sink this leg needs: the controller pushes its word into a BusSink.
-        BlockPos bank = new BlockPos(4, 1, 6);
-        helper.setBlock(at, LogicBlockMod.INPUT_CONTROLLER.get());
-        helper.setBlock(bank, LogicBlockMod.SHIFT_REGISTER.get());
-        InputControllerBlockEntity input = helper.getBlockEntity(at);
-        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
-        var log = new Recorder();
-
-        ControllerBinding.click(helper.getLevel(), player, abs(helper, at), log);
-        ControllerBinding.click(helper.getLevel(), player, abs(helper, bank), log);
-        helper.assertTrue(input.bindings().contains(helper.absolutePos(bank)),
-                "the bank has to be attached, got " + input.bindings());
-
-        helper.assertTrue(input.debugPush(helper.absolutePos(bank), java.math.BigInteger.ZERO),
-                "and the controller has to have a word to send");
-        helper.assertTrue(input.emittedValueForFace(net.minecraft.core.Direction.EAST.ordinal(), 64)
-                        .equals(java.math.BigInteger.ZERO),
-                "unprogrammed, a zero word goes out as zero");
-
-        CircuitDef inverter = CircuitDef.blank("Invert");
-        CircuitDef.Node in = inverter.addNode("INPUT", "A", 0, 0, 3, 1);
-        CircuitDef.Node gate = inverter.addNode("NOT", "N", 150, 0, 5, 1);
-        CircuitDef.Node out = inverter.addNode("OUTPUT", "Y", 300, 0, 2, 1);
-        inverter.connect(CircuitDef.End.of(in.id, "y", 0), CircuitDef.End.of(gate.id, "a", 0));
-        inverter.connect(CircuitDef.End.of(gate.id, "y", 0), CircuitDef.End.of(out.id, "a", 0));
-        inverter.refreshPorts();
-
-        helper.assertTrue(!input.installProgram(net.minecraft.world.item.ItemStack.EMPTY),
-                "an empty hand installs nothing");
-        helper.assertTrue(input.installProgram(CircuitItem.create(inverter, new int[] {-1, -1, -1, -1, -1, -1})),
-                "a held design installs");
-        helper.assertTrue(!input.programLabel().equals("raw"), "and the panel reports it, got " + input.programLabel());
-        helper.assertTrue(input.emittedValueForFace(net.minecraft.core.Direction.EAST.ordinal(), 64)
-                        .equals(java.math.BigInteger.ONE),
-                "so the zero word now leaves as the one the inverter asked for");
-
-        input.clearProgram();
-        helper.assertTrue(input.emittedValueForFace(net.minecraft.core.Direction.EAST.ordinal(), 64)
-                        .equals(java.math.BigInteger.ZERO),
-                "and unloading it puts the raw word back");
-        helper.succeed();
-    }
-
-    /**
      * An idle link must not stay open forever: that is how a server ends up holding positions in chunks nobody
      * visits, and how a player ends up binding the next machine they happen to click.
      */
