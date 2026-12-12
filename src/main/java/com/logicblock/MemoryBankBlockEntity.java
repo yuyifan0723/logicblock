@@ -65,6 +65,7 @@ public class MemoryBankBlockEntity extends BlockEntity implements Clocked {
     private BigInteger lastWord = BigInteger.ZERO;
     private int cooldown;
     private final StorageClock clock = new StorageClock(MIN_TICKS_BETWEEN_CYCLES);
+    private final ClockLine clockLine = new ClockLine();
     /** The gate design that decides what a bus word means; its label is all the client needs. */
     private final MachineProgram.Slot program = new MachineProgram.Slot();
     private int viewOffset;
@@ -77,6 +78,7 @@ public class MemoryBankBlockEntity extends BlockEntity implements Clocked {
     private int writePhase;
     private int pendingValue;
     private int cycleNumber;
+    private int beats;
     /** Reads waiting for their answer cycle, oldest first; {@code releaseCycle} is absolute. */
     private final int[] readAddresses = new int[READ_LATENCY_CYCLES];
     private final int[] readRelease = new int[READ_LATENCY_CYCLES];
@@ -129,23 +131,34 @@ public class MemoryBankBlockEntity extends BlockEntity implements Clocked {
         if (level == null || level.isClientSide) {
             return;
         }
-        if (cooldown > 0) {
+        boolean clocked = clockFace() != null;
+        if (!clocked && cooldown > 0) {
             cooldown--;
         }
-        if (!clock.tick()) {
+        // With a clock line plugged in the line sets the beat and the internal divider is ignored; without one
+        // the machine keeps counting ticks, which is what every existing build and save expects.
+        boolean ready = clocked
+                ? clockLine.step(level, worldPosition, clockFace())
+                : clock.tick();
+        if (!ready) {
             return;
         }
+        // One beat per accepted step, whether or not the word moved: a clock line that beats against an
+        // unchanged word is doing its job, and the microscope should be able to show it.
+        beats++;
         BigInteger word = programmedWord(readInputWord());
         if (word.equals(lastWord)) {
             // An unchanged bus word is an idle beat, not a cycle.
             return;
         }
-        if (cooldown > 0) {
+        if (!clocked && cooldown > 0) {
             // Faster than five hertz: the cycle is dropped so the pipeline never races.
             return;
         }
         lastWord = word;
-        cooldown = MIN_TICKS_BETWEEN_CYCLES;
+        if (!clocked) {
+            cooldown = MIN_TICKS_BETWEEN_CYCLES;
+        }
         cycle(word);
     }
 
@@ -609,6 +622,7 @@ public class MemoryBankBlockEntity extends BlockEntity implements Clocked {
         tag.putInt("WritePhase", writePhase);
         tag.putInt("PendingValue", pendingValue);
         tag.putInt("CycleNumber", cycleNumber);
+        tag.putInt("Beats", beats);
         program.save(tag);
         int[] pending = new int[outstandingReads * 2];
         for (int i = 0; i < outstandingReads; i++) {

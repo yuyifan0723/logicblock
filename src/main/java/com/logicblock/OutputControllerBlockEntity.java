@@ -35,6 +35,7 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity implement
     private int textColour = 15;
     private int refreshTicks = 4;
     private int refreshCountdown;
+    private final ClockLine clockLine = new ClockLine();
     private final List<BlockPos> screens = new ArrayList<>();
     private long framesPushed;
 
@@ -102,7 +103,11 @@ public class OutputControllerBlockEntity extends ControllerBlockEntity implement
             requestScan(target -> level.getBlockEntity(target) != null);
         }
         // A controller driving a wall pulls from shared storage rather than from a cable.
-        if ((boundSource != null || !segments.isEmpty()) && --refreshCountdown <= 0) {
+        boolean clocked = clockFace() != null;
+        boolean due = clocked
+                ? clockLine.step(level, worldPosition, clockFace())
+                : --refreshCountdown <= 0;
+        if ((boundSource != null || !segments.isEmpty()) && due) {
             refreshCountdown = Math.max(1, refreshTicks);
             MediaFormat.Parsed playing = effectiveMedia();
             if (playing.kind() == MediaFormat.Kind.VIDEO && playing.frames() > 1) {

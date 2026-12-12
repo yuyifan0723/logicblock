@@ -48,6 +48,7 @@ public class DiskRackBlockEntity extends BlockEntity implements Clocked {
     private boolean pumping;
     private int pumpPeriod = 4;
     private int pumpCountdown;
+    private final ClockLine clockLine = new ClockLine();
     private long windowsShipped;
 
     /** The facing side: a word on the input face is a page number, unless a program says otherwise. */
@@ -97,7 +98,14 @@ public class DiskRackBlockEntity extends BlockEntity implements Clocked {
             return;
         }
         rack.followBus(level);
-        if (!rack.pumping || --rack.pumpCountdown > 0) {
+        if (!rack.pumping) {
+            return;
+        }
+        // A rack with a clock line ships one window per edge; without one it keeps its own period.
+        boolean ready = rack.clockFace() != null
+                ? rack.clockLine.step(level, pos, rack.clockFace())
+                : --rack.pumpCountdown <= 0;
+        if (!ready) {
             return;
         }
         rack.pumpCountdown = Math.max(1, rack.pumpPeriod);

@@ -87,6 +87,7 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink, Cl
 
     private int tickCount;
     private final StorageClock clock = new StorageClock(1);
+    private final ClockLine clockLine = new ClockLine();
     private int dmaBeat;
     private int strobe;
     private BigInteger outputWord = BigInteger.ZERO;
@@ -152,7 +153,13 @@ public class ShiftRegisterBlockEntity extends BlockEntity implements BusSink, Cl
     }
 
     private void tick() {
-        if (level == null || level.isClientSide || !clock.tick()) {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        boolean ready = clockFace() != null
+                ? clockLine.step(level, worldPosition, clockFace())
+                : clock.tick();
+        if (!ready) {
             return;
         }
         beat(readWordAt(upFace, BUS_BITS), readWordAt(busInFace, MEMORY_BITS));
