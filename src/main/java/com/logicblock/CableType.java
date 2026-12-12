@@ -42,6 +42,16 @@ public enum CableType {
         this.itemName = itemName;
     }
 
+    /** The widths drawn as a transmitter with connection stubs: one bit lossless and four bit lossy. */
+    public boolean isLowBit() {
+        return this == LOSSLESS_1 || this == LOSSY_4;
+    }
+
+    /** The data bus, which is not a redstone cable and carries its own skin. */
+    public boolean isData() {
+        return this == HIGH_THROUGHPUT;
+    }
+
     public boolean isBendable() {
         return freeRouting;
     }

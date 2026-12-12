@@ -8,6 +8,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -381,6 +382,55 @@ public class RedstoneBridgeGameTests {
                     "a lossless run takes the signal at full strength, got " + lossless.getValue());
             helper.assertTrue(data.getValue().signum() == 0,
                     "the data bus is not a redstone line and takes nothing, got " + data.getValue());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The three families dress for their width. A low bit redstone cable grows a stub toward whatever it is wired
+     * to, including an ordinary lever, block or lamp; a wide redstone run is one bar with an axis and no stubs at
+     * all, because it does not turn; and the data bus is a transmitter again, with its own skin.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 300)
+    public static void cableFamiliesDressForTheirWidth(GameTestHelper helper) {
+        BlockPos low = new BlockPos(1, 1, 1);
+        cable(helper, low, CableType.LOSSY_4);
+        helper.setBlock(low.west(), Blocks.REDSTONE_BLOCK);
+        helper.setBlock(low.north(), Blocks.REDSTONE_LAMP);
+
+        BlockPos wide = new BlockPos(4, 1, 1);
+        cable(helper, wide, CableType.LOSSY_8);
+        cable(helper, wide.east(), CableType.LOSSY_8);
+        helper.setBlock(wide.north(), Blocks.REDSTONE_BLOCK);
+
+        BlockPos bus = new BlockPos(2, 1, 5);
+        cable(helper, bus, CableType.HIGH_THROUGHPUT);
+        helper.setBlock(bus.west(), LogicBlockMod.CABLE_BOX.get());
+
+        helper.startSequence().thenExecuteAfter(6, () -> {
+            BlockState lowState = helper.getBlockState(low);
+            helper.assertTrue(lowState.getValue(CableBlock.KIND) == CableBlock.Kind.LOW,
+                    "a four bit cable is a low bit transmitter, got " + lowState.getValue(CableBlock.KIND));
+            helper.assertTrue(lowState.getValue(CableBlock.FACES[Direction.WEST.ordinal()]),
+                    "and it shows a stub toward the block it is wired to");
+            helper.assertTrue(lowState.getValue(CableBlock.FACES[Direction.NORTH.ordinal()]),
+                    "and toward a lamp, which is a device rather than a source");
+
+            BlockState wideState = helper.getBlockState(wide);
+            helper.assertTrue(wideState.getValue(CableBlock.KIND) == CableBlock.Kind.HIGH,
+                    "an eight bit cable is a wide run, got " + wideState.getValue(CableBlock.KIND));
+            helper.assertTrue(wideState.getValue(CableBlock.AXIS) == Direction.Axis.X,
+                    "lying along the way its neighbour sits, got " + wideState.getValue(CableBlock.AXIS));
+            for (Direction face : Direction.values()) {
+                helper.assertTrue(!wideState.getValue(CableBlock.FACES[face.ordinal()]),
+                        "a wide run has no stubs, but " + face.getName() + " is flagged");
+            }
+
+            BlockState busState = helper.getBlockState(bus);
+            helper.assertTrue(busState.getValue(CableBlock.KIND) == CableBlock.Kind.DATA,
+                    "the data bus has its own family, got " + busState.getValue(CableBlock.KIND));
+            helper.assertTrue(busState.getValue(CableBlock.FACES[Direction.WEST.ordinal()]),
+                    "and still grows a stub toward the box it feeds");
             helper.succeed();
         });
     }

@@ -1,12 +1,24 @@
 {
   "multipart": [
     {
+      "when": {
+        "kind": "low"
+      },
       "apply": {
         "model": "logicblock:block/cable_core"
       }
     },
     {
       "when": {
+        "kind": "data"
+      },
+      "apply": {
+        "model": "logicblock:block/cable_data_core"
+      }
+    },
+    {
+      "when": {
+        "kind": "low",
         "north": true
       },
       "apply": {
@@ -16,50 +28,152 @@
     },
     {
       "when": {
+        "kind": "data",
+        "north": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_data_arm",
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "kind": "low",
         "east": true
       },
       "apply": {
         "model": "logicblock:block/cable_arm",
+        "uvlock": true,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "kind": "data",
+        "east": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_data_arm",
+        "uvlock": true,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "kind": "low",
+        "south": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_arm",
+        "uvlock": true,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "kind": "data",
+        "south": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_data_arm",
+        "uvlock": true,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "kind": "low",
+        "west": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_arm",
+        "uvlock": true,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "kind": "data",
+        "west": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_data_arm",
+        "uvlock": true,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "kind": "low",
+        "up": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_arm",
+        "uvlock": true,
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "kind": "data",
+        "up": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_data_arm",
+        "uvlock": true,
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "kind": "low",
+        "down": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_arm",
+        "uvlock": true,
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "kind": "data",
+        "down": true
+      },
+      "apply": {
+        "model": "logicblock:block/cable_data_arm",
+        "uvlock": true,
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "kind": "high",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "logicblock:block/cable_bar"
+      }
+    },
+    {
+      "when": {
+        "kind": "high",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "logicblock:block/cable_bar",
+        "x": 90,
         "y": 90,
         "uvlock": true
       }
     },
     {
       "when": {
-        "south": true
+        "kind": "high",
+        "axis": "y"
       },
       "apply": {
-        "model": "logicblock:block/cable_arm",
-        "y": 180,
-        "uvlock": true
-      }
-    },
-    {
-      "when": {
-        "west": true
-      },
-      "apply": {
-        "model": "logicblock:block/cable_arm",
-        "y": 270,
-        "uvlock": true
-      }
-    },
-    {
-      "when": {
-        "up": true
-      },
-      "apply": {
-        "model": "logicblock:block/cable_arm",
-        "x": 270,
-        "uvlock": true
-      }
-    },
-    {
-      "when": {
-        "down": true
-      },
-      "apply": {
-        "model": "logicblock:block/cable_arm",
+        "model": "logicblock:block/cable_bar",
         "x": 90,
         "uvlock": true
       }

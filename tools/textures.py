@@ -198,6 +198,18 @@ def shared_plate():
     return image
 
 
+def cable_data():
+    """The data bus skin. Not a redstone cable, so it is not red: a dark braid with a copper pair."""
+    image, draw = plate((20, 26, 34, 255))
+    box(draw, 0, 3, 15, 12, (30, 38, 50, 255))
+    for x in range(0, 16, 3):
+        draw.line([(x, 3), (x + 2, 12)], fill=(44, 58, 74, 255))
+    box(draw, 0, 7, 15, 8, (60, 78, 96, 255))
+    speckle(draw, COPPER_LIGHT, [(1, 5), (5, 10), (9, 4), (13, 9)])
+    speckle(draw, LCD, [(3, 8), (11, 8)])
+    return image
+
+
 def controller(arrow_in):
     image, draw = plate(PCB)
     frame(draw, 1, 1, 14, 14, PCB_DARK)
@@ -530,6 +542,7 @@ def armor_layer_2():
 
 BLOCKS = {
     "plate": shared_plate,
+    "cable_data": cable_data,
     "cable": cable,
     "cable_box": cable_box,
     "chip_table": chip_table,

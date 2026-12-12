@@ -35,6 +35,31 @@ public class CableBlock extends BaseEntityBlock {
             net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST,
     };
 
+    /**
+     * Which family this cable belongs to. A wide redstone run is one bar with a direction, not a transmitter;
+     * the data bus is a transmitter again but wears its own skin. The width lives on the block entity, this
+     * property is only what the model and F3 can read.
+     */
+    public enum Kind implements net.minecraft.util.StringRepresentable {
+        LOW("low"), HIGH("high"), DATA("data");
+
+        private final String key;
+
+        Kind(String key) {
+            this.key = key;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return key;
+        }
+    }
+
+    public static final net.minecraft.world.level.block.state.properties.EnumProperty<Kind> KIND =
+            net.minecraft.world.level.block.state.properties.EnumProperty.create("kind", Kind.class);
+    public static final net.minecraft.world.level.block.state.properties.EnumProperty<Direction.Axis> AXIS =
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS;
+
     private static final net.minecraft.world.phys.shapes.VoxelShape CORE =
             net.minecraft.world.level.block.Block.box(5, 5, 5, 11, 11, 11);
 
@@ -45,6 +70,8 @@ public class CableBlock extends BaseEntityBlock {
         for (net.minecraft.world.level.block.state.properties.BooleanProperty face : FACES) {
             builder.add(face);
         }
+        builder.add(KIND);
+        builder.add(AXIS);
     }
 
     /**
@@ -56,18 +83,60 @@ public class CableBlock extends BaseEntityBlock {
         CableType type = level.getBlockEntity(pos) instanceof CableBlockEntity cable
                 ? cable.getCableType()
                 : CableType.LOSSY_4;
+        Kind kind = type.isData() ? Kind.DATA : type.isLowBit() ? Kind.LOW : Kind.HIGH;
+        state = state.setValue(KIND, kind);
+
         for (Direction direction : Direction.values()) {
             state = state.setValue(FACES[direction.ordinal()],
-                    joins(level.getBlockEntity(pos.relative(direction)), type));
+                    kind != Kind.HIGH && joins(level, pos, direction, type));
         }
-        return state;
+        return state.setValue(AXIS, kind == Kind.HIGH ? runAxis(state, level, pos, type) : dominantAxis(state));
     }
 
-    private static boolean joins(@Nullable BlockEntity other, CableType type) {
-        if (other instanceof CableBlockEntity cable) {
+    /**
+     * What a low bit cable joins. Widening this rule is what makes a cable look wired to an ordinary lever, lamp
+     * or dust, which is the connection the design asks a player to be able to see.
+     */
+    private static boolean joins(Level level, BlockPos pos, Direction direction, CableType type) {
+        BlockPos other = pos.relative(direction);
+        BlockEntity entity = level.getBlockEntity(other);
+        if (entity instanceof CableBlockEntity cable) {
             return cable.getCableType() == type;
         }
-        return CableNetwork.isBusDevice(other);
+        if (CableNetwork.isBusDevice(entity)) {
+            return true;
+        }
+        var state = level.getBlockState(other);
+        return state.isSignalSource()
+                || state.getBlock() instanceof net.minecraft.world.level.block.RedstoneLampBlock;
+    }
+
+    /** The axis a wide run lies along, taken from the first neighbour of the same width. */
+    private static Direction.Axis runAxis(BlockState state, Level level, BlockPos pos, CableType type) {
+        for (Direction direction : Direction.values()) {
+            BlockEntity other = level.getBlockEntity(pos.relative(direction));
+            if (other instanceof CableBlockEntity cable && cable.getCableType() == type) {
+                return direction.getAxis();
+            }
+        }
+        return state.hasProperty(AXIS) ? state.getValue(AXIS) : Direction.Axis.Z;
+    }
+
+    /** The axis the stubs lie along, which is what F3 should name for a low bit cable. */
+    private static Direction.Axis dominantAxis(BlockState state) {
+        int[] count = new int[3];
+        for (Direction direction : Direction.values()) {
+            if (state.getValue(FACES[direction.ordinal()])) {
+                count[direction.getAxis().ordinal()]++;
+            }
+        }
+        int best = 0;
+        for (int axis = 1; axis < 3; axis++) {
+            if (count[axis] > count[best]) {
+                best = axis;
+            }
+        }
+        return Direction.Axis.values()[best];
     }
 
     /** Re-reads one cable's faces, leaving the block entity where it is. */
@@ -149,7 +218,7 @@ public class CableBlock extends BaseEntityBlock {
         for (net.minecraft.world.level.block.state.properties.BooleanProperty face : FACES) {
             base = base.setValue(face, false);
         }
-        this.registerDefaultState(base);
+        this.registerDefaultState(base.setValue(KIND, Kind.LOW).setValue(AXIS, Direction.Axis.Z));
     }
 
     @Override
