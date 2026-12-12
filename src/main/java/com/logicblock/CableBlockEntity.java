@@ -82,6 +82,33 @@ public class CableBlockEntity extends BlockEntity {
         this.networkEpoch = epoch;
     }
 
+    /**
+     * Faces the operator has cut with the wrench. A cut face neither joins a neighbour, nor feeds the run from
+     * it, nor shows a stub - which is how a low bit run is told to stop at a particular side without breaking the
+     * block.
+     */
+    private int cutMask;
+
+    public boolean isCut(Direction face) {
+        return face != null && (cutMask & (1 << face.ordinal())) != 0;
+    }
+
+    /** Toggles the cut on one face and answers the new state. Only the bendable widths may be cut. */
+    public boolean toggleCut(Direction face) {
+        if (type.isLowBit() == false || face == null) {
+            return false;
+        }
+        cutMask ^= 1 << face.ordinal();
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            CableBlock.refresh(level, worldPosition);
+            CableNetwork.bump(level);
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
+        return isCut(face);
+    }
+
     void setValueInternal(BigInteger value) {
         this.value = value;
         setChanged();
@@ -171,6 +198,7 @@ public class CableBlockEntity extends BlockEntity {
         tag.putByteArray("CableValue", value.toByteArray());
         tag.putShort("SourceBits", (short) Math.min(Short.MAX_VALUE, sourceBits));
         tag.putShort("SourceHops", (short) Math.min(Short.MAX_VALUE, hopsFromSource));
+        tag.putInt("CutMask", cutMask);
     }
 
     @Override
@@ -182,6 +210,7 @@ public class CableBlockEntity extends BlockEntity {
         value = bytes.length == 0 ? BigInteger.ZERO : new BigInteger(bytes);
         sourceBits = Math.max(0, tag.getShort("SourceBits"));
         hopsFromSource = Math.max(0, tag.getShort("SourceHops"));
+        cutMask = tag.getInt("CutMask") & 0x3F;
         networkEpoch = -1L;
     }
 

@@ -189,6 +189,17 @@ public class WrenchItem extends Item {
                     return InteractionResult.sidedSuccess(level.isClientSide);
                 }
             }
+            case CUT -> {
+                if (entity instanceof CableBlockEntity cable) {
+                    if (!level.isClientSide && player != null) {
+                        boolean now = cable.toggleCut(face);
+                        player.displayClientMessage(Component.translatable(
+                                now ? "message.logicblock.cable_cut" : "message.logicblock.cable_cut_off",
+                                Component.translatable("gui.logicblock.face." + face.getName())), true);
+                    }
+                    return InteractionResult.sidedSuccess(level.isClientSide);
+                }
+            }
             case ROLE -> {
                 if (entity instanceof CableBoxBlockEntity box) {
                     if (!level.isClientSide && player != null) {

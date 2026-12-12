@@ -8,6 +8,7 @@ package com.logicblock;
 public enum WrenchMode {
     DISMANTLE("dismantle"),
     CLOCK("clock"),
+    CUT("cut"),
     FACE("face"),
     IN_FACE("in_face"),
     ROLE("role"),

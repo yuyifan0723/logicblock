@@ -411,5 +411,8 @@
   "gui.logicblock.wrench_mode.width": "中继位宽",
   "message.logicblock.dismantled": "已拆除 %s",
   "message.logicblock.clock_face": "时钟线改从 %s 面接入",
-  "message.logicblock.clock_face_off": "时钟线已从 %s 面拔下"
+  "message.logicblock.clock_face_off": "时钟线已从 %s 面拔下",
+  "gui.logicblock.wrench_mode.cut": "断开线缆某面",
+  "message.logicblock.cable_cut": "已断开这根线缆的 %s 面",
+  "message.logicblock.cable_cut_off": "已恢复这根线缆的 %s 面"
 }

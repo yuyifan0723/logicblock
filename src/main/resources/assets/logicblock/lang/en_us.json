@@ -411,5 +411,8 @@
   "gui.logicblock.wrench_mode.width": "repeater width",
   "message.logicblock.dismantled": "Dismantled %s",
   "message.logicblock.clock_face": "Clock line now taken from the %s face",
-  "message.logicblock.clock_face_off": "Clock line pulled from the %s face"
+  "message.logicblock.clock_face_off": "Clock line pulled from the %s face",
+  "gui.logicblock.wrench_mode.cut": "cut a cable face",
+  "message.logicblock.cable_cut": "Cut the %s face of this cable",
+  "message.logicblock.cable_cut_off": "Restored the %s face of this cable"
 }

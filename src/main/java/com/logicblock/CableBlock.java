@@ -98,6 +98,9 @@ public class CableBlock extends BaseEntityBlock {
      * or dust, which is the connection the design asks a player to be able to see.
      */
     private static boolean joins(Level level, BlockPos pos, Direction direction, CableType type) {
+        if (level.getBlockEntity(pos) instanceof CableBlockEntity self && self.isCut(direction)) {
+            return false;
+        }
         BlockPos other = pos.relative(direction);
         BlockEntity entity = level.getBlockEntity(other);
         if (entity instanceof CableBlockEntity cable) {
@@ -152,6 +155,11 @@ public class CableBlock extends BaseEntityBlock {
         if (!updated.equals(state)) {
             level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
         }
+        // A neighbour change can be the arrival of a driver - a lever, a block, a lamp's dust - and the resolver
+        // only re-reads a run when the network says something changed. Without this bump a cable laid before its
+        // source keeps showing zero until some unrelated event wakes it, which is exactly the kind of "it works
+        // sometimes" a player would report.
+        CableNetwork.bump(level);
     }
 
     @Override

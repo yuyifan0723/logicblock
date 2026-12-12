@@ -114,12 +114,15 @@ public final class CableNetwork {
                     // junction box for a bend without forbidding the block itself.
                     continue;
                 }
+                if (node.isCut(direction)) {
+                    continue;
+                }
                 BlockPos next = state.pos.relative(direction);
                 if (winners.containsKey(next)) {
                     continue;
                 }
                 CableBlockEntity neighbour = byPos.get(next);
-                if (neighbour == null) {
+                if (neighbour == null || neighbour.isCut(direction.getOpposite())) {
                     continue;
                 }
 
@@ -307,6 +310,9 @@ public final class CableNetwork {
     public static final int DIAG_BITS = 128;
 
     private static BigInteger sourceValueAt(ServerLevel level, BlockPos from, Direction face, CableType type) {
+        if (level.getBlockEntity(from) instanceof CableBlockEntity self && self.isCut(face)) {
+            return null;
+        }
         BlockEntity neighbour = level.getBlockEntity(from.relative(face));
         // The cable touches the machine at the opposite face of that machine.
         if (neighbour instanceof CircuitBlockEntity chip) {

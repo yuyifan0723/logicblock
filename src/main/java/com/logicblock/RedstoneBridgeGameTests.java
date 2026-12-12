@@ -346,6 +346,65 @@ public class RedstoneBridgeGameTests {
     }
 
     /**
+     * A cut face is a real stop, not a decoration: a low bit cable whose input face has been cut with the wrench
+     * lets nothing in, shows no stub, and keeps the cut across a save. A wide run has no faces to cut, because it
+     * does not join anything on its sides in the first place.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void aCutFaceStopsTheRunBothWays(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 7);
+        CableBlockEntity cable = cable(helper, at, CableType.LOSSY_4);
+        helper.setBlock(at.west(), Blocks.REDSTONE_BLOCK);
+
+        helper.startSequence().thenExecuteAfter(6, () -> {
+            helper.assertTrue(cable.getValue().signum() > 0, "the block feeds the run, got " + cable.getValue());
+            helper.assertTrue(helper.getBlockState(at).getValue(CableBlock.FACES[Direction.WEST.ordinal()]),
+                    "and the run shows the stub");
+            helper.assertTrue(cable.toggleCut(Direction.WEST), "the face can be cut");
+            helper.assertTrue(cable.saveWithoutMetadata(helper.getLevel().registryAccess())
+                            .getInt("CutMask") != 0,
+                    "and the cut has to be written down");
+        }).thenExecuteAfter(6, () -> {
+            helper.assertTrue(cable.getValue().signum() == 0,
+                    "a cut face stops the input, got " + cable.getValue());
+            helper.assertTrue(!helper.getBlockState(at).getValue(CableBlock.FACES[Direction.WEST.ordinal()]),
+                    "and the stub is gone with it");
+            helper.assertTrue(!cable.toggleCut(Direction.WEST), "the cut can be taken back");
+        }).thenExecuteAfter(6, () -> {
+            helper.assertTrue(cable.getValue().signum() > 0,
+                    "and the run comes back, got " + cable.getValue());
+            CableBlockEntity wide = cable(helper, new BlockPos(6, 1, 7), CableType.LOSSY_8);
+            helper.assertTrue(!wide.toggleCut(Direction.NORTH), "a wide run has no faces to cut");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A run laid before its driver has to pick that driver up when it arrives. The resolver is event driven - it
+     * only re-reads a run when the network says something changed - so a neighbour appearing has to wake it,
+     * otherwise the cable shows zero until some unrelated event happens to do the waking.
+     */
+    @GameTest(template = "empty", templateNamespace = LogicBlockMod.MODID, timeoutTicks = 400)
+    public static void aSourcePlacedLaterStillFeedsTheRun(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 8);
+        CableBlockEntity cable = cable(helper, at, CableType.LOSSY_4);
+
+        helper.startSequence().thenExecuteAfter(6, () -> {
+            helper.assertTrue(cable.getValue().signum() == 0,
+                    "with nothing driving it the run is quiet, got " + cable.getValue());
+            long before = CableNetwork.epochOf(helper.getLevel());
+            helper.setBlock(at.west(), Blocks.REDSTONE_BLOCK);
+            // The wake has to be immediate: a neighbour appearing is itself the signal to re-read the run.
+            helper.assertTrue(CableNetwork.epochOf(helper.getLevel()) > before,
+                    "placing a driver has to wake the resolver, epoch stayed at " + before);
+        }).thenExecuteAfter(6, () -> {
+            helper.assertTrue(cable.getValue().signum() > 0,
+                    "the block that arrived later still has to feed it, got " + cable.getValue());
+            helper.succeed();
+        });
+    }
+
+    /**
      * A plain redstone line drives a redstone cable, and it fills every lane: an eight bit lossy cable is
      * physically two redstone lines, so a strength arriving at one end has to appear on both of them. A lossless
      * run has nothing to decay, so any signal at all arrives as full strength, and the data bus is not a redstone
